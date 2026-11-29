@@ -108,10 +108,9 @@ Dense Vector 是由多个连续数值组成的向量，通常大部分或所有�
 
 公式：
 
-[
-\operatorname{cos}(A,B)=
-\frac{A\cdot B}{\|A\|\|B\|}
-]
+$$
+\cos(A,B)=\frac{A\cdot B}{\|A\|\,\|B\|}
+$$
 
 其中：
 
