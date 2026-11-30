@@ -79,7 +79,8 @@ class DenseRetriever:
         self.documents = new_documents
         self.embeddings = new_embeddings
 
-    def cosine_similarity(self, vectory_a: np.ndarray, vectory_b: np.ndarray) -> float:
+    @staticmethod
+    def cosine_similarity(vectory_a: np.ndarray, vectory_b: np.ndarray) -> float:
         """
         计算两个向量的余弦相似度
         """
@@ -117,7 +118,7 @@ class DenseRetriever:
                 "score": score
             })
 
-        # 按照相似度将许排列
+        # 按照相似度进行排列
         scored_documents.sort(key=lambda item: item["score"], reverse=True)
         # 返回Top-k结果
         results = []
