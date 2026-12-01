@@ -1,9 +1,11 @@
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
+from common.utils import AgentUtils
+
 
 class CrossEncoderReranker:
-    def __init__(self, model_name="BAAI/bge-reranker_base", device=None, max_length=512):
+    def __init__(self, model_name="BAAI/bge-reranker-base", device=None, max_length=512):
         # 自动选择推理设备
         if device is None:
             if torch.cuda.is_available():
@@ -15,7 +17,15 @@ class CrossEncoderReranker:
         self.device = device
         self.max_length = max_length
         # 加载Tokenizer和Cross-Encoder模型
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        project_path = AgentUtils.get_project_root(project_name="ai-agent")
+        cache_dir = project_path / "cache" / "hugging_face_cache" / model_name
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            pretrained_model_name_or_path=model_name,
+            revision="main",
+            cache_dir=cache_dir,
+            local_files_only=False  # 是否使用本地缓存文件
+        )
         self.model = AutoModelForSequenceClassification.from_pretrained(model_name).to(device).eval()
 
     def rerank(self, query, documents, top_k=5):

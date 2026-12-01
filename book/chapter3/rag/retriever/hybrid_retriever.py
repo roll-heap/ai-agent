@@ -126,11 +126,5 @@ if __name__=="__main__":
 
     # 再通过 Cross-Encoder 重排序，返回前 3 篇
     reranker = CrossEncoderReranker()
-    results = reranker.rerank(
-        query=query,
-        documents=hybrid_results,
-        top_k=3,
-    )
-
-    for item in results:
-        print(item)
+    results = reranker.rerank(query=query, documents=hybrid_results, top_k=3)
+    print(json.dumps(results, ensure_ascii=False, indent=2))
