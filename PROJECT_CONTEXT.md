@@ -70,7 +70,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础学习与检索实践进行中：BM25 SparseRetriever 和 DenseRetriever 均已完成独立实践并由用户本地运行验证；混合检索和重排序已完成原理学习，HybridRetriever 代码实践待进行 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础与检索实践已完成 Chunking、Dense Retrieval、Sparse Retrieval、Hybrid Retrieval、RRF 和 Cross-Encoder Reranking 的原理学习及独立代码实践，相关程序均已由用户本地运行验证；后续按书籍顺序继续知识组织与检索 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
 
 ## 六、文档索引
 
