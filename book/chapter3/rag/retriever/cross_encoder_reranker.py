@@ -26,7 +26,12 @@ class CrossEncoderReranker:
             cache_dir=cache_dir,
             local_files_only=False  # 是否使用本地缓存文件
         )
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_name).to(device).eval()
+        self.model = AutoModelForSequenceClassification.from_pretrained(
+            pretrained_model_name_or_path=model_name,
+            revision="main",
+            cache_dir=cache_dir,
+            local_files_only=False  # 是否使用本地缓存文件
+        ).to(device).eval()
 
     def rerank(self, query, documents, top_k=5):
         """
