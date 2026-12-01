@@ -1,3 +1,6 @@
+"""
+稠密检索器
+"""
 from typing import Any
 
 import numpy as np

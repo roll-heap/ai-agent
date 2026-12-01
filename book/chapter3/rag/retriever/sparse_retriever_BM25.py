@@ -1,3 +1,6 @@
+"""
+稀疏检索器
+"""
 import re
 from typing import Any
 
