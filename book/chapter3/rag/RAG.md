@@ -647,3 +647,128 @@ Query → embed() → 查询向量
 - SparseRetriever：本地运行验证通过，理解了 BM25 分数数组与原始语料顺序的映射关系。
 - DenseRetriever：本地运行验证通过，理解了文档向量预先生成、查询向量按需生成、余弦相似度计算及 Top-K 排序流程。
 - 两个检索器均为独立学习练习，尚未集成到项目 RAG 功能；尚未开展异常边界的系统测试或检索效果评估。
+
+## 14. HybridRetriever 与 RRF 独立实践
+
+本节记录将 BM25 SparseRetriever 与 DenseRetriever 组合为混合检索器的独立实践，不代表已集成到项目正式 RAG 功能。
+
+### 14.1 技术与职责
+
+- Python：实现检索器组合、结果合并及排序。
+- 已有 `SparseRetriever`：执行 BM25 稀疏检索。
+- 已有 `DenseRetriever`：执行 Embedding 稠密检索。
+- RRF：依据各检索结果列表中的排名融合候选，不直接比较 BM25 分数和余弦相似度。
+
+### 14.2 核心调用链
+
+```text
+HybridRetriever.search(query)
+  → SparseRetriever.search(query, sparse_top_k)
+  → DenseRetriever.search(query, dense_top_k)
+  → 按文档 ID 合并两路结果
+  → 分别按稀疏、稠密结果中的名次计算 RRF
+  → 按 rrf_score 降序排序
+  → 返回 Top-K
+```
+
+合并结果以文档 ID 为键。同一文档在两路结果中都出现时，复用同一条记录，分别保存 `sparse_score` 和 `dense_score`；只在一路出现时，另一路原始分数保持 `None`。同时校验同一路结果是否存在重复文档 ID，以及相同 ID 对应的文本是否一致。
+
+### 14.3 RRF 计算的关键实现
+
+对于每一路检索结果，必须使用该路列表自身的排名，从 1 开始：
+
+```python
+for index, item in enumerate(result, start=1):
+    doc_id = item["id"]
+    merged[doc_id]["rrf_score"] += 1 / (rrf_k + index)
+```
+
+这里的 `index` 是当前检索器结果列表中的名次，而不是合并后字典或候选集合中的位置。稀疏和稠密结果必须分别遍历、分别累计贡献。文档未出现在某一路结果中，则该路不贡献 RRF 分数。
+
+### 14.4 本地运行验证
+
+用户本地运行 HybridRetriever，并将 `rrf_k` 设为 60。查询结果为：
+
+| 文档 | Sparse 分数 | Dense 分数 | RRF 分数 |
+|---|---:|---:|---:|
+| doc1 | 0.3508241 | 0.5107486 | 0.0327869 |
+| doc3 | 0.3275393 | 0.4523599 | 0.0322581 |
+| doc2 | 0.0000000 | 0.3297698 | 0.0317460 |
+
+本次两路检索排名均为 doc1、doc3、doc2，因此融合后的排名也相同。数值与 RRF 公式及两路排名相符，用户本地运行验证通过。由于样例两路排名一致，本次验证没有覆盖“两路排名不同导致融合顺序变化”的情形。
+
+### 14.5 实践结论与边界
+
+- RRF 使用各检索器结果列表中的排名，不使用原始 BM25 或 Dense 分数计算融合贡献。
+- 合并结果的先后顺序不应影响 RRF；每一路排名必须独立计算。
+- 原始分数保留用于观察和后续分析，但不能未经归一化直接相加。
+- 本次完成的是独立检索器组合实践，不代表已经使用并发检索、持久化索引或生产级检索服务。
+
+## 15. Cross-Encoder 重排序独立实践
+
+本节记录对 HybridRetriever 返回的候选文档执行 Cross-Encoder 重排序的独立实践。
+
+### 15.1 技术栈与来源
+
+- Python：实现重排序器封装。
+- PyTorch：加载模型、选择推理设备并执行推理。
+- Hugging Face Transformers：通过 `AutoTokenizer` 和 `AutoModelForSequenceClassification` 加载 Tokenizer 与序列分类模型。
+- `BAAI/bge-reranker-base`：本次实践使用的 Cross-Encoder 模型。
+
+该实践是基于已学习原理的独立代码练习；模型与库的选用记录本次实践事实，不表示书籍要求项目必须采用该模型。
+
+### 15.2 核心调用链
+
+```text
+HybridRetriever 返回 RRF 候选列表
+  → 提取每篇候选文档的 text
+  → 将 Query 与 Document 组成输入对
+  → Tokenizer 编码并进行 padding / truncation
+  → Cross-Encoder 联合编码
+  → 获取 logits 作为相关性分数
+  → 将 rerank_score 写回候选记录
+  → 按 rerank_score 降序排序
+  → 返回 Top-K
+```
+
+Cross-Encoder 对每个 Query-Document 对进行联合计算，能够建模查询与文档之间的交互信息。它通常用于对初始检索或融合后的有限候选集做精细排序，而不是逐篇处理整个知识库。
+
+### 15.3 关键实现与结果解释
+
+- 使用 `torch.no_grad()` 执行推理，避免构建训练所需的梯度。
+- 模型设置为 eval 模式，并将模型与输入放到选定设备。
+- 对模型输出分数检查有限性，避免 NaN 或无穷值进入排序。
+- 复制原始候选记录并新增 `rerank_score`，保留 ID、文本及原始检索分数。
+- 按 `rerank_score` 降序排序，返回指定 Top-K。
+- `rerank_score` 是模型输出的相关性分数，不是概率；可以为负数，不能将其解释为 0～1 的置信度。
+
+### 15.4 本地运行验证
+
+用户将 HybridRetriever 与 CrossEncoderReranker 串联运行，模型权重加载完成，程序以 exit code 0 正常结束。结果如下：
+
+| 文档 | RRF 分数 | Rerank 分数 | 重排序后排名 |
+|---|---:|---:|---:|
+| doc1 | 0.0327869 | 2.8575978 | 1 |
+| doc3 | 0.0322581 | -4.8783927 | 2 |
+| doc2 | 0.0317460 | -10.1968756 | 3 |
+
+本次样例中，Cross-Encoder 排序与 RRF 排序恰好一致，但模型独立计算了 Query-Document 相关性分数。排序一致不能证明重排序没有生效，也不能据此证明重排序改善了检索效果；需要在候选相关性差异更明显、且初始排序与相关性判断不一致的样例中进一步观察。
+
+### 15.5 实践结论与边界
+
+- 初始检索负责从语料中召回候选，RRF 负责融合多路检索排名，Cross-Encoder 负责对有限候选集做更精细的相关性排序。
+- 重排序不能找回初始检索阶段完全没有召回的文档。
+- Cross-Encoder 的分数尺度依赖模型，不应与 BM25、余弦相似度或 RRF 分数直接比较。
+- 本次验证确认模型加载、推理、分数写回、排序及程序正常退出；尚未进行系统性检索评估，也未验证所有异常输入和边界条件。
+- 本次运行没有再次出现此前报告的 OpenMP 初始化错误，但尚未定位底层动态库冲突的具体来源，因此不能据此记录为环境问题已彻底修复。
+
+## 16. 当前检索实践阶段总结
+
+| 模块 | 实践状态 | 本地验证 |
+|---|---|---|
+| SparseRetriever（BM25） | 独立实践完成 | 用户确认运行成功 |
+| DenseRetriever | 独立实践完成 | 用户确认运行成功 |
+| HybridRetriever + RRF | 独立实践完成 | 用户确认运行成功 |
+| Cross-Encoder Reranker | 独立实践完成 | 用户确认运行成功，exit code 0 |
+
+以上均为学习用独立实践，不代表项目正式 RAG 功能已完成集成。当前检索基础阶段的原理学习和上述代码实践已完成；后续严格按第三章书籍原始顺序进入“知识组织与检索”。
