@@ -2,7 +2,13 @@ import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 from common.utils import AgentUtils
-
+"""
+BAAI/bge-reranker-base：文本重排序模型
+它的作用是：对初步检索出来的文档重新计算相关性分数，按照相关性重新排序，让更符合用户问题的文档排在前面。
+它采用 Cross-Encoder（交叉编码器）架构。
+与 Dense Retrieval 不同，它不是分别计算 Query 和 Document 的向量，再计算余弦相似度。
+而是将 Query 和 Document 组合起来，一起输入模型。
+"""
 
 class CrossEncoderReranker:
     def __init__(self, model_name="BAAI/bge-reranker-base", device=None, max_length=512):
@@ -52,8 +58,8 @@ class CrossEncoderReranker:
             return []
         # 1、提取候选文档文本
         texts = [doc["text"]  for doc in documents]
-        # 2、构造Query-Document输入对
-        inputs = self.tokenizer(
+        # 2、构造Query-Document输入对 self.tokenizer() => self.tokenizer.__call__()
+        inputs = self.tokenizer.__call__(
             [query] * len(texts),
             texts,
             padding=True,
