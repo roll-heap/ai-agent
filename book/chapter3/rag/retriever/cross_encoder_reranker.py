@@ -8,6 +8,8 @@ BAAI/bge-reranker-base：文本重排序模型
 它采用 Cross-Encoder（交叉编码器）架构。
 与 Dense Retrieval 不同，它不是分别计算 Query 和 Document 的向量，再计算余弦相似度。
 而是将 Query 和 Document 组合起来，一起输入模型。
+
+RRF：只是融合稀疏检索和稠密检索的排名，并没有真正深入判断每篇文档与用户问题的语义相关程度
 """
 
 class CrossEncoderReranker:
