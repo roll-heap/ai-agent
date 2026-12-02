@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+import math
 from openai import OpenAI
 from sentence_transformers import SentenceTransformer
 
@@ -338,6 +339,127 @@ class RaptorSummarizer:
         self.root_nodes = current_ids
         return self.root_nodes
 
+    def get_tree_statistics(self) -> dict:
+        """
+        获取 RAPTOR 树结构统计信息。
+        Returns:
+            total_nodes: 节点总数
+            root_nodes: 根节点数量
+            levels: 层级数量
+            nodes_per_level: 每层节点数量
+            average_children: 平均子节点数量
+        """
+        # 记录每个层级的节点数量
+        level_counts = {}
+        # 遍历所有节点，统计每层节点数量
+        for node in self.nodes.values():
+            if node.level not in level_counts:
+                level_counts[node.level] = 0
+            level_counts[node.level] += 1
+        # 统计所有节点的子节点总数
+        total_children = sum(len(node.children) for node in self.nodes.values())
+        # 计算平均子节点数量
+        average_children = total_children / max(1, len(self.nodes))
+        # 返回统计结果
+        return {
+            "total_nodes": len(self.nodes),
+            "root_nodes": len(self.root_nodes),
+            "levels": len(level_counts),
+            "nodes_per_level": level_counts,
+            "average_children": average_children
+        }
+
+
+    def search(self, query:str, top_k:int=5) -> list[dict]:
+        """
+        在 RAPTOR 树中检索与用户问题最相关的节点。
+        检索流程：
+        1. 将用户问题转换为 Embedding。
+        2. 遍历所有树节点，计算节点向量与查询向量的余弦相似度。
+        3. 按相似度降序排序。
+        4. 优先选择不同层级的节点，保证结果具有一定多样性。
+        5. 返回 Top-K 检索结果。
+        Args:
+            query: 用户查询文本。
+            top_k: 最多返回多少条结果。
+        Returns:
+            检索结果列表，每条结果包含：
+            node_id、level、text、summary、score。
+        """
+        # 1、校验查询参数
+        if not query or not query.strip():
+            raise ValueError("查询文本不能为空")
+        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+            raise ValueError("top_k 必须是大于 0 的整数")
+        # 2、将用户查询转换为Embedding encode接收文本列表，因此需要将query包装成列表，返回结果形状为（1，向量维度）
+        query_embeddings = self.embedding_model.encode([query])
+        # 取出查下向量，并转换为普通Python列表
+        query_embedding = query_embeddings[0].tolist()
+        # 计算查询向量的模长
+        query_norm = math.sqrt(sum(value * value for value in query_embedding))
+        if query_norm == 0:
+            raise ValueError("查询向量的模长不能为0")
+        # 3、遍历所有节点，计算余弦相似度
+        similarities: list[tuple[str, float]] = []
+        for node_id, node in self.nodes.items():
+            # 跳过没有Embedding的节点
+            if node.embedding is None:
+                continue
+            node_embedding = node.embedding
+            # 校验查询向量和节点向量维度是否一致
+            if len(query_embedding) != len(node_embedding):
+                raise ValueError(f"节点 {node_id} 的向量维度不一致：Query={len(query_embedding)}, Node={len(node_embedding)}")
+            # 校验向量中的数值是否合法
+            if not all(math.isfinite(value) for value in node_embedding):
+                raise ValueError(f"节点 {node_id} 的 Embedding 包含非法数值")
+            # 计算节点向量的模长。
+            node_norm = math.sqrt(
+                sum(value * value for value in node_embedding)
+            )
+            # 零向量无法计算余弦相似度，跳过该节点。
+            if node_norm == 0:
+                continue
+            # 计算两个向量的点积。
+            dot_product = sum(
+                query_value * node_value
+                for query_value, node_value
+                in zip(query_embedding, node_embedding)
+            )
+            # 计算余弦相似度。
+            score = dot_product / (query_norm * node_norm)
+            similarities.append((node_id, score))
+        # 没有可参与检索的节点。
+        if not similarities:
+            return []
+        # 4. 按相似度从高到低排序。
+        similarities.sort(key=lambda item: item[1], reverse=True)
+        # 5. 优先选择不同层级的节点。
+        results: list[dict] = []
+        selected_node_ids: set[str] = set()
+        levels_seen: set[int] = set()
+        for allow_duplicate_level in (False, True):
+            for node_id, score in similarities:
+                if node_id in selected_node_ids:
+                    continue
+                node = self.nodes[node_id]
+                if not allow_duplicate_level and node.level in levels_seen:
+                    continue
+                results.append({
+                    "node_id": node_id,
+                    "level": node.level,
+                    "text": node.text,
+                    "summary": node.summary,
+                    "score": float(score)
+                })
+                selected_node_ids.add(node_id)
+                levels_seen.add(node.level)
+                if len(results) >= top_k:
+                    break
+            if len(results) >= top_k:
+                break
+        return results
+
+
 def main():
     # 1. 创建叶子节点
     nodes = {
@@ -362,10 +484,8 @@ def main():
             text="Java 拥有丰富的生态系统。"
         )
     }
-
     # 2. 初始化 RAPTOR 索引器
     indexer = RaptorSummarizer(nodes)
-
     # 3. 准备每一轮的聚类标签
     # 第一轮：5 个叶子节点，分成两个聚类
     # 第二轮：2 个父节点，合并成一个根节点
@@ -373,27 +493,44 @@ def main():
         [0, 1, 0, 1, 0],
         [0, 0]
     ]
-
     # 4. 从叶子节点开始，逐层构建 RAPTOR 树
     root_ids = indexer.build_tree(
         current_level_ids=list(nodes.keys()),
         cluster_labels_by_level=cluster_labels_by_level
     )
-
     # 5. 查看最终根节点
     print("\n========== 最终根节点 ==========")
-
     for root_id in root_ids:
         root_node = indexer.nodes[root_id]
-
         print(f"\n根节点 ID：{root_node.id}")
         print(f"层级：{root_node.level}")
         print(f"摘要：{root_node.summary}")
         print(f"子节点：{root_node.children}")
-
         for child_id in root_node.children:
             child_node = indexer.nodes[child_id]
             print(f"子节点 {child_id} -> 父节点 {child_node.parent}")
+    # 6. 统计 RAPTOR 树结构
+    statistics = indexer.get_tree_statistics()
+    print("\n========== RAPTOR 树结构统计 ==========")
+    print(f"节点总数：{statistics['total_nodes']}")
+    print(f"根节点数量：{statistics['root_nodes']}")
+    print(f"层级数量：{statistics['levels']}")
+    print("\n各层级节点数量：")
+    for level, count in sorted(statistics["nodes_per_level"].items()):
+        print(f"Level {level}：{count} 个节点")
+    print(f"\n平均子节点数量：{statistics['average_children']}")
+
+    # 6. 测试 RAPTOR 多层级检索
+    print("\n========== RAPTOR 检索结果 ==========")
+    query = "Java 有哪些主要特点？"
+    results = indexer.search(query=query, top_k=3)
+    for index, result in enumerate(results, start=1):
+        print(f"\n排名：{index}")
+        print(f"节点 ID：{result['node_id']}")
+        print(f"层级：{result['level']}")
+        print(f"相似度：{result['score']:.4f}")
+        print(f"文本：{result['text']}")
+        print(f"摘要：{result['summary']}")
 
 
 if __name__ == "__main__":
