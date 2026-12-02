@@ -90,7 +90,10 @@
         ├── storage_memory/           # Mem0 / Memobase 实践源码及早期笔记
         └── rag/
             ├── RAG.md                # RAG 原理与检索算法
-            ├── 检索实践.md            # RAG 独立代码实践与验证记录
+            ├── 检索实践.md            # 基础检索独立代码实践与验证记录
+            ├── structure_index/
+            │   ├── RAPTOR实践.md      # RAPTOR 层次索引实践与验证记录
+            │   └── raptor/            # RAPTOR 独立实践源码
             └── retriever/             # 检索器实践源码
 ```
 
