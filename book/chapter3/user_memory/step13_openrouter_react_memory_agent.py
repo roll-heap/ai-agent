@@ -13,8 +13,14 @@
 - 使用项目现有 AdvancedJsonCardMemoryManager。
 - 使用独立 JSON 文件，不影响已有实验数据。
 - 本实践使用非流式请求，简化 Tool Call 处理。
+
+设置环境变量：
+OPENROUTER_API_KEY=
+BASE_URL=
+MODEL_NAME=
 """
 import json
+import os
 import uuid
 from pathlib import Path
 from typing import Any
@@ -23,11 +29,6 @@ from openai import OpenAI
 
 from book.chapter3.user_memory.advanced_json_card_memory_manager import AdvancedJsonCardMemoryManager
 
-#OpenRouter API Key
-OPENROUTER_API_KEY=""
-# OpenRouter 免费模型
-MODEL_NAME = "baidu/ernie-5.5-flash-preview:free"
-BASE_URL = "https://openrouter.ai/api/v1"
 
 MAX_TURNS = 6
 SESSION_ID=f"openrouter-session-{uuid.uuid4().hex[:8]}"
@@ -199,8 +200,8 @@ content 参数必须是合法 JSON 字符串。
 # ============================================================
 def init_chat_model() -> OpenAI:
     client = OpenAI(
-        api_key=OPENROUTER_API_KEY,
-        base_url=BASE_URL,
+        api_key=os.getenv("OPENROUTER_API_KEY"),
+        base_url=os.getenv("BASE_URL"),
         timeout=60,
         max_retries=2
     )
@@ -362,7 +363,7 @@ def run_agent(client: OpenAI, manager: AdvancedJsonCardMemoryManager, user_input
     for turn in range(1, MAX_TURNS + 1):
         print(f"\n========== ReAct 第 {turn} 轮 ==========")
         response = client.chat.completions.create(
-            model=MODEL_NAME,
+            model=os.getenv("MODEL_NAME"),
             messages=messages,
             tools=TOOLS,
             tool_choice="auto",

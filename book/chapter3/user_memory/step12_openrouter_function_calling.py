@@ -12,8 +12,14 @@
 - Agent ReAct 循环
 - 真实记忆新增
 - 记忆持久化
+
+设置环境变量：
+OPENROUTER_API_KEY=""
+MODEL_NAME = "baidu/ernie-5.5-flash-preview:free"
+BASE_URL = "https://openrouter.ai/api/v1"
 """
 import json
+import os
 from typing import Any
 
 from openai import OpenAI
@@ -21,11 +27,6 @@ from openai import OpenAI
 # ============================================================
 # 一、模型配置
 # ============================================================
-#OpenRouter API Key
-OPENROUTER_API_KEY=""
-# OpenRouter 免费模型
-MODEL_NAME = "baidu/ernie-5.5-flash-preview:free"
-BASE_URL = "https://openrouter.ai/api/v1"
 
 
 # ============================================================
@@ -68,19 +69,17 @@ def init_chat_model() -> OpenAI:
     OpenRouter 提供 OpenAI 兼容接口，
     因此直接使用 OpenAI Python SDK。
     """
-    if not OPENROUTER_API_KEY or "替换为" in OPENROUTER_API_KEY:
-        raise ValueError("请在代码中配置真实的 OpenRouter API Key")
     client = OpenAI(
-        api_key=OPENROUTER_API_KEY,
-        base_url=BASE_URL,
+        api_key=os.getenv("OPENROUTER_API_KEY"),
+        base_url=os.getenv("BASE_URL"),
         timeout=60,
         max_retries=2,
         default_headers={
             "X-Title": "AI Agent Learning",
         },
     )
-    print(f"当前实验模型：{MODEL_NAME}")
-    print(f"模型服务地址：{BASE_URL}")
+    print(f"当前实验模型：{os.getenv('MODEL_NAME')}")
+    print(f"模型服务地址：{os.getenv('BASE_URL')}")
     return client
 
 
@@ -95,7 +94,7 @@ def function_calling(client: OpenAI) -> Any:
     不负责真正执行 add_memory。
     """
     response = client.chat.completions.create(
-        model=MODEL_NAME,
+        model=os.getenv('MODEL_NAME'),
         messages=[
             {
                 "role":"system",

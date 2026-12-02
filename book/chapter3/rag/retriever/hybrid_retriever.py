@@ -15,7 +15,7 @@ from book.chapter3.rag.retriever.sparse_retriever_BM25 import SparseRetriever
 
 class HybridRetriever:
     """
-    混合检索器：组合 SparseRetriever 和 DenseRetriever，使用RRF（Reciprocal Rank Fusion）融合两路检索结果
+    混合检索器：组合 SparseRetriever 和 DenseRetriever，使用RRF（Reciprocal Rank Fusion倒数排名融合）融合两路检索结果
     """
     def __init__(self, sparse_retriever: SparseRetriever, dense_retriever:DenseRetriever, rrf_k: int=60):
         if isinstance(rrf_k, bool) or not isinstance(rrf_k, int) or rrf_k <= 0:
