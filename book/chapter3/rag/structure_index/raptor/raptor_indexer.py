@@ -1,13 +1,21 @@
 """
 raptor的核心思想：
 将同一层的节点聚类，把每个聚类中的节点内容进行摘要，再将摘要作为新父节点，逐层向上构建树
+
+Hugging Face:
+    conda list sentence-transformers
+    conda install sentence-transformers
+
 """
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 from openai import OpenAI
+from sentence_transformers import SentenceTransformer
 
+from common.utils import AgentUtils
 from config import log
 
 
@@ -60,6 +68,15 @@ class RaptorSummarizer:
             base_url=os.getenv("BASE_URL"),
             timeout=60,
             max_retries=2
+        )
+        # 初始化 Embedding 模型，负责将文本转换为向量
+        embedding_model_name = "sentence-transformers/all-MiniLM-L6-v2"
+        cache_dir = AgentUtils.get_project_root(project_name="ai-agent") / "cache" / "hugging_face_cache" / embedding_model_name
+        Path.mkdir(cache_dir, parents=True, exist_ok=True)
+        self.embedding_model = SentenceTransformer(
+            model_name_or_path = embedding_model_name,
+            cache_folder=str(cache_dir),
+            local_files_only=True # False：不加载本地模型， True：加载本地模型
         )
         # 保存所有树节点 key -> 节点ID value -> TreeNode对象
         self.nodes: dict[str, TreeNode] = nodes
@@ -191,6 +208,20 @@ class RaptorSummarizer:
             log.info(f"聚类：{cluster_id}生成摘要完成")
         return summaries
 
+    def create_embedding(self, text: str) -> list[float]:
+        """
+        将一段文本转换为Embedding向量
+        Args: text：需要转换的文本，当前传入聚类摘要
+        Return: 一堆浮点数列表，表示文本的语义向量
+        """
+        if not text or not text.strip():
+            raise ValueError("生成Embedding的文本不能为空")
+        # encode接收文本列表，因此这里将单挑文本包装成列表，返回结果是二维数组，形状为（1，向量维度）
+        embeddings = self.embedding_model.encode([text])
+        # 取出第一条文本对应的向量，转换为普通 list，便于后续存储和使用
+        embedding = embeddings[0].tolist()
+        return embedding
+
 
 def main():
 
@@ -262,6 +293,10 @@ def main():
     for cluster_id, summary in summaries.items():
         print(f"\n聚类 ID: {cluster_id}")
         print(f"摘要: {summary}")
+
+    for cluster_id, summaries in summaries.items():
+        embedding = indexer.create_embedding(summaries)
+        print(f"聚类ID：{cluster_id}, 向量维度：{len(embedding)}, 向量前5个值：{embedding[0:5]}")
 
 
 # ============================================================
