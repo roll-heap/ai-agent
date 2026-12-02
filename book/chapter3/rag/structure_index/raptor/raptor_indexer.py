@@ -139,7 +139,7 @@ class RaptorSummarizer:
             raise RuntimeError(f"Raptor摘要生成失败") from e
 
     # 根据聚类结果分组节点
-    def group_nodes(self, node_ids: list[str], cluster_labels: list[int]) -> dict[int, list[str]]:
+    def _group_nodes(self, node_ids: list[str], cluster_labels: list[int]) -> dict[int, list[str]]:
         """
         根据聚类标签，将节点ID分组
         Args:node_ids:当前层所有节点ID
@@ -166,24 +166,18 @@ class RaptorSummarizer:
         return clusters
 
     # 合并同意聚类的节点文本
-    def combine_cluster_text(self, child_ids:list[str]) -> str:
+    def _combine_cluster_text(self, child_ids:list[str]) -> str:
         """
         根据节点ID获取节点文本并合并
         Args: child_ids:当前聚类中的节点
         Returns: 合并后的文本
         """
-        texts = []
-        for child_id in child_ids:
-            # 根据节点Id获取节点
-            node = self.nodes.get(child_id)
-            if node is None:
-                raise KeyError(f"聚类中不存在的节点：{child_id}")
-            texts.append(node.text)
+        texts = [self.nodes.get(child_id).text for child_id in child_ids if self.nodes.get(child_id) is not None and self.nodes.get(child_id).text is not None]
         combine_text = "\n\n".join(texts)
         return combine_text
 
     # 遍历聚类并生成摘要
-    def summarize_clusters(self, clusters:dict[int, list[str]], max_length: int) -> dict[int, str]:
+    def _summarize_clusters(self, clusters:dict[int, list[str]]) -> dict[int, str]:
         """
         对每个聚类生成摘要。
         处理流程：
@@ -204,13 +198,13 @@ class RaptorSummarizer:
         for cluster_id, child_ids in clusters.items():
             log.info(f"开始处理聚类：{cluster_id}, 节点数量：{len(child_ids)}")
             # 1、合并当前聚类中所有子节点文本
-            combine_cluster_text = self.combine_cluster_text(child_ids)
+            combine_cluster_text = self._combine_cluster_text(child_ids)
             summary = self.summarize_text(combine_cluster_text)
             summaries[cluster_id] = summary
             log.info(f"聚类：{cluster_id}生成摘要完成")
         return summaries
 
-    def create_embedding(self, text: str) -> list[float]:
+    def _create_embedding(self, text: str) -> list[float]:
         """
         将一段文本转换为Embedding向量
         Args: text：需要转换的文本，当前传入聚类摘要
@@ -224,7 +218,7 @@ class RaptorSummarizer:
         embedding = embeddings[0].tolist()
         return embedding
 
-    def create_parent_nodes(self, cluster: dict[int, list[str]], summaries: dict[int, str], current_level:int=1) -> list[str]:
+    def _create_parent_nodes(self, clusters: dict[int, list[str]], summaries: dict[int, str], current_level:int=1) -> list[str]:
         """
         根据聚类结果和聚类摘要创建父节点。
         Args:
@@ -246,7 +240,7 @@ class RaptorSummarizer:
             创建的父节点 ID 列表。
         """
         parent_ids = []
-        for cluster_id, child_ids in cluster.items():
+        for cluster_id, child_ids in clusters.items():
             summary = summaries[cluster_id]
             if not summary or summary is None:
                 raise ValueError(f"聚类{cluster_id}的摘要不能为空")
@@ -254,7 +248,7 @@ class RaptorSummarizer:
             if any(node_id not in self.nodes for node_id in child_ids):
                 raise KeyError("非法的节点存在")
             # 将聚类摘要转换为Embedding
-            summary_embedding = self.create_embedding(summary)
+            summary_embedding = self._create_embedding(summary)
             # 生成父节点ID
             parent_id = f"level{current_level}_cluster{cluster_id}"
             if parent_id in self.nodes:
@@ -277,14 +271,75 @@ class RaptorSummarizer:
             self.nodes[parent_id]=parent_node
             # 记录父节点ID
             parent_ids.append(parent_id)
+
         return parent_ids
 
+    def build_tree(self, current_level_ids: list[str], cluster_labels_by_level: list[list[int]]) -> list[str]:
+        """
+        逐层构建 RAPTOR 树。
+        Args:
+            current_level_ids:
+                当前层所有节点的 ID。
+            cluster_labels_by_level:
+                每一轮的聚类标签。
+                外层列表代表构建轮次，内层列表代表当前轮每个节点的聚类标签。
+                例如：
+                [
+                    [0, 0],       # 第一轮：两个节点归入同一个聚类
+                    [0, 1, 0, 1]  # 第二轮：四个节点分为两个聚类
+                ]
+        Returns:
+            最终根节点 ID 列表。
+        """
+        # 检查初始节点
+        if not current_level_ids:
+            raise ValueError("当前层节点不能为空")
+        # 复制列表，避免修改调用方传入的列表
+        current_ids = current_level_ids.copy()
+        # 逐轮向上构建树
+        for round_index, cluster_labels in enumerate(cluster_labels_by_level, start=1):
+            # 只剩一个节点时，已经到达根节点
+            if len(current_ids) <= 1:
+                print("当前只剩一个节点，停止构建")
+                break
+            # 校验聚类标签数量
+            if len(cluster_labels) != len(current_ids):
+                raise ValueError(f"第 {round_index} 轮聚类标签数量与节点数量不一致")
+            if any(node_id not in self.nodes for node_id in current_ids):
+                raise ValueError("存在无效的节点")
+            # 获取当前层级
+            current_levels = {
+                self.nodes[node_id].level
+                for node_id in current_ids
+            }
+            # 检查节点是否存在
+            if len(current_levels) != 1 or len(current_levels) == 0:
+                raise ValueError("当前层节点不存在或层级不一致")
+            current_level = current_levels.pop()
+            # 1. 根据聚类标签，将节点 ID 分组
+            clusters = self._group_nodes(node_ids=current_ids, cluster_labels=cluster_labels)
+            # 2. 合并每个聚类中所有子节点的文本
+            summaries = self._summarize_clusters(clusters=clusters)
+            # 4. 创建父节点
+            # 内部会生成摘要 Embedding，并建立父子关联
+            parent_ids = self._create_parent_nodes(
+                clusters=clusters,
+                summaries=summaries,
+                current_level=current_level + 1
+            )
+            if not parent_ids:
+                raise RuntimeError("本轮没有成功创建父节点")
+            # 5. 将新父节点作为下一轮输入
+            current_ids = parent_ids
+            print(f"\n第 {round_index} 轮构建完成")
+            print(f"当前层级：{current_level + 1}")
+            print(f"新父节点：{parent_ids}")
+        # 保存最终根节点
+        self.root_nodes = current_ids
+        return self.root_nodes
 
 def main():
-
-    # --------------------------------------------------------
-    # 创建叶子节点
-    # --------------------------------------------------------
+    # 1. 创建叶子节点
     nodes = {
         "A": TreeNode(
             id="A",
@@ -307,73 +362,39 @@ def main():
             text="Java 拥有丰富的生态系统。"
         )
     }
+
+    # 2. 初始化 RAPTOR 索引器
     indexer = RaptorSummarizer(nodes)
 
-    # --------------------------------------------------------
-    # 4.4 模拟聚类结果
-    # --------------------------------------------------------
+    # 3. 准备每一轮的聚类标签
+    # 第一轮：5 个叶子节点，分成两个聚类
+    # 第二轮：2 个父节点，合并成一个根节点
+    cluster_labels_by_level = [
+        [0, 1, 0, 1, 0],
+        [0, 0]
+    ]
 
-    # 假设前面的 Embedding 聚类已经完成。
-    #
-    # 节点 ID：
-    # A、B、C、D、E
-    #
-    # 聚类标签：
-    # 0、1、0、1、0
-    #
-    # 聚类结果：
-    # 聚类 0 -> A、C、E
-    # 聚类 1 -> B、D
-    node_ids = ["A", "B", "C", "D", "E"]
-    cluster_labels = [0, 1, 0, 1, 0]
-    # 根据聚类标签分组节点
-    clusters = indexer.group_nodes(
-        node_ids=node_ids,
-        cluster_labels=cluster_labels
+    # 4. 从叶子节点开始，逐层构建 RAPTOR 树
+    root_ids = indexer.build_tree(
+        current_level_ids=list(nodes.keys()),
+        cluster_labels_by_level=cluster_labels_by_level
     )
-    print("========== 聚类结果 ==========")
-    for cluster_id, child_ids in clusters.items():
-        print(
-            f"聚类 {cluster_id}: {child_ids}"
-        )
-    # --------------------------------------------------------
-    # 4.5 合并文本并调用真实 LLM
-    # --------------------------------------------------------
-    summaries = indexer.summarize_clusters(
-        clusters=clusters,
-        max_length=200
-    )
-    # --------------------------------------------------------
-    # 4.6 查看摘要结果
-    # --------------------------------------------------------
-    print("\n========== 最终摘要结果 ==========")
-    for cluster_id, summary in summaries.items():
-        print(f"\n聚类 ID: {cluster_id}")
-        print(f"摘要: {summary}")
 
-    for cluster_id, summaries in summaries.items():
-        embedding = indexer.create_embedding(summaries)
-        print(f"聚类ID：{cluster_id}, 向量维度：{len(embedding)}, 向量前5个值：{embedding[0:5]}")
+    # 5. 查看最终根节点
+    print("\n========== 最终根节点 ==========")
 
-    parent_ids = indexer.create_parent_nodes(cluster=clusters, summaries=summaries, current_level=1)
-    for parent_id in parent_ids:
-        parent_node = indexer.nodes[parent_id]
-        print(f"\n父节点 ID：{parent_node.id}")
-        print(f"层级：{parent_node.level}")
-        print(f"子节点：{parent_node.children}")
-        print(f"Embedding 维度：{len(parent_node.embedding)}")
-        for child_id in parent_node.children:
+    for root_id in root_ids:
+        root_node = indexer.nodes[root_id]
+
+        print(f"\n根节点 ID：{root_node.id}")
+        print(f"层级：{root_node.level}")
+        print(f"摘要：{root_node.summary}")
+        print(f"子节点：{root_node.children}")
+
+        for child_id in root_node.children:
             child_node = indexer.nodes[child_id]
+            print(f"子节点 {child_id} -> 父节点 {child_node.parent}")
 
-            print(
-                f"子节点 {child_id} -> "
-                f"父节点 {child_node.parent}"
-            )
-
-
-# ============================================================
-# 五、程序入口
-# ============================================================
 
 if __name__ == "__main__":
     main()
