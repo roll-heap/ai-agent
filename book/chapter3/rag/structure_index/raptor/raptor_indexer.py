@@ -6,6 +6,8 @@ Hugging Face:
     conda list sentence-transformers
     conda install sentence-transformers
 
+添加环境变量
+API_KEY=;BASE_URL=;MODE_NAME=
 """
 import os
 from dataclasses import dataclass, field
@@ -222,6 +224,61 @@ class RaptorSummarizer:
         embedding = embeddings[0].tolist()
         return embedding
 
+    def create_parent_nodes(self, cluster: dict[int, list[str]], summaries: dict[int, str], current_level:int=1) -> list[str]:
+        """
+        根据聚类结果和聚类摘要创建父节点。
+        Args:
+            clusters:
+                聚类结果，例如：
+                {
+                    0: ["A", "C", "E"],
+                    1: ["B", "D"]
+                }
+            summaries:
+                聚类摘要，例如：
+                {
+                    0: "Java 是一种面向对象的编程语言...",
+                    1: "Python 是一种解释型编程语言..."
+                }
+            current_level:
+                当前要创建的父节点层级。
+        Returns:
+            创建的父节点 ID 列表。
+        """
+        parent_ids = []
+        for cluster_id, child_ids in cluster.items():
+            summary = summaries[cluster_id]
+            if not summary or summary is None:
+                raise ValueError(f"聚类{cluster_id}的摘要不能为空")
+            # 检查子节点是否存在
+            if any(node_id not in self.nodes for node_id in child_ids):
+                raise KeyError("非法的节点存在")
+            # 将聚类摘要转换为Embedding
+            summary_embedding = self.create_embedding(summary)
+            # 生成父节点ID
+            parent_id = f"level{current_level}_cluster{cluster_id}"
+            if parent_id in self.nodes:
+                raise ValueError(f"父节点{parent_id}已存在")
+            # 创建父节点
+            parent_node = TreeNode(
+                id = parent_id,
+                text=summary,
+                summary=summary,
+                level=current_level,
+                embedding=summary_embedding,
+                children=child_ids.copy(),
+                parent=None
+            )
+            # 更新所有子节点的parent字段
+            for child_id in child_ids:
+                child_node = self.nodes[child_id]
+                child_node.parent=parent_id
+            # 将父节点保存到节点字典
+            self.nodes[parent_id]=parent_node
+            # 记录父节点ID
+            parent_ids.append(parent_id)
+        return parent_ids
+
 
 def main():
 
@@ -297,6 +354,21 @@ def main():
     for cluster_id, summaries in summaries.items():
         embedding = indexer.create_embedding(summaries)
         print(f"聚类ID：{cluster_id}, 向量维度：{len(embedding)}, 向量前5个值：{embedding[0:5]}")
+
+    parent_ids = indexer.create_parent_nodes(cluster=clusters, summaries=summaries, current_level=1)
+    for parent_id in parent_ids:
+        parent_node = indexer.nodes[parent_id]
+        print(f"\n父节点 ID：{parent_node.id}")
+        print(f"层级：{parent_node.level}")
+        print(f"子节点：{parent_node.children}")
+        print(f"Embedding 维度：{len(parent_node.embedding)}")
+        for child_id in parent_node.children:
+            child_node = indexer.nodes[child_id]
+
+            print(
+                f"子节点 {child_id} -> "
+                f"父节点 {child_node.parent}"
+            )
 
 
 # ============================================================
