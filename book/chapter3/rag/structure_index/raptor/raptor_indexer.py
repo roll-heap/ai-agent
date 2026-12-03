@@ -9,6 +9,7 @@ Hugging Face:
 添加环境变量
 API_KEY=;BASE_URL=;MODE_NAME=
 """
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -360,6 +361,7 @@ class RaptorSummarizer:
         current_ids = current_level_ids.copy()
         # 最多执行 max_rounds 轮父节点创建
         for current_level in range(max_rounds):
+            log.info(f"开始第{current_level}轮处理，current_ids：{json.dumps(current_ids)}")
             # 只剩一个节点时，没有必要再创建父节点
             if len(current_ids) <= 1:
                 break
