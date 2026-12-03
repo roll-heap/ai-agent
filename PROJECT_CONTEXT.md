@@ -70,7 +70,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础检索实践已完成 Dense、Sparse、Hybrid、RRF 和 Cross-Encoder Reranking 等；RAPTOR 手动聚类与 GaussianMixture 自动聚类独立实践已由用户本地验证；当前下一步为 GraphRAG，之后依次学习 OpenViking、文档导入知识库（扩展专题），再进入书籍主线的知识增量更新与定期整理 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础检索实践已完成 Dense、Sparse、Hybrid、RRF 和 Cross-Encoder Reranking 等；RAPTOR 手动聚类与 GaussianMixture 自动聚类独立实践已由用户本地验证；当前下一步为 GraphRAG，之后依次学习 OpenViking、文档导入知识库（扩展专题），再进入书籍主线的知识增量更新与定期整理。文档导入专题覆盖解析、清洗、切分、Embedding、存储索引和入库验证，不改变书籍主线顺序 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
 
 ## 六、文档索引
 
@@ -83,7 +83,7 @@
     ├── chapter2/
     │   └── 上下文管理.md             # 第二章专题
     └── chapter3/
-        ├── 用户记忆和知识库.md       # 第三章学习入口、知识路线与当前进度
+        ├── 用户记忆和知识库.md       # 第三章学习入口、书籍知识路线、扩展专题与当前进度
         ├── memory/
         │   └── 用户记忆系统.md       # 用户记忆知识、实践与设计讨论
         ├── user_memory/              # 用户记忆格式与管理器实践源码
