@@ -383,6 +383,8 @@ class RaptorSummarizer:
             parent_ids = self._create_parent_nodes(clusters, summaries, current_level + 1)
             # 将本轮创建的父节点作为下一轮的输入
             current_ids = parent_ids
+        # 将最后一轮生成的节点记录为根节点
+        self.root_nodes = current_ids.copy()
         # 返回最后一轮生成的节点 ID
         return current_ids
 
