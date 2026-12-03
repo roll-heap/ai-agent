@@ -70,7 +70,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础检索实践已完成 Dense、Sparse、Hybrid、RRF 和 Cross-Encoder Reranking 等；知识组织阶段的 RAPTOR 已完成手动聚类标签下的摘要、Embedding、树构建、统计和层次检索独立实践并由用户本地运行验证，GaussianMixture 自动聚类待实践；后续按书籍顺序推进 GraphRAG、OpenViking 等 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统学习已完成；RAG 基础检索实践已完成 Dense、Sparse、Hybrid、RRF 和 Cross-Encoder Reranking 等；知识组织阶段 RAPTOR 手动聚类与 GaussianMixture 自动聚类、摘要、Embedding、树构建、统计和层次检索的独立实践均已完成并由用户本地运行验证；当前下一步为 GraphRAG，之后按书籍顺序推进 OpenViking 等 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) |
 
 ## 六、文档索引
 
@@ -99,4 +99,4 @@
 
 ## 七、协作入口
 
-开始项目任务时，确定目标分支，读取本文件和对应专题文档；涉及实现状态则检查目标分支源码。学习、代码实践和文档维护遵循 [AGENTS.md](AGENTS.md)。
+开始项目任务时，确定目标分支，读取本文件和对应专题文档；涉及实现状态则检查目标分支实际源码。学习、代码实践和文档维护遵循 [AGENTS.md](AGENTS.md)。
