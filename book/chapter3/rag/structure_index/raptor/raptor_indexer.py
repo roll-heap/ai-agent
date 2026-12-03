@@ -211,7 +211,7 @@ class RaptorSummarizer:
             combine_cluster_text = self._combine_cluster_text(child_ids)
             summary = self.summarize_text(combine_cluster_text)
             summaries[cluster_id] = summary
-            log.info(f"聚类：{cluster_id}生成摘要完成")
+            log.info(f"聚类：{cluster_id} 生成摘要完成")
         return summaries
 
     def _create_embedding(self, text: str) -> list[float]:
@@ -320,12 +320,13 @@ class RaptorSummarizer:
         embeddings_reduced = embeddings
         # 当embedding维度超过50时才执行降纬
         if embeddings.shape[1] > 50:
-            if umap is not None:
-                # 优先使用UMAP降纬到50维，n_neighbors不能大于样本数减1
+            if umap is not None and n_samples > 2:
+                # 优先使用UMAP降纬到50维，n_neighbors不能大于样本数减1，且必须大于1
+                # UMAP 要求 n_neighbors >= 2，即样本数至少为 3。当样本数为 2 时，条件 n_samples > 2 不满足，会走 PCA 分支，PCA 对样本数没有这个限制
                 reducer = umap.UMAP(n_components=50, n_neighbors=min(15, n_samples - 1))
                 embeddings_reduced = reducer.fit_transform(embeddings)
             else:
-                #UMAP不可用，使用PCA降纬，降纬后的维度不嗯干超过样本数减1或原始向量维度
+                # UMAP不可用，使用PCA降纬，降纬后的维度不嗯干超过样本数减1或原始向量维度
                 n_components=max(1, min(50, n_samples - 1, embeddings.shape[1]))
                 reducer = PCA(n_components = n_components)
                 embeddings_reduced = reducer.fit_transform(embeddings)
@@ -379,7 +380,7 @@ class RaptorSummarizer:
             summaries = self._summarize_clusters(clusters)
             # 根据聚类分组和摘要创建父节点
             # 注意：这里应沿用项目原有方法签名和参数顺序
-            parent_ids = self._create_parent_nodes(clusters, summaries, current_level)
+            parent_ids = self._create_parent_nodes(clusters, summaries, current_level + 1)
             # 将本轮创建的父节点作为下一轮的输入
             current_ids = parent_ids
         # 返回最后一轮生成的节点 ID
