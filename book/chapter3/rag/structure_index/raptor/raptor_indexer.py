@@ -15,11 +15,20 @@ from pathlib import Path
 from typing import Optional
 
 import math
+
+import numpy as np
 from openai import OpenAI
 from sentence_transformers import SentenceTransformer
+from sklearn.mixture import GaussianMixture
 
 from common.utils import AgentUtils
 from config import log
+from sklearn.decomposition import PCA
+# UMAP：优先使用的非线性降维算法 如果没有安装，后续会自动使用 PCA
+try:
+    import umap
+except ImportError:
+    umap = None
 
 
 @dataclass
@@ -222,23 +231,18 @@ class RaptorSummarizer:
     def _create_parent_nodes(self, clusters: dict[int, list[str]], summaries: dict[int, str], current_level:int=1) -> list[str]:
         """
         根据聚类结果和聚类摘要创建父节点。
-        Args:
-            clusters:
-                聚类结果，例如：
+        Args:clusters:聚类结果，例如：
                 {
                     0: ["A", "C", "E"],
                     1: ["B", "D"]
                 }
-            summaries:
-                聚类摘要，例如：
+            summaries:聚类摘要，例如：
                 {
                     0: "Java 是一种面向对象的编程语言...",
                     1: "Python 是一种解释型编程语言..."
                 }
-            current_level:
-                当前要创建的父节点层级。
-        Returns:
-            创建的父节点 ID 列表。
+            current_level:当前要创建的父节点层级。
+        Returns:创建的父节点 ID 列表。
         """
         parent_ids = []
         for cluster_id, child_ids in clusters.items():
@@ -275,69 +279,111 @@ class RaptorSummarizer:
 
         return parent_ids
 
-    def build_tree(self, current_level_ids: list[str], cluster_labels_by_level: list[list[int]]) -> list[str]:
+    def _ensure_embeddings(self,node_ids):
         """
-        逐层构建 RAPTOR 树。
-        Args:
-            current_level_ids:
-                当前层所有节点的 ID。
-            cluster_labels_by_level:
-                每一轮的聚类标签。
-                外层列表代表构建轮次，内层列表代表当前轮每个节点的聚类标签。
-                例如：
-                [
-                    [0, 0],       # 第一轮：两个节点归入同一个聚类
-                    [0, 1, 0, 1]  # 第二轮：四个节点分为两个聚类
-                ]
-        Returns:
-            最终根节点 ID 列表。
+        确保当前层所有节点都有Embedding
+        Args: node_ids:当前层参与聚类的节点ID列表
+        Return：numpy.ndarry:节点Embedding矩阵 shap=(节点数量，embedding维度)
+        处理逻辑：
+            1、根据节点Id回去TreeNode
+            2、如果节点没有Embedding，则使用节点文本生成
+            3、搜集所有节点的Embedding，组成矩阵
+        注意：Raptor第一层通常是叶子节点，可能没有预先生成Embedding，后续层的父节点在创建时已经生成了Embedding
+            因此不需要重复计算
         """
-        # 检查初始节点
-        if not current_level_ids:
-            raise ValueError("当前层节点不能为空")
-        # 复制列表，避免修改调用方传入的列表
+        for node_id in node_ids:
+            node = self.nodes[node_id]
+            if node.embedding is None:
+                node.embedding = self._create_embedding(node.text)
+        # 将多个节点的向量转换为二维矩阵，供 GMM 使用
+        return np.array([self.nodes[node_id].embedding for node_id in node_ids])
+
+    def _cluster_nodes(self, embeddings, min_cluster=2, max_cluster=10):
+        """
+        使用 Gaussian Mixture Model 对节点 Embedding 进行聚类。
+        参数：embeddings：节点Embedding矩阵
+             min_clusters：最少聚类数量，默认2
+             max_clusters：最多聚类数量，默认10
+        返回：cluster_labels：每个节点对应的聚类标签
+        处理逻辑：
+            1、根据样本数量计算聚类数量
+            2、如果embedding维度大于50，则执行降纬
+            3、优先使用UMAP；UMAP不可用时使用PCA
+            4、使用GMM训练模型并预测聚类标签
+        注意：聚类标签只是分组表示，不代表raptor树的层级
+        """
+        n_samples = len(embeddings)
+        if n_samples < 2:
+            return np.zeros(n_samples, dtype=int)
+        # 每5格样本大致对应一个聚类，且限制在min_cluster和max_cluster之间
+        n_clusters = min(max(min_cluster, n_samples // 5), min(max_cluster, n_samples))
+        embeddings_reduced = embeddings
+        # 当embedding维度超过50时才执行降纬
+        if embeddings.shape[1] > 50:
+            if umap is not None:
+                # 优先使用UMAP降纬到50维，n_neighbors不能大于样本数减1
+                reducer = umap.UMAP(n_components=50, n_neighbors=min(15, n_samples - 1))
+                embeddings_reduced = reducer.fit_transform(embeddings)
+            else:
+                #UMAP不可用，使用PCA降纬，降纬后的维度不嗯干超过样本数减1或原始向量维度
+                n_components=max(1, min(50, n_samples - 1, embeddings.shape[1]))
+                reducer = PCA(n_components = n_components)
+                embeddings_reduced = reducer.fit_transform(embeddings)
+
+        # 创建GMM模型 random_state 固定随机种子
+        model = GaussianMixture(n_components=n_clusters, random_state=42)
+        # 根据embedding进行聚类，返回每个节点的聚类标签
+        cluster_labels = model.fit_predict(embeddings_reduced)
+        return cluster_labels
+
+
+    def build_tree(self, current_level_ids, cluster_labels_by_level=None, max_rounds=3):
+        """
+        递归构建 RAPTOR 树。
+        参数：current_level_ids:当前层参与建树的节点 ID。
+            cluster_labels_by_level:手动聚类标签。如果传入，则按照指定标签分组；如果为 None，则使用 GMM 自动聚类。
+            max_rounds:最大建树轮数，默认 3。用于限制父节点的最大生成轮数，避免节点数量不减少时无限循环。
+        返回：最后一轮生成的父节点 ID 列表。
+        每轮建树流程：
+            1. 检查是否达到停止条件。
+            2. 获取当前层节点的聚类标签。
+            3. 根据聚类标签将节点分组。
+            4. 对每个分组生成摘要。
+            5. 根据摘要创建父节点。
+            6. 将父节点作为下一轮的输入。
+        """
+        # 最大建树轮数必须大于等于 1
+        if max_rounds < 1:
+            raise ValueError("max_rounds 必须大于等于 1")
+        # 当前参与建树的节点
         current_ids = current_level_ids.copy()
-        # 逐轮向上构建树
-        for round_index, cluster_labels in enumerate(cluster_labels_by_level, start=1):
-            # 只剩一个节点时，已经到达根节点
+        # 最多执行 max_rounds 轮父节点创建
+        for current_level in range(max_rounds):
+            # 只剩一个节点时，没有必要再创建父节点
             if len(current_ids) <= 1:
-                print("当前只剩一个节点，停止构建")
                 break
-            # 校验聚类标签数量
-            if len(cluster_labels) != len(current_ids):
-                raise ValueError(f"第 {round_index} 轮聚类标签数量与节点数量不一致")
-            if any(node_id not in self.nodes for node_id in current_ids):
-                raise ValueError("存在无效的节点")
-            # 获取当前层级
-            current_levels = {
-                self.nodes[node_id].level
-                for node_id in current_ids
-            }
-            # 检查节点是否存在
-            if len(current_levels) != 1 or len(current_levels) == 0:
-                raise ValueError("当前层节点不存在或层级不一致")
-            current_level = current_levels.pop()
-            # 1. 根据聚类标签，将节点 ID 分组
-            clusters = self._group_nodes(node_ids=current_ids, cluster_labels=cluster_labels)
-            # 2. 合并每个聚类中所有子节点的文本
-            summaries = self._summarize_clusters(clusters=clusters)
-            # 4. 创建父节点
-            # 内部会生成摘要 Embedding，并建立父子关联
-            parent_ids = self._create_parent_nodes(
-                clusters=clusters,
-                summaries=summaries,
-                current_level=current_level + 1
-            )
-            if not parent_ids:
-                raise RuntimeError("本轮没有成功创建父节点")
-            # 5. 将新父节点作为下一轮输入
+            if cluster_labels_by_level is not None:
+                # 手动聚类模式 检查是否还有对应层级的手动聚类标签
+                if current_level >= len(cluster_labels_by_level):
+                    break
+                cluster_labels = cluster_labels_by_level[current_level]
+            else:
+                # GMM 自动聚类模式 获取当前层所有节点的 Embedding
+                embeddings = self._ensure_embeddings(current_ids)
+                # 使用 GMM 自动生成聚类标签
+                cluster_labels = self._cluster_nodes(embeddings=embeddings)
+            # 根据聚类标签将节点划分成多个组
+            # 相同标签的节点会被分配到同一个组
+            clusters = self._group_nodes(current_ids, cluster_labels)
+            # 对每个聚类生成摘要
+            summaries = self._summarize_clusters(clusters)
+            # 根据聚类分组和摘要创建父节点
+            # 注意：这里应沿用项目原有方法签名和参数顺序
+            parent_ids = self._create_parent_nodes(clusters, summaries, current_level)
+            # 将本轮创建的父节点作为下一轮的输入
             current_ids = parent_ids
-            print(f"\n第 {round_index} 轮构建完成")
-            print(f"当前层级：{current_level + 1}")
-            print(f"新父节点：{parent_ids}")
-        # 保存最终根节点
-        self.root_nodes = current_ids
-        return self.root_nodes
+        # 返回最后一轮生成的节点 ID
+        return current_ids
 
     def get_tree_statistics(self) -> dict:
         """
@@ -489,14 +535,15 @@ def main():
     # 3. 准备每一轮的聚类标签
     # 第一轮：5 个叶子节点，分成两个聚类
     # 第二轮：2 个父节点，合并成一个根节点
-    cluster_labels_by_level = [
-        [0, 1, 0, 1, 0],
-        [0, 0]
-    ]
+    # cluster_labels_by_level = [
+    #     [0, 1, 0, 1, 0],
+    #     [0, 0]
+    # ]
     # 4. 从叶子节点开始，逐层构建 RAPTOR 树
     root_ids = indexer.build_tree(
         current_level_ids=list(nodes.keys()),
-        cluster_labels_by_level=cluster_labels_by_level
+        # cluster_labels_by_level=cluster_labels_by_level,
+        max_rounds=3
     )
     # 5. 查看最终根节点
     print("\n========== 最终根节点 ==========")
