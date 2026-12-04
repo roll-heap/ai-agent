@@ -1,118 +1,160 @@
+
 import re
 from pathlib import Path
 
-from spacy.kb import candidate
-
 
 class KnowledgeFileSystem:
-    """
-    简化版虚拟知识文件系统，负责URI定位和分层读取
-    """
+    """简化版虚拟知识文件系统，负责 URI 定位和文件读取。"""
+
     def __init__(self, root: str):
         self.root = Path(root).resolve()
 
     def resolve(self, uri: str) -> Path:
-        """
-        将viking://URI转换为本地路径，并限制访问范围
-        """
-        prefix='viking://'
+        """将 viking:// URI 转换为本地路径，并防止路径穿越。"""
+        prefix = "viking://"
+
         if not uri.startswith(prefix):
-            raise ValueError(f'非法URI：{uri}')
+            raise ValueError(f"非法 URI：{uri}")
+
         relative_path = uri[len(prefix):]
         target = (self.root / relative_path).resolve()
-        # 防止通过../等路径穿越访问知识库以外的文件
+
         if not target.is_relative_to(self.root):
-            raise ValueError("URI超出知识库根目录")
+            raise ValueError(f"URI 超出知识库根目录：{uri}")
+
         return target
 
-    def read(self, uri:str) -> str:
-        """
-        读取指定知识文件
-        """
+    def read(self, uri: str) -> str:
+        """读取指定知识文件。"""
         path = self.resolve(uri)
+
         if not path.is_file():
-            raise FileNotFoundError(f"知识文件不存在:{uri}")
-        return path.read_text(encoding='utf-8')
+            raise FileNotFoundError(f"知识文件不存在：{uri}")
 
-    def abstract(self, uri:str) -> str:
-        """
-        读取目录L0摘要 'viking://resources/java/spring/transaction/.abstract.md'
-        """
-        return self.read(uri.rstrip('/') + '/.abstract.md')
+        return path.read_text(encoding="utf-8")
 
-    def overview(self, uri:str) -> str:
-        """
-        读取目录L1概览
-        """
+    def abstract(self, uri: str) -> str:
+        """读取目录 L0 摘要。"""
+        return self.read(uri.rstrip("/") + "/.abstract.md")
+
+    def overview(self, uri: str) -> str:
+        """读取目录 L1 概览。"""
         return self.read(uri.rstrip("/") + "/.overview.md")
 
+    def references(self, uri: str, content: str) -> list[str]:
+        """
+        从 Markdown 正文中提取本地文件引用，
+        并转换成统一的 viking:// URI。
+        """
+        pattern = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+        source_path = uri[len("viking://"):]
+        source_dir = Path(source_path).parent
+        references = []
+        for target in pattern.findall(content):
+            # 本次实践只处理本地 Markdown 文件引用
+            if target.startswith(("http://", "https://", "mailto:", "#", "//")):
+                continue
+            # 去掉锚点和查询参数
+            target = target.split("#", 1)[0].split("?", 1)[0]
+            if not target:
+                continue
+            target_uri = "viking://" + str(source_dir / target)
+            # 在解析阶段检查路径安全性
+            self.resolve(target_uri)
+            if target_uri not in references:
+                references.append(target_uri)
+        return references
+
+
 class ContextLoader:
-    """
-    负责根据查询逐层加载知识上下文
-    """
-    def __init__(self, knowledge: KnowledgeFileSystem):
-        self.knowledge = knowledge
+    """负责知识目录导航和关联知识加载。"""
+
+    def __init__(
+        self,
+        fs: KnowledgeFileSystem,
+        max_depth: int = 1,
+        max_files: int = 6
+    ):
+        self.fs = fs
+        self.max_depth = max_depth
+        self.max_files = max_files
 
     def is_relevant(self, query: str, abstract: str) -> bool:
-        """
-        简化版相关性判断，实际系统可以替换为Embedding检索
-        """
+        """简化版关键词相关性判断。"""
         terms = self._extract_terms(query)
+
         if not terms:
             return False
+
         return any(term in abstract.lower() for term in terms)
 
     def select_files(self, query: str, overview: str) -> list[str]:
-        """根据 L1 导航信息选择需要读取的 L2 文件。"""
-        query_terms = self._extract_terms(query)
+        """根据 L1 导航信息选择初始 L2 文件。"""
         selected = []
-        # 解析 L1 中的文件导航项
-        pattern = re.compile(r"- 文件：(.+?)\s*\n\s*关键词：(.+)")
+
+        pattern = re.compile(
+            r"- 文件：(.+?)\s*\n\s*关键词：(.+)"
+        )
+
         for filename, keywords in pattern.findall(overview):
-            # 只有查询命中对应知识的关键词才读取该文件
             candidates = self._extract_terms(keywords)
+
             if any(term in query.lower() for term in candidates):
                 selected.append(filename.strip())
+
         return selected
 
     @staticmethod
-    def _extract_terms(text:str) -> list[str]:
-        """
-        提取关键词，忽略常见标点和空白
-        """
-        return [item.strip().lower() for item in re.split(r"[,，、\s]+", text) if item.strip()]
+    def _extract_terms(text: str) -> list[str]:
+        """提取简单关键词。"""
+        return [
+            item.strip().lower()
+            for item in re.split(r"[,，、\s]+", text)
+            if item.strip()
+        ]
 
-    def load(self, uri:str, query:str) -> str:
-        """
-        L0判断 -> L1导航 -> 按需加载L2
-        """
-        # 1、读取L0，判断目录是否相关
-        abstract = self.knowledge.abstract(uri)
+    def load(self, uri: str, query: str) -> str:
+        """L0 判断 -> L1 导航 -> L2 正文 -> 交叉引用加载。"""
+        # 第一阶段：L0 判断目录是否相关
+        abstract = self.fs.abstract(uri)
         if not self.is_relevant(query, abstract):
-            return "当前知识目录与问题无关，无须继续加载"
-        # 2、读取L1，获取知识导航
-        overview = self.knowledge.overview(uri)
-        # 3、通过L1找到需要读取的L2文件
+            return "当前知识目录与问题无关，无需继续加载。"
+        # 第二阶段：L1 找到初始知识文件
+        overview = self.fs.overview(uri)
         filenames = self.select_files(query, overview)
         if not filenames:
-            return "未能从目录概览中定位到相关知识"
-        # 4、只读选中的L2，不加载其他文件
+            return "未能从目录概览中定位到相关知识。"
+        # 第三阶段：使用 BFS 加载知识文件及其关联文件
+        # 队列元素：(知识文件 URI, 当前关联深度)
+        queue = [(uri.rstrip("/") + "/" + filename, 0) for filename in filenames]
+        visited = set()
         contexts = []
-        for filename in filenames:
-            content_uri = uri.rstrip("/") + "/" + filename
-            content = self.knowledge.read(content_uri)
-            contexts.append(f'来源：{content_uri}\n{content}')
+        while queue and len(visited) < self.max_files:
+            current_uri, depth = queue.pop(0)
+            # 防止循环引用和重复加载
+            if current_uri in visited:
+                continue
+            visited.add(current_uri)
+            content = self.fs.read(current_uri)
+            contexts.append(f"来源：{current_uri}\n{content}")
+            # 达到最大深度后，不再继续追踪引用
+            if depth >= self.max_depth:
+                continue
+            # 提取当前文件引用的其他知识文件
+            references = self.fs.references(current_uri, content)
+            for reference_uri in references:
+                if reference_uri not in visited:
+                    queue.append((reference_uri, depth + 1))
         return "\n\n".join(contexts)
+
 
 if __name__ == "__main__":
     fs = KnowledgeFileSystem("knowledge")
-    loader = ContextLoader(fs)
-    # 模拟用户问题
-    query = "REQUIRES_NEW 和 REQUIRED 有什么区别？"
-    # 目标目录 URI
+    # 最多追踪一层关联知识，最多加载六个文件
+    loader = ContextLoader(fs, max_depth=1, max_files=6)
+    # 只命中 REQUIRED，其他知识通过交叉引用发现
+    query = "REQUIRED 默认传播行为是什么？"
     uri = "viking://resources/java/spring/transaction"
-    # 获取最终提供给 LLM 的上下文
     context = loader.load(uri, query)
     print("最终提供给 LLM 的上下文：")
     print(context)
-
