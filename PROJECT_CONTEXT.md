@@ -93,6 +93,7 @@
             ├── 检索实践.md            # 基础检索独立代码实践与验证记录
             ├── structure_index/
             │   ├── RAPTOR实践.md      # RAPTOR 层次索引实践与验证记录
+            │   ├── GraphRAG实践.md    # GraphRAG 学习总结、源码分析与独立实践记录
             │   └── raptor/            # RAPTOR 独立实践源码
             └── retriever/             # 检索器实践源码
 ```
