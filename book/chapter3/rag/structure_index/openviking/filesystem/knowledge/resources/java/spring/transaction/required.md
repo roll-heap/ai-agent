@@ -9,5 +9,5 @@ REQUIRED 是 Spring 事务默认的传播行为。
 
 ## 相关知识
 
-- [REQUIRES_NEW](./requires_new.md)
-- [事务回滚规则](./rollback.md)
+- [REQUIRES_NEW](requires_new.md)
+- [事务回滚规则](rollback.md)

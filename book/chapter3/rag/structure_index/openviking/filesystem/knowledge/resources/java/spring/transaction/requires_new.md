@@ -10,5 +10,5 @@ REQUIRES_NEW 始终创建一个独立的新事务。
 
 ## 相关知识
 
-- [REQUIRED](./required.md)
-- [事务回滚规则](./rollback.md)
+- [REQUIRED](required.md)
+- [事务回滚规则](rollback.md)

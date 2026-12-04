@@ -9,5 +9,5 @@ Spring 声明式事务默认情况下：
 
 ## 相关知识
 
-- [REQUIRED](./required.md)
-- [REQUIRES_NEW](./requires_new.md)
+- [REQUIRED](required.md)
+- [REQUIRES_NEW](requires_new.md)
