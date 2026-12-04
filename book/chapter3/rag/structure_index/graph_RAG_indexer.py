@@ -127,3 +127,102 @@ print(multi_hop_search(graph, "CPUID", 2))
 print(multi_hop_search(graph, "CPUID", 2))
 print(multi_hop_search(graph, "XMM",  2))
 print(multi_hop_search(graph, "CPUID",  2))
+
+from collections import deque
+
+
+def multi_hop_search(
+    graph: dict[str, list[dict[str, str]]],
+    start: str,
+    max_hops: int = 2,
+    relation_filter: str | None = None,
+    top_k: int = 10
+) -> list[dict]:
+    """
+    从指定实体出发，执行有限深度的多跳关系搜索。
+
+    Args:
+        graph: 知识图谱邻接表
+        start: 起始实体 ID
+        max_hops: 最大搜索跳数
+        relation_filter: 关系类型过滤条件
+        top_k: 最多返回多少条路径
+
+    Returns:
+        多跳搜索结果，每条结果包含实体路径、关系路径和跳数
+    """
+
+    # 参数校验：起点不存在、跳数或返回数量无效时，直接返回
+    if start not in graph or max_hops <= 0 or top_k <= 0:
+        return []
+
+    # BFS 队列：
+    # current       当前遍历到的实体
+    # entity_path   从起点到当前实体的完整实体路径
+    # relation_path 从起点到当前实体的完整关系路径
+    queue = deque([(start, [start], [])])
+
+    results = []
+
+    while queue:
+        current, entity_path, relation_path = queue.popleft()
+
+        # 遍历当前实体的所有关联关系
+        for edge in graph[current]:
+            neighbor = edge["target"]
+            relation = edge["relation"]
+
+            # 防止同一条路径重复经过实体，避免出现环路
+            if neighbor in entity_path:
+                continue
+
+            # 构建新的实体路径和关系路径
+            new_entity_path = entity_path + [neighbor]
+            new_relation_path = relation_path + [relation]
+
+            # 当前路径的跳数等于关系数量
+            depth = len(new_relation_path)
+
+            # 关系过滤只决定是否收录结果，不影响后续遍历
+            if relation_filter is None or relation == relation_filter:
+                results.append({
+                    "entities": new_entity_path,
+                    "relations": new_relation_path,
+                    "depth": depth
+                })
+
+            # 尚未达到最大跳数时，继续向下搜索
+            # neighbor 必须存在于邻接表中，才能继续遍历
+            if depth < max_hops and neighbor in graph:
+                queue.append((
+                    neighbor,
+                    new_entity_path,
+                    new_relation_path
+                ))
+
+    # 按路径长度排序，优先返回较短的关系路径
+    results.sort(key=lambda item: item["depth"])
+
+    # 限制最终返回数量
+    return results[:top_k]
+
+print("="*30)
+# 1. 默认搜索：返回所有关系路径
+result = multi_hop_search(graph, "CPUID")
+print(result)
+
+# 2. 限制最大跳数
+result = multi_hop_search(graph, "CPUID", max_hops=3)
+print(result)
+
+# 3. 只返回指定关系类型的路径
+result = multi_hop_search(graph, "CPUID", max_hops=3, relation_filter="uses_register")
+print(result)
+
+# 4. 限制最多返回 1 条路径
+result = multi_hop_search(graph, "CPUID", max_hops=3, top_k=1)
+print(result)
+
+# 5. 组合使用
+result = multi_hop_search(graph, "CPUID", max_hops=3, relation_filter="uses_register", top_k=5)
+print(result)
