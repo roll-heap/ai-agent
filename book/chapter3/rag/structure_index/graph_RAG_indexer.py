@@ -85,3 +85,45 @@ print(find_path(graph, "CPUID", "XMM"))
 print(find_path(graph, "CPUID", "SSE"))
 print(find_path(graph, "XMM", "CPUID"))
 print(find_path(graph, "CPUID", "CPUID"))
+
+def multi_hop_search(graph: dict[str, list[dict[str, str]]], start: str, max_hops: int) -> list[dict]:
+    """从指定实体出发，搜索最大跳数范围内的关系路径"""
+    # 起点不存在或最大跳数不合法
+    if start not in graph or max_hops <= 0:
+        return []
+    # 队列元素：
+    # 当前实体、实体路径、关系路径
+    queue = [(start, [start], [])]
+    results = []
+    while queue:
+        current, entity_path, relation_path = queue.pop(0)
+        # 遍历当前实体的所有关系
+        for edge in graph[current]:
+            neighbor = edge["target"]
+            relation = edge["relation"]
+            # 避免当前路径形成环
+            if neighbor in entity_path:
+                continue
+            # 构造新的实体路径和关系路径
+            new_entity_path = entity_path + [neighbor]
+            new_relation_path = relation_path + [relation]
+            depth = len(new_relation_path)
+            # 保存本次找到的路径
+            results.append({
+                "entities": new_entity_path,
+                "relations": new_relation_path,
+                "depth": depth
+            })
+            # 未达到最大深度，继续向外搜索
+            if depth < max_hops and neighbor in graph:
+                queue.append((
+                    neighbor,
+                    new_entity_path,
+                    new_relation_path
+                ))
+    return results
+
+print(multi_hop_search(graph, "CPUID", 2))
+print(multi_hop_search(graph, "CPUID", 2))
+print(multi_hop_search(graph, "XMM",  2))
+print(multi_hop_search(graph, "CPUID",  2))
