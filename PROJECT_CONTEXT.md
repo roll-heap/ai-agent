@@ -94,6 +94,7 @@
             ├── structure_index/
             │   ├── RAPTOR实践.md      # RAPTOR 层次索引实践与验证记录
             │   ├── GraphRAG实践.md    # GraphRAG 学习总结、源码分析与独立实践记录
+            │   ├── OpenViking总结.md  # OpenViking 知识总结及 SDK/服务实践记录
             │   ├── raptor/            # RAPTOR 独立实践源码
             │   └── openviking/        # OpenViking 文件系统范式独立实践源码与知识文件
             └── retriever/             # 检索器实践源码
