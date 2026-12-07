@@ -4,6 +4,7 @@ from pathlib import Path
 
 from openai import OpenAI
 from openviking_sdk import SyncHTTPClient
+from openviking_sdk.errors import NotFoundError
 
 OPENVIKING_URL = 'http://127.0.0.1:1933'
 RESOURCE_PARENT = 'viking://resources/md/'
@@ -232,7 +233,7 @@ def main():
         try:
             client.ls(uri=RESOURCE_PARENT)
             print(f"资源目录已存在，不创建：{RESOURCE_PARENT}")
-        except Exception as e:
+        except NotFoundError as e:
             client.mkdir(uri=RESOURCE_PARENT)
             print(f"资源目录创建成功：{RESOURCE_PARENT}")
 

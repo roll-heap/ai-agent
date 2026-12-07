@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from openviking_sdk import SyncHTTPClient
+from openviking_sdk.errors import NotFoundError
 
 from test import SERVER_URL
 
@@ -177,7 +178,7 @@ def main():
     try:
         client.ls(uri=RESOURCE_ROOT)
         print(f"资源目录已存在，不创建：{RESOURCE_ROOT}")
-    except Exception as e:
+    except NotFoundError as e:
         client.mkdir(uri=RESOURCE_ROOT)
         print(f"资源目录创建成功:{RESOURCE_ROOT}")
 
