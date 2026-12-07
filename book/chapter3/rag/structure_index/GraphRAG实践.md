@@ -144,7 +144,7 @@ graph = {
 
 ### 5.4 作者入口流程与实验结论
 
-作者 `main.py` 的主要流程：
+作者 `md_txt_main.py` 的主要流程：
 
 - build：处理文档 → 创建 RAPTOR 或 GraphRAG 索引 → 社区发现 → 层次摘要 → 保存索引。
 - query：加载索引 → 执行检索；当启用多跳检索且存在实体结果时，选择第一个实体作为起点调用 `multi_hop_search()`。

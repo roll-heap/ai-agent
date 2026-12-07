@@ -3,5 +3,6 @@ name = "sdk-practice"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "openai>=3.65.0",
     "openviking-sdk>=0.1.22",
 ]
