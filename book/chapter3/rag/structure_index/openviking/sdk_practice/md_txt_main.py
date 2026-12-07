@@ -6,7 +6,7 @@ from openai import OpenAI
 from openviking_sdk import SyncHTTPClient
 
 OPENVIKING_URL = 'http://127.0.0.1:1933'
-RESOURCE_PARENT = 'viking://resources/'
+RESOURCE_PARENT = 'viking://resources/md/'
 
 DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
 DEEPSEEK_MODEL = 'deepseek-flash'
@@ -229,6 +229,13 @@ def main():
         client.initialize()
         initialized = True
         print('\nOpenViking 连接成功')
+        try:
+            client.ls(uri=RESOURCE_PARENT)
+            print(f"资源目录已存在，不创建：{RESOURCE_PARENT}")
+        except Exception as e:
+            client.mkdir(uri=RESOURCE_PARENT)
+            print(f"资源目录创建成功：{RESOURCE_PARENT}")
+
         # 2、导入文档
         root_uri = import_document(
             client=client,
