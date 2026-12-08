@@ -114,13 +114,17 @@ class DocumentChunker:
                     "level": level,
                     "title": title
                 })
+                blocks.append({
+                    "content": title.strip(),
+                    "headings": list(heading_stack)
+                })
                 continue
             # 普通文本中的空行作为段落分隔符
             if not in_code_block and not stripped:
                 if lines and any(item.strip() for item in lines):
                     blocks.append({
                         "content": "\n".join(lines).strip(),
-                        "heading": list(heading_stack)
+                        "headings": list(heading_stack)
                     })
                 lines = []
                 continue
