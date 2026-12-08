@@ -7,7 +7,7 @@ from book.chapter3.rag.document_parser.document_loader import DocumentLoader
 def main():
     """批量加载和解析文档"""
     loader = DocumentLoader()
-    files = loader.collect_files("./test_docs")
+    files = loader.collect_files(str(Path(__file__).parent / "test_docs"))
     print(f"发现文档数量：{len(files)}")
     success_count = 0
     failure_count = 0
