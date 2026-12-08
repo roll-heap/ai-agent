@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 
+from book.chapter3.rag.document_parser.chunker.document_chunker import DocumentChunker
 from book.chapter3.rag.document_parser.cleaner.text_cleaner import TextCleaner
 from book.chapter3.rag.document_parser.document_loader import DocumentLoader
 
@@ -11,6 +12,8 @@ def main():
     """批量加载和解析文档"""
     loader = DocumentLoader()
     cleaner = TextCleaner()
+    # 在 main() 中初始化
+    chunker = DocumentChunker(chunk_size=512, chunk_overlap=64)
     files = loader.collect_files(str(Path(__file__).parent / "test_docs"))
     print(f"发现文档数量：{len(files)}")
     success_count = 0
@@ -31,19 +34,16 @@ def main():
             # 验证清洗没有修改原始对象
             assert parsed_document.content == original_content
             assert parsed_document.metadata == original_metadata
-            print(f"清洗后正文长度：{len(clean_document.content)}")
-            print(f"来源：{clean_document.source}")
+            chunks = chunker.split(clean_document)
+            print(f"Chunk 数量：{len(chunks)}")
+            for chunk in chunks:
+                print("\n" + "=" * 60)
+                print(f"Chunk Index：{chunk.chunk_index}")
+                print(f"Chunk ID：{chunk.chunk_id}")
+                print(f"Token 数量：{chunker._token_count(chunk.content)}")
+                print(f"元数据：{chunk.metadata}")
+                print(f"正文：\n{chunk.content}")
 
-            # 输出清洗后的元数据
-            print("元数据：")
-            print(json.dumps(clean_document.metadata, ensure_ascii=False, indent=2))
-
-            # 输出清洗后的正文预览
-            print("\n清洗后正文预览：")
-            print(clean_document.content[:500])
-
-            # 检查原始对象没有被修改
-            assert parsed_document.content != "" or clean_document.content != ""
 
             success_count += 1
         except Exception as exc:
