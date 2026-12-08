@@ -134,7 +134,7 @@ dependencies:
   - llvm-openmp=23.1.5=hdb3d66b_0
   - llvmlite=0.50.0=py312h7256de5_1
   - lz4-c=1.9.4=hd7fd590_5
-  - markdown-it-py=4.2.0=py312hca03da5_0
+  - markdown-it-py=4.3.0=pyhd8ed1ab_0
   - markupsafe=3.0.3=py312haa24f5a_0
   - matplotlib-inline=0.2.2=pyhd8ed1ab_0
   - mdurl=0.1.2=py312hca03da5_0
