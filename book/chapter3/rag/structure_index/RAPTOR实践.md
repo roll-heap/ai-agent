@@ -249,7 +249,7 @@ K=\min(\max(K_{min},\lfloor N/5\rfloor),K_{max},N)
 
 ### 5.4 项目中的自动聚类与递归建树实现
 
-项目实现位于 `raptor_indexer.py`，主要调用链如下：
+项目实现位于 `raptor/raptor_indexer.py`，主要调用链如下：
 
 1. `build_tree()` 在自动聚类模式下调用 `_ensure_embeddings()`，确保当前层节点均有 Embedding。
 2. `_cluster_nodes()` 根据节点数量估算聚类数，并对 Embedding 执行 GMM 聚类，得到每个节点的标签。
