@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from book.chapter3.rag.document_parser.base_document_parser import BaseDocumentParser
 from book.chapter3.rag.document_parser.models import ParseDocument
@@ -18,7 +18,7 @@ class PdfParser(BaseDocumentParser):
         """
         pages = []
         metadata = {}
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             if pdf.is_encrypted:
                 raise ValueError('暂不支持加密PDF')
             if pdf.page_count == 0:
