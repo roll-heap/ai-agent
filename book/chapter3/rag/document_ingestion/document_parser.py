@@ -28,9 +28,9 @@ SEMANTIC_BREAKPOINT_THRESHOLD=90
 
 class ChunkType(Enum):
     # 结构感知切分
-    STRUCTURE = "structure",
+    STRUCTURE = "structure"
     # 语义切分
-    SEMANTIC = "semantic",
+    SEMANTIC = "semantic"
     # 混合，先结构感知切分再语义切分
     MIX="mix"
 
@@ -105,7 +105,7 @@ def parse_document(source_file:Path, export_type: DoclingReader.ExportType) -> l
         reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
         return reader.load_data(file_path=str(source_file))
     if export_type == DoclingReader.ExportType.MARKDOWN:
-        # 1、使用Docling解析PDF，输出原生json
+        # 1、使用Docling解析PDF，输出Markdown
         reader = DoclingReader(export_type=DoclingReader.ExportType.MARKDOWN)
         documents = reader.load_data(file_path=str(source_file))
         for document in documents:
@@ -114,7 +114,7 @@ def parse_document(source_file:Path, export_type: DoclingReader.ExportType) -> l
                 "file_path":str(source_file.resolve())
             })
         return documents
-    return None
+    return []
 
 
 def structure_aware_chunking(source_file:Path):
