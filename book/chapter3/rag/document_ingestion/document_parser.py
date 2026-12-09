@@ -4,6 +4,7 @@ from pathlib import Path
 from docling_core.transforms.chunker import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 from llama_index.core.schema import MetadataMode
+from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.node_parser.docling import DoclingNodeParser
 from llama_index.readers.docling import DoclingReader
 from transformers import AutoTokenizer
@@ -12,6 +13,8 @@ from common.utils import AgentUtils
 
 # 与后续 Ollama Qwen3-Embedding-4B 对应的 Tokenizer
 EMBEDDING_TOKENIZER='Qwen/Qwen3-Embedding-4B'
+EMBEDDING_MODE='qwen3-embedding:4b'
+OLLAMA_BASE_URL="http://localhost:11434"
 # 本次实践设置的单个 Chunk Token 上限
 MAX_tokenS=800
 # PDF文件
@@ -65,33 +68,75 @@ def parse_document(source_file:Path):
         raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
     return documents, nodes
 
+
+def create_embedding_model() -> OllamaEmbedding:
+    """
+    创建LlamaIndex Ollama Embedding 模型
+    """
+    return OllamaEmbedding(model_name=EMBEDDING_MODE, base_url=OLLAMA_BASE_URL)
+
+def generate_node_embeddings(nodes, embed_model: OllamaEmbedding):
+    """
+    为所有Node生成Embedding向量，并写入Node.embedding
+    get_text_embedding()：单条文本向量化。
+    get_text_embedding_batch()：批量文本向量化。
+    """
+    if not nodes:
+        raise ValueError('没有可进行 Embedding 的Node')
+    # 获取用于Embedding的文本，保留标题上下文
+    texts = [node.get_content(metadata_mode=MetadataMode.EMBED) for node in nodes]
+    # 批量生成向量
+    embeddings = embed_model.get_text_embedding_batch(texts=texts, show_progress=True)
+    if len(embeddings) != len(nodes):
+        raise RuntimeError(f'Embedding数量不匹配：Node={len(nodes)}, Embedding={len(embeddings)}')
+    # 将向量关联到对应 Node
+    for node, embedding in zip(nodes, embeddings):
+        node.embedding = embedding
+    return embeddings
+
 def main():
+    # 解析文档
     documents, nodes = parse_document(SOURCE_FILE)
-    print("文档解析结构：")
-    print(f"document数量：{len(documents)}")
-    print(f'Node数量：{len(nodes)}')
-    for index, node in enumerate(nodes, start=1):
-        # print(f'node #{index}')
+    # 创建 Embedding 模型
+    embedding_model = create_embedding_model()
+    # 批量生成Node向量
+    embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
+    # 6、验证向量结果
+    print("\n========== Embedding 结果 ==========")
+    print(f"Node数量：{len(nodes)}")
+    print(f"Embedding数量：{len(embeddings)}")
+
+    for index, (node, embedding) in enumerate(zip(nodes, embeddings), start=1):
+        print(f"\nNode #{index}")
+        print(f"Node ID：{node.node_id}")
+        print(f"向量维度：{len(embedding)}")
+        print(f"向量前5个值：{embedding[:5]}")
+
+    # print("文档解析结构：")
+    # print(f"document数量：{len(documents)}")
+    # print(f'Node数量：{len(nodes)}')
+    # for index, node in enumerate(nodes, start=1):
+        # print(f"node编号 #{index}")
         # print(f"Node ID:{node.node_id}")
         # print(f"文本字符数：{len(node.get_content())}")
         # print(f'文本内容：\n{node.text}')
         # print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
-        print(f"\n========== Node #{index} ==========")
-
-        # Node 原始正文
-        print("\n【node.text】")
-        print(node.text)
-
-        # 当前 Node 的标题元数据
-        print("\n【headings】")
-        print(node.metadata.get("headings"))
-
-        # LlamaIndex 为 Embedding 准备的文本,判断标题是否加入Embedding,经验证，标题也进入Embedding了
-        print("\n【Embedding 内容】")
-        print(node.get_content(metadata_mode=MetadataMode.EMBED))
-
-        print("\n【交给LLM的问题是否也包含标题上下文】")
-        print(node.get_content(metadata_mode=MetadataMode.LLM))
+        # print(f"\n========== Node #{index} ==========")
+        #
+        # # Node 原始正文
+        # print("\n【node.text】")
+        # print(node.text)
+        #
+        # # 当前 Node 的标题元数据
+        # print("\n【headings】")
+        # print(node.metadata.get("headings"))
+        #
+        # # LlamaIndex 为 Embedding 准备的文本,判断标题是否加入Embedding,经验证，标题也进入Embedding了
+        # print("\n【Embedding 内容】")
+        # print(node.get_content(metadata_mode=MetadataMode.EMBED))
+        #
+        # print("\n【交给LLM的问题是否也包含标题上下文】")
+        # print(node.get_content(metadata_mode=MetadataMode.LLM))
 
 
 if __name__=="__main__":
