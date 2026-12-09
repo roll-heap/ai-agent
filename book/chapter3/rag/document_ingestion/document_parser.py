@@ -10,6 +10,7 @@ from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.node_parser.docling import DoclingNodeParser
 from llama_index.readers.docling import DoclingReader
 from transformers import AutoTokenizer
+from typing import Sequence
 
 from common.utils import AgentUtils
 
@@ -100,6 +101,8 @@ def create_structure_node_parser() -> DoclingNodeParser:
 
 
 def parse_document(source_file:Path, export_type: DoclingReader.ExportType) -> list[Document]:
+    if not source_file.is_file():
+        raise FileNotFoundError(f'文件不存在:{source_file}')
     if export_type == DoclingReader.ExportType.JSON:
         # 1、使用Docling解析PDF，输出原生json
         reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
@@ -117,29 +120,26 @@ def parse_document(source_file:Path, export_type: DoclingReader.ExportType) -> l
     return []
 
 
-def structure_aware_chunking(source_file:Path):
+def structure_aware_chunking(documents:Sequence[Document]):
     """
     使用 Docling 进行结构感知切分
     Docling：解析文档，保留原生结构。
     DoclingNodeParser：将 Docling 文档结构转换为 LlamaIndex Node。
     HybridChunker：进行结构感知切分，并控制 Token 长度。
     """
-    if not source_file.is_file():
-        raise FileNotFoundError(f'文件不存在:{source_file}')
-    documents = parse_document(source_file, export_type=DoclingReader.ExportType.JSON)
     if not documents:
-        raise RuntimeError(f'文档解析后没有产生Document：{source_file}')
+        raise RuntimeError(f'文档解析后没有产生Document')
     # 2、创建结构感知节点解析器
     node_parser = create_structure_node_parser()
     # 3、将Docling json转换为LlamaIndex Nodes
     structure_nodes = node_parser.get_nodes_from_documents(documents=documents)
     if not structure_nodes:
-        raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
-    return documents, structure_nodes
+        raise RuntimeError(f"文件切分后没有产生Node")
+    return structure_nodes
 
 
 
-def semantic_chunking(documents, semantic_splitter: SemanticSplitterNodeParser):
+def semantic_chunking(documents:Sequence[Document], embed_mode: OllamaEmbedding):
     """
     使用 LlamaIndex 进行语义切分，根据相邻文本片段之间的语义相似度判断是否应该切分，而不是主要依据标题、段落等文档结构
     使用 LlamaIndex 的 SemanticSplitterNodeParser 实现
@@ -149,44 +149,45 @@ def semantic_chunking(documents, semantic_splitter: SemanticSplitterNodeParser):
     """
     if not documents:
         raise ValueError("没有可进行语义切分的文档")
+    semantic_splitter = create_semantic_splitter(embed_mode)
     nodes = semantic_splitter.get_nodes_from_documents(documents=documents, show_progress=True)
     if not nodes:
         raise RuntimeError("直接语义切分没有生成 Node")
     return nodes
 
-def mix_chunking(structure_nodes,semantic_splitter: SemanticSplitterNodeParser):
+def mix_chunking(documents:Sequence[Document], embed_mode: OllamaEmbedding):
     """
-    先结构感知拆分，再语义切分
+    先结构感知切分，再语义切分
     """
+    if not documents:
+        raise ValueError("没有可进行语义切分的文档")
+    # 结构感知切分
+    structure_nodes = structure_aware_chunking(documents)
     if not structure_nodes:
         raise ValueError("没有可进行语义切分的结构 Node")
+    # 语义切分
+    semantic_splitter = create_semantic_splitter(embed_mode)
     nodes = semantic_splitter(structure_nodes, show_progress=True)
     if not nodes:
         raise RuntimeError("混合切分没有生成 Node")
     return nodes
 
 
-def chunk(source_file:Path, chunk_type:ChunkType, embed_mode: OllamaEmbedding):
+def chunk(documents:Sequence[Document], chunk_type:ChunkType, embed_mode: OllamaEmbedding):
     """
     使用Docling解析文档，并生成LlamaIndex Nodes
     """
     if chunk_type == ChunkType.STRUCTURE:
         # 结构感知切分
-        return structure_aware_chunking(source_file)
+        return structure_aware_chunking(documents)
     if chunk_type == ChunkType.SEMANTIC:
         # 语义切分
-        semantic_splitter = create_semantic_splitter(embed_mode)
-        # 获取document
-        documents = parse_document(source_file, export_type=DoclingReader.ExportType.MARKDOWN)
-        return documents, semantic_chunking(documents, semantic_splitter)
+        return semantic_chunking(documents, embed_mode)
     if chunk_type == ChunkType.MIX:
-        semantic_splitter = create_semantic_splitter(embed_mode)
-        # 结构感知切分
-        document, structure_node = structure_aware_chunking(source_file)
-        # 在结构切分的基础上又做语义切分
-        node = mix_chunking(structure_node, semantic_splitter)
-        return document, node
-    return None,None
+        # 在结构感知切分的基础上又做语义切分
+        node = mix_chunking(documents, embed_mode)
+        return node
+    return None
 
 
 def create_embedding_model() -> OllamaEmbedding:
@@ -215,12 +216,19 @@ def generate_node_embeddings(nodes, embed_model: OllamaEmbedding):
     return embeddings
 
 def main(source_file:Path, chunk_type:ChunkType):
-    # 创建 Embedding 模型
+    # 1、创建 Embedding 模型
     embedding_model = create_embedding_model()
-    # 解析文档
-    documents, nodes = chunk(source_file, chunk_type, embedding_model)
-
-    # 批量生成Node向量
+    documents:list[Document] = []
+    # 2、文档解析
+    if chunk_type == ChunkType.STRUCTURE:
+        # 结构感知要生成json
+        documents = parse_document(source_file, export_type=DoclingReader.ExportType.JSON)
+    if chunk_type == ChunkType.SEMANTIC:
+        # 语义切分要生成markdown文件
+        documents = parse_document(source_file, export_type=DoclingReader.ExportType.MARKDOWN)
+    # 3、文档切分
+    nodes = chunk(documents, chunk_type, embedding_model)
+    # 4、批量生成Node向量
     embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
     # 6、验证向量结果
     print("\n========== Embedding 结果 ==========")
@@ -261,5 +269,4 @@ def main(source_file:Path, chunk_type:ChunkType):
 
 
 if __name__=="__main__":
-    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
     main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
