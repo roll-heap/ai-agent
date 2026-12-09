@@ -266,5 +266,5 @@ def main(source_file:Path, chunk_type:ChunkType):
 
 
 if __name__=="__main__":
-    main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
-    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
+    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
+    main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
