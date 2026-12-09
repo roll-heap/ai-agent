@@ -103,7 +103,26 @@ def create_structure_node_parser() -> DoclingNodeParser:
     )
     return DoclingNodeParser(chunker=chunker)
 
-def structure_aware_chunking(source_file:Path, structure_flag:bool=True):
+
+def parse_document(source_file:Path, export_type: DoclingReader.ExportType) -> list[Document]:
+    if export_type == DoclingReader.ExportType.JSON:
+        # 1、使用Docling解析PDF，输出原生json
+        reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
+        return reader.load_data(file_path=str(source_file))
+    if export_type == DoclingReader.ExportType.MARKDOWN:
+        # 1、使用Docling解析PDF，输出原生json
+        reader = DoclingReader(export_type=DoclingReader.ExportType.MARKDOWN)
+        documents = reader.load_data(file_path=str(source_file))
+        for document in documents:
+            document.metadata.update({
+                "file_name": source_file.name,
+                "file_path":str(source_file.resolve())
+            })
+        return documents
+    return None
+
+
+def structure_aware_chunking(source_file:Path):
     """
     使用 Docling 进行结构感知切分
     Docling：解析文档，保留原生结构。
@@ -112,24 +131,17 @@ def structure_aware_chunking(source_file:Path, structure_flag:bool=True):
     """
     if not source_file.is_file():
         raise FileNotFoundError(f'文件不存在:{source_file}')
-    if structure_flag:
-        # 1、使用Docling解析PDF，输出原生json
-        reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
-        documents = reader.load_data(file_path=str(source_file))
-        if not documents:
-            raise RuntimeError(f'文档解析后没有产生Document：{source_file}')
-        # 2、创建结构感知节点解析器
-        node_parser = create_structure_node_parser()
-        # 3、将Docling json转换为LlamaIndex Nodes
-        structure_nodes = node_parser.get_nodes_from_documents(documents=documents)
-        if not structure_nodes:
-            raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
-        return documents, structure_nodes
-    else:
-        # 1、使用Docling解析PDF，输出原生json
-        reader = DoclingReader(export_type=DoclingReader.ExportType.MARKDOWN)
-        documents = reader.load_data(file_path=str(source_file))
-        return documents, None
+    documents = parse_document(source_file, export_type=DoclingReader.ExportType.JSON)
+    if not documents:
+        raise RuntimeError(f'文档解析后没有产生Document：{source_file}')
+    # 2、创建结构感知节点解析器
+    node_parser = create_structure_node_parser()
+    # 3、将Docling json转换为LlamaIndex Nodes
+    structure_nodes = node_parser.get_nodes_from_documents(documents=documents)
+    if not structure_nodes:
+        raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
+    return documents, structure_nodes
+
 
 
 def semantic_chunking(documents, semantic_splitter: SemanticSplitterNodeParser):
@@ -147,56 +159,39 @@ def semantic_chunking(documents, semantic_splitter: SemanticSplitterNodeParser):
         raise RuntimeError("直接语义切分没有生成 Node")
     return nodes
 
-def mix_chunking(documents,semantic_splitter: SemanticSplitterNodeParser):
+def mix_chunking(structure_nodes,semantic_splitter: SemanticSplitterNodeParser):
     """
     先结构感知拆分，再语义切分
     """
-    semantic_documents=[]
-    for source_document in documents:
-        # DoclingReader的Json输出时DoclingDocument序列化内容
-        docling_document = DoclingDocument.model_validate_json(source_document.text)
-        # 导出完整正文，保留标题层级等结构信息
-        markdown_text = docling_document.export_to_markdown()
-        if not markdown_text.strip():
-            raise RuntimeError("Docling 文档导出的正文为空")
-        semantic_document = Document(
-            text=markdown_text,
-            metadata=source_document.metadata.copy()
-        )
-        semantic_documents.append(semantic_document)
-    if not documents:
-        raise ValueError("没有可进行语义切分的文档")
-
-    nodes = semantic_splitter.get_nodes_from_documents(
-        documents=semantic_documents,
-        show_progress=True
-    )
+    if not structure_nodes:
+        raise ValueError("没有可进行语义切分的结构 Node")
+    nodes = semantic_splitter(structure_nodes, show_progress=True)
     if not nodes:
-        raise RuntimeError("直接语义切分没有生成 Node")
+        raise RuntimeError("混合切分没有生成 Node")
     return nodes
 
 
-def parse_document(source_file:Path, chunk_type:ChunkType, embed_mode: OllamaEmbedding):
+def chunk(source_file:Path, chunk_type:ChunkType, embed_mode: OllamaEmbedding):
     """
     使用Docling解析文档，并生成LlamaIndex Nodes
     """
     if chunk_type == ChunkType.STRUCTURE:
         # 结构感知切分
-        return structure_aware_chunking(source_file, True)
-
+        return structure_aware_chunking(source_file)
     if chunk_type == ChunkType.SEMANTIC:
         # 语义切分
         semantic_splitter = create_semantic_splitter(embed_mode)
         # 获取document
-        document, structure_node = structure_aware_chunking(source_file, False)
-        return document, semantic_chunking(document, semantic_splitter)
-
+        documents = parse_document(source_file, export_type=DoclingReader.ExportType.MARKDOWN)
+        return documents, semantic_chunking(documents, semantic_splitter)
     if chunk_type == ChunkType.MIX:
         semantic_splitter = create_semantic_splitter(embed_mode)
-        # 获取document
-        document, structure_node = structure_aware_chunking(source_file, True)
-        node = mix_chunking(document,semantic_splitter)
+        # 结构感知切分
+        document, structure_node = structure_aware_chunking(source_file)
+        # 在结构切分的基础上又做语义切分
+        node = mix_chunking(structure_node, semantic_splitter)
         return document, node
+    return None,None
 
 
 def create_embedding_model() -> OllamaEmbedding:
@@ -228,7 +223,7 @@ def main(source_file:Path, chunk_type:ChunkType):
     # 创建 Embedding 模型
     embedding_model = create_embedding_model()
     # 解析文档
-    documents, nodes = parse_document(source_file, chunk_type, embedding_model)
+    documents, nodes = chunk(source_file, chunk_type, embedding_model)
 
     # # 批量生成Node向量
     # embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
@@ -271,5 +266,5 @@ def main(source_file:Path, chunk_type:ChunkType):
 
 
 if __name__=="__main__":
-    main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
-    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
+    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
+    main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
