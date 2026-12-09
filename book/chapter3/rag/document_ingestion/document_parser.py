@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import re
@@ -185,8 +186,7 @@ def chunk(documents:Sequence[Document], chunk_type:ChunkType, embed_mode: Ollama
         return semantic_chunking(documents, embed_mode)
     if chunk_type == ChunkType.MIX:
         # 在结构感知切分的基础上又做语义切分
-        node = mix_chunking(documents, embed_mode)
-        return node
+        return mix_chunking(documents, embed_mode)
     return None
 
 
@@ -220,7 +220,7 @@ def main(source_file:Path, chunk_type:ChunkType):
     embedding_model = create_embedding_model()
     documents:list[Document] = []
     # 2、文档解析
-    if chunk_type == ChunkType.STRUCTURE:
+    if chunk_type == ChunkType.STRUCTURE or chunk_type == ChunkType.MIX:
         # 结构感知要生成json
         documents = parse_document(source_file, export_type=DoclingReader.ExportType.JSON)
     if chunk_type == ChunkType.SEMANTIC:
@@ -230,42 +230,11 @@ def main(source_file:Path, chunk_type:ChunkType):
     nodes = chunk(documents, chunk_type, embedding_model)
     # 4、批量生成Node向量
     embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
-    # 6、验证向量结果
+
+    # 5、验证向量结果
     print("\n========== Embedding 结果 ==========")
     print(f"Node数量：{len(nodes)}")
     print(f"Embedding数量：{len(embeddings)}")
-
-    # for index, (node, embedding) in enumerate(zip(nodes, embeddings), start=1):
-    #     print(f"\nNode #{index}")
-    #     print(f"Node ID：{node.node_id}")
-    #     print(f"向量维度：{len(embedding)}")
-    #     print(f"向量前5个值：{embedding[:5]}")
-    #
-    # print(f"{chunk_type}文档解析结构：")
-    # print(f"document数量：{len(documents)}")
-    # print(f'Node数量：{len(nodes)}')
-    # for index, node in enumerate(nodes, start=1):
-    #     print(f"node编号 #{index}")
-    #     print(f"Node ID:{node.node_id}")
-    #     print(f"文本字符数：{len(node.get_content())}")
-    #     print(f'文本内容：\n{node.text}')
-    #     print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
-    #     print(f"\n========== Node #{index} ==========")
-        #
-        # # Node 原始正文
-        # print("\n【node.text】")
-        # print(node.text)
-        #
-        # # 当前 Node 的标题元数据
-        # print("\n【headings】")
-        # print(node.metadata.get("headings"))
-        #
-        # # LlamaIndex 为 Embedding 准备的文本,判断标题是否加入Embedding,经验证，标题也进入Embedding了
-        # print("\n【Embedding 内容】")
-        # print(node.get_content(metadata_mode=MetadataMode.EMBED))
-        #
-        # print("\n【交给LLM的问题是否也包含标题上下文】")
-        # print(node.get_content(metadata_mode=MetadataMode.LLM))
 
 
 if __name__=="__main__":
