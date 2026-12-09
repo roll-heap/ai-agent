@@ -1,14 +1,9 @@
-import json
-
-import re
-from docling_core.types import DoclingDocument
-
-from enum import Enum
-
 from pathlib import Path
 
+import re
 from docling_core.transforms.chunker import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
+from enum import Enum
 from llama_index.core.node_parser import SemanticSplitterNodeParser
 from llama_index.core.schema import MetadataMode, Document
 from llama_index.embeddings.ollama import OllamaEmbedding
@@ -225,29 +220,29 @@ def main(source_file:Path, chunk_type:ChunkType):
     # 解析文档
     documents, nodes = chunk(source_file, chunk_type, embedding_model)
 
-    # # 批量生成Node向量
-    # embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
-    # # 6、验证向量结果
-    # print("\n========== Embedding 结果 ==========")
-    # print(f"Node数量：{len(nodes)}")
-    # print(f"Embedding数量：{len(embeddings)}")
+    # 批量生成Node向量
+    embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
+    # 6、验证向量结果
+    print("\n========== Embedding 结果 ==========")
+    print(f"Node数量：{len(nodes)}")
+    print(f"Embedding数量：{len(embeddings)}")
 
     # for index, (node, embedding) in enumerate(zip(nodes, embeddings), start=1):
     #     print(f"\nNode #{index}")
     #     print(f"Node ID：{node.node_id}")
     #     print(f"向量维度：{len(embedding)}")
     #     print(f"向量前5个值：{embedding[:5]}")
-
-    print(f"{chunk_type}文档解析结构：")
-    print(f"document数量：{len(documents)}")
-    print(f'Node数量：{len(nodes)}')
-    for index, node in enumerate(nodes, start=1):
-        print(f"node编号 #{index}")
-        print(f"Node ID:{node.node_id}")
-        print(f"文本字符数：{len(node.get_content())}")
-        print(f'文本内容：\n{node.text}')
-        print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
-        print(f"\n========== Node #{index} ==========")
+    #
+    # print(f"{chunk_type}文档解析结构：")
+    # print(f"document数量：{len(documents)}")
+    # print(f'Node数量：{len(nodes)}')
+    # for index, node in enumerate(nodes, start=1):
+    #     print(f"node编号 #{index}")
+    #     print(f"Node ID:{node.node_id}")
+    #     print(f"文本字符数：{len(node.get_content())}")
+    #     print(f'文本内容：\n{node.text}')
+    #     print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
+    #     print(f"\n========== Node #{index} ==========")
         #
         # # Node 原始正文
         # print("\n【node.text】")
