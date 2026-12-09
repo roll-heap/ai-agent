@@ -3,6 +3,7 @@ from pathlib import Path
 
 from docling_core.transforms.chunker import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
+from llama_index.core.schema import MetadataMode
 from llama_index.node_parser.docling import DoclingNodeParser
 from llama_index.readers.docling import DoclingReader
 from transformers import AutoTokenizer
@@ -70,11 +71,27 @@ def main():
     print(f"document数量：{len(documents)}")
     print(f'Node数量：{len(nodes)}')
     for index, node in enumerate(nodes, start=1):
-        print(f'node #{index}')
-        print(f"Node ID:{node.node_id}")
-        print(f"文本字符数：{len(node.get_content())}")
-        print(f'文本内容：\n{node.get_content()}')
-        print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
+        # print(f'node #{index}')
+        # print(f"Node ID:{node.node_id}")
+        # print(f"文本字符数：{len(node.get_content())}")
+        # print(f'文本内容：\n{node.text}')
+        # print(f"原数据:\n {json.dumps(node.metadata, ensure_ascii=False, indent=2, default=str)}")
+        print(f"\n========== Node #{index} ==========")
+
+        # Node 原始正文
+        print("\n【node.text】")
+        print(node.text)
+
+        # 当前 Node 的标题元数据
+        print("\n【headings】")
+        print(node.metadata.get("headings"))
+
+        # LlamaIndex 为 Embedding 准备的文本,判断标题是否加入Embedding,经验证，标题也进入Embedding了
+        print("\n【Embedding 内容】")
+        print(node.get_content(metadata_mode=MetadataMode.EMBED))
+
+        print("\n【交给LLM的问题是否也包含标题上下文】")
+        print(node.get_content(metadata_mode=MetadataMode.LLM))
 
 
 if __name__=="__main__":
