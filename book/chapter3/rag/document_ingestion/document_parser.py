@@ -183,12 +183,14 @@ def parse_document(source_file:Path, chunk_type:ChunkType, embed_mode: OllamaEmb
     if chunk_type == ChunkType.STRUCTURE:
         # 结构感知切分
         return structure_aware_chunking(source_file, True)
+
     if chunk_type == ChunkType.SEMANTIC:
         # 语义切分
         semantic_splitter = create_semantic_splitter(embed_mode)
         # 获取document
         document, structure_node = structure_aware_chunking(source_file, False)
         return document, semantic_chunking(document, semantic_splitter)
+
     if chunk_type == ChunkType.MIX:
         semantic_splitter = create_semantic_splitter(embed_mode)
         # 获取document
@@ -269,5 +271,5 @@ def main(source_file:Path, chunk_type:ChunkType):
 
 
 if __name__=="__main__":
-    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
-    main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
+    main(source_file=SOURCE_FILE, chunk_type=ChunkType.SEMANTIC)
+    # main(source_file=SOURCE_FILE, chunk_type=ChunkType.MIX)
