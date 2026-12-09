@@ -112,21 +112,24 @@ def structure_aware_chunking(source_file:Path, structure_flag:bool=True):
     """
     if not source_file.is_file():
         raise FileNotFoundError(f'文件不存在:{source_file}')
-    # 1、使用Docling解析PDF，输出原生json
-    reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
-    documents = reader.load_data(file_path = str(source_file))
-    if not documents:
-        raise RuntimeError(f'文档解析后没有产生Document：{source_file}')
-    if not structure_flag:
+    if structure_flag:
+        # 1、使用Docling解析PDF，输出原生json
+        reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
+        documents = reader.load_data(file_path=str(source_file))
+        if not documents:
+            raise RuntimeError(f'文档解析后没有产生Document：{source_file}')
+        # 2、创建结构感知节点解析器
+        node_parser = create_structure_node_parser()
+        # 3、将Docling json转换为LlamaIndex Nodes
+        structure_nodes = node_parser.get_nodes_from_documents(documents=documents)
+        if not structure_nodes:
+            raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
+        return documents, structure_nodes
+    else:
+        # 1、使用Docling解析PDF，输出原生json
+        reader = DoclingReader(export_type=DoclingReader.ExportType.MARKDOWN)
+        documents = reader.load_data(file_path=str(source_file))
         return documents, None
-
-    # 2、创建结构感知节点解析器
-    node_parser = create_structure_node_parser()
-    # 3、将Docling json转换为LlamaIndex Nodes
-    structure_nodes = node_parser.get_nodes_from_documents(documents=documents)
-    if not structure_nodes:
-        raise RuntimeError(f"文件切分后没有产生Node:{source_file}")
-    return documents, structure_nodes
 
 
 def semantic_chunking(documents, semantic_splitter: SemanticSplitterNodeParser):
@@ -189,7 +192,7 @@ def parse_document(source_file:Path, chunk_type:ChunkType, embed_mode: OllamaEmb
     if chunk_type == ChunkType.MIX:
         semantic_splitter = create_semantic_splitter(embed_mode)
         # 获取document
-        document, structure_node = structure_aware_chunking(source_file, False)
+        document, structure_node = structure_aware_chunking(source_file, True)
         node = mix_chunking(document,semantic_splitter)
         return document, node
 
