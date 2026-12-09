@@ -72,7 +72,7 @@ def ingest_document():
     normalize_metadata(nodes)
 
     # 5、生成Embedding 复用前面已经完成的Embedding实现
-    embeddings = generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
+    generate_node_embeddings(nodes=nodes, embed_model=embedding_model)
     # 6、创建StorageContext
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
     # 7、创建VectorStoreIndex,Node已有embedding，正常情况下不需要重新计算
@@ -81,18 +81,11 @@ def ingest_document():
     count = collection.count()
     print("\n========== 入库结果 ==========")
     print(f"Node 数量：{len(nodes)}")
-    print(f"Embedding 数量：{len(embeddings)}")
     print(f"Chroma 记录数量：{count}")
-
     if count != len(nodes):
         raise RuntimeError("入库数量与 Node 数量不一致")
-
     # 检查一条实际记录
-    sample = collection.get(
-        limit=1,
-        include=["documents", "metadatas"]
-    )
-
+    sample = collection.get(limit=1, include=["documents", "metadatas"])
     print("\n========== 存储记录示例 ==========")
     print(f"ID：{sample['ids'][0]}")
     print(f"文本：{sample['documents'][0][:200]}")
@@ -150,9 +143,9 @@ def search(query: str):
     return results
 
 if __name__=='__main__':
-    # ingest_document()
+    ingest_document()
 
-    search("项目协作规范的唯一维护位置是什么？")
+    # search("项目协作规范的唯一维护位置是什么？")
 
 
 
