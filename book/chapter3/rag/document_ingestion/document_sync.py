@@ -20,6 +20,8 @@ def calculate_file_hash(file_path:Path) -> str:
         # b""：空字节，b代表：字节 byte ""代表空字符串；b""：empty byte
         # for block in iter(lambda:file.read(1024*1024), b""):
         #     digest.update(block)
+
+        # 这种方式等价于上面注释的代码
         while True:
             block = file.read(1024*1024)
             if not block:
