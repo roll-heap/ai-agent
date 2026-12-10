@@ -9,6 +9,7 @@ from llama_index.readers.docling import DoclingReader
 from book.chapter3.rag.document_ingestion.document_parser import (
     ChunkType,
     chunk,
+    create_embedding_model,
     parse_document,
 )
 from book.chapter3.rag.contextual_retriever.contextualizer import (
@@ -28,8 +29,10 @@ from book.chapter3.rag.contextual_retriever.vector_store import (
 
 def _stable_chunk_ids(nodes, doc_id: str, source_file: Path) -> None:
     """为 Chunk 设置稳定 ID，便于人工标注相关 Chunk 并重复评测。"""
+    from llama_index.core.schema import MetadataMode
+
     for index, node in enumerate(nodes):
-        raw_text = node.get_content()
+        raw_text = node.get_content(metadata_mode=MetadataMode.NONE)
         stable_id = hashlib.sha256(
             f"{doc_id}:{index}:{raw_text}".encode("utf-8")
         ).hexdigest()
@@ -52,11 +55,12 @@ def ingest_document(source_file: Path) -> None:
     if not documents:
         raise RuntimeError("Docling 没有解析出有效 Document")
 
-    # MIX 切分器内部会创建自己的 Embedding 模型用于语义切分。
+    # MIX 切分内部的语义切分器需要 Embedding 模型，直接复用现有创建方法。
+    embedding_model = create_embedding_model()
     source_nodes = chunk(
         documents=documents,
         chunk_type=ChunkType.MIX,
-        embed_mode=None,
+        embed_mode=embedding_model,
     )
     if not source_nodes:
         raise RuntimeError("文档切分后没有生成 Node")
@@ -91,7 +95,11 @@ def ingest_document(source_file: Path) -> None:
     print(f"增强 Collection 记录数：{contextual_count}")
     print("Chunk ID 与原文对应关系：")
     for node in source_nodes:
-        print(f"{node.node_id}  |  {node.get_content()[:100]}")
+        from llama_index.core.schema import MetadataMode
+        print(
+            f"{node.node_id}  |  "
+            f"{node.get_content(metadata_mode=MetadataMode.NONE)[:100]}"
+        )
 
 
 def search_both(query: str, top_k: int) -> None:
