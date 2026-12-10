@@ -1,0 +1,8 @@
+[
+  {
+    "query": "请填写实际检索问题",
+    "relevant_chunk_ids": [
+      "请替换为 ingest 输出的真实 Chunk ID"
+    ]
+  }
+]
