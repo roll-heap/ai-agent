@@ -150,7 +150,9 @@ def delete_document(doc_id:str):
     return len(old_ids)
 
 if __name__=="__main__":
-    sync_document(file_path=SOURCE_FILE, doc_id=DOC_ID)
+    # sync_document(file_path=SOURCE_FILE, doc_id=DOC_ID)
+
+    delete_document(doc_id=DOC_ID)
 
 
 
