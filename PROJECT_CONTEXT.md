@@ -70,7 +70,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，三种核心场景由用户本地验证。文档删除函数已实现但未验证；Proposer / Reviewer / CI 发布流程及定期整理未编码。下一步按书籍顺序进入“Agentic RAG”。详细进度以专题文档为准 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](book/chapter3/rag/document_ingestion/文档导入实践.md)，[OpenViking总结.md](book/chapter3/rag/structure_index/OpenViking总结.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Proposer / Reviewer / CI 发布流程及定期整理未编码。下一步按书籍顺序进入“Agentic RAG”。详细进度以专题文档为准 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](book/chapter3/rag/document_ingestion/文档导入实践.md)，[OpenViking总结.md](book/chapter3/rag/structure_index/OpenViking总结.md) |
 
 ## 六、文档索引
 
