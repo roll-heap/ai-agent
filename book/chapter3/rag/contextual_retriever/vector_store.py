@@ -6,7 +6,7 @@ from typing import Sequence
 
 import chromadb
 from llama_index.core import StorageContext, VectorStoreIndex
-from llama_index.core.schema import BaseNode
+from llama_index.core.schema import BaseNode, MetadataMode
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 from book.chapter3.rag.document_ingestion.document_parser import (
@@ -42,7 +42,7 @@ def _prepare_nodes(
     prepared_nodes: list[BaseNode] = []
     for index, source_node in enumerate(source_nodes):
         node = copy.deepcopy(source_node)
-        original_text = source_node.get_content()
+        original_text = source_node.get_content(metadata_mode=MetadataMode.NONE)
         if not original_text.strip():
             continue
 
@@ -127,6 +127,8 @@ def ingest_indexes(
 def search(query: str, collection_name: str, top_k: int = TOP_K):
     if not query or not query.strip():
         raise ValueError("检索问题不能为空")
+    if top_k <= 0:
+        raise ValueError("top_k 必须大于 0")
     if collection_name not in {BASELINE_COLLECTION, CONTEXTUAL_COLLECTION}:
         raise ValueError(f"不支持的 Collection：{collection_name}")
 
