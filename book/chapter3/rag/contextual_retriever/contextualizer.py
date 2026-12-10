@@ -89,11 +89,27 @@ def summarize_document(full_text: str, doc_id: str, chat_model: ChatOllama) -> s
     return summary
 
 
-def _chunk_cache_key(chunk: BaseNode) -> str:
-    raw_text = chunk.get_content(metadata_mode=MetadataMode.NONE)
-    return hashlib.sha256(
-        f"{chunk.node_id}\n{raw_text}".encode("utf-8")
-    ).hexdigest()
+def _chunk_cache_key(
+    chunks: Sequence[BaseNode],
+    index: int,
+    summary: str,
+) -> str:
+    """缓存键包含前后邻居和摘要，避免切分边界变化后复用旧前缀。"""
+    previous_text = (
+        chunks[index - 1].get_content(metadata_mode=MetadataMode.NONE)
+        if index > 0
+        else ""
+    )
+    current_text = chunks[index].get_content(metadata_mode=MetadataMode.NONE)
+    next_text = (
+        chunks[index + 1].get_content(metadata_mode=MetadataMode.NONE)
+        if index + 1 < len(chunks)
+        else ""
+    )
+    cache_material = "\n".join(
+        (summary, previous_text, current_text, next_text)
+    )
+    return hashlib.sha256(cache_material.encode("utf-8")).hexdigest()
 
 
 def generate_chunk_context(
@@ -112,7 +128,7 @@ def generate_chunk_context(
     prefixes: list[str] = []
 
     for index, chunk in enumerate(chunks):
-        chunk_key = _chunk_cache_key(chunk)
+        chunk_key = _chunk_cache_key(chunks, index, summary)
         cached_prefix = prefix_cache.get(chunk_key)
         if isinstance(cached_prefix, str) and cached_prefix.strip():
             prefixes.append(cached_prefix)
