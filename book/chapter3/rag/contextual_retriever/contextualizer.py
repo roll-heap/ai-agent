@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Sequence
 
 from langchain_ollama import ChatOllama
-from llama_index.core.schema import BaseNode
+from llama_index.core.schema import BaseNode, MetadataMode
 
 BASE_DIR = Path(__file__).parent
 CACHE_DIR = BASE_DIR / "storage" / "cache"
@@ -90,7 +90,7 @@ def summarize_document(full_text: str, doc_id: str, chat_model: ChatOllama) -> s
 
 
 def _chunk_cache_key(chunk: BaseNode) -> str:
-    raw_text = chunk.get_content()
+    raw_text = chunk.get_content(metadata_mode=MetadataMode.NONE)
     return hashlib.sha256(
         f"{chunk.node_id}\n{raw_text}".encode("utf-8")
     ).hexdigest()
@@ -120,16 +120,16 @@ def generate_chunk_context(
             continue
 
         previous_text = (
-            chunks[index - 1].get_content()
+            chunks[index - 1].get_content(metadata_mode=MetadataMode.NONE)
             if index > 0
             else "（当前 Chunk 是文档开头，没有前置 Chunk）"
         )
         next_text = (
-            chunks[index + 1].get_content()
+            chunks[index + 1].get_content(metadata_mode=MetadataMode.NONE)
             if index + 1 < len(chunks)
             else "（当前 Chunk 是文档结尾，没有后续 Chunk）"
         )
-        current_text = chunk.get_content()
+        current_text = chunk.get_content(metadata_mode=MetadataMode.NONE)
 
         prompt = f"""你负责为知识库中的一个文本 Chunk 生成检索上下文前缀。
 前缀会与当前 Chunk 原文拼接后用于 Embedding，目的是让脱离全文的 Chunk
