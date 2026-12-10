@@ -149,10 +149,16 @@ def delete_document(doc_id:str):
     print(f"删除 Node 数量：{len(old_ids)}")
     return len(old_ids)
 
+def delete_collection():
+    """
+    删除整个集合及其集合内的所有数据
+    """
+    client, collection, vector_store = init_vectory_store()
+    client.delete_collection(collection.name)
+
 if __name__=="__main__":
-    # sync_document(file_path=SOURCE_FILE, doc_id=DOC_ID)
-
-    delete_document(doc_id=DOC_ID)
-
+    sync_document(file_path=SOURCE_FILE, doc_id=DOC_ID)
+    # delete_document(doc_id=DOC_ID)
+    # delete_collection()
 
 
