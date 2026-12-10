@@ -4,6 +4,7 @@ import argparse
 import hashlib
 from pathlib import Path
 
+from llama_index.core.schema import MetadataMode
 from llama_index.readers.docling import DoclingReader
 
 from book.chapter3.rag.document_ingestion.document_parser import (
@@ -29,8 +30,6 @@ from book.chapter3.rag.contextual_retriever.vector_store import (
 
 def _stable_chunk_ids(nodes, doc_id: str, source_file: Path) -> None:
     """为 Chunk 设置稳定 ID，便于人工标注相关 Chunk 并重复评测。"""
-    from llama_index.core.schema import MetadataMode
-
     for index, node in enumerate(nodes):
         raw_text = node.get_content(metadata_mode=MetadataMode.NONE)
         stable_id = hashlib.sha256(
@@ -47,31 +46,37 @@ def ingest_document(source_file: Path) -> None:
     if not source_file.is_file():
         raise FileNotFoundError(f"文件不存在：{source_file}")
 
-    # 复用现有文档导入实现：Docling 解析、结构感知 + 语义切分。
-    documents = parse_document(
+    # 复用现有导入实现：JSON 用于结构感知切分。
+    json_documents = parse_document(
         source_file,
         export_type=DoclingReader.ExportType.JSON,
     )
-    if not documents:
-        raise RuntimeError("Docling 没有解析出有效 Document")
+    if not json_documents:
+        raise RuntimeError("Docling 没有解析出有效 JSON Document")
 
-    # MIX 切分内部的语义切分器需要 Embedding 模型，直接复用现有创建方法。
+    # MIX 切分内部的语义切分器需要 Embedding 模型，复用现有创建方法。
     embedding_model = create_embedding_model()
     source_nodes = chunk(
-        documents=documents,
+        documents=json_documents,
         chunk_type=ChunkType.MIX,
         embed_mode=embedding_model,
     )
     if not source_nodes:
         raise RuntimeError("文档切分后没有生成 Node")
 
+    # 使用现有 Markdown 导入入口获取可读全文，避免把 Docling JSON 结构序列化内容
+    # 当作自然语言全文交给摘要模型。
+    markdown_documents = parse_document(
+        source_file,
+        export_type=DoclingReader.ExportType.MARKDOWN,
+    )
     full_text = "\n\n".join(
         document.text.strip()
-        for document in documents
+        for document in markdown_documents
         if document.text and document.text.strip()
     )
     if not full_text:
-        raise RuntimeError("解析后的全文内容为空")
+        raise RuntimeError("解析后的 Markdown 全文内容为空")
 
     doc_id = hashlib.sha256(full_text.encode("utf-8")).hexdigest()
     _stable_chunk_ids(source_nodes, doc_id, source_file)
@@ -81,6 +86,7 @@ def ingest_document(source_file: Path) -> None:
     summary = summarize_document(full_text, doc_id, chat_model)
     print(f"文档摘要：\n{summary}")
 
+    # 每个 Chunk 输入：全文摘要 + 前一个 Chunk + 当前 Chunk + 后一个 Chunk。
     prefixes = generate_chunk_context(
         summary=summary,
         chunks=source_nodes,
@@ -95,7 +101,6 @@ def ingest_document(source_file: Path) -> None:
     print(f"增强 Collection 记录数：{contextual_count}")
     print("Chunk ID 与原文对应关系：")
     for node in source_nodes:
-        from llama_index.core.schema import MetadataMode
         print(
             f"{node.node_id}  |  "
             f"{node.get_content(metadata_mode=MetadataMode.NONE)[:100]}"
