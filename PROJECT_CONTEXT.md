@@ -70,7 +70,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Agentic RAG 理论学习及相关书籍实验讨论已完成；Contextual Retrieval 理论、配套源码和实验讨论及独立上下文增强实践已完成。下一步按书籍顺序进入“从数据集提取知识并形成结构化表示”。详细进度以专题文档为准 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](book/chapter3/rag/document_ingestion/文档导入实践.md)，[OpenViking总结.md](book/chapter3/rag/structure_index/OpenViking总结.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Agentic RAG 理论学习及相关书籍实验讨论已完成；Contextual Retrieval 理论、配套源码和实验讨论及独立上下文增强实践已完成。下一步按书籍顺序进入“从数据集提取知识并形成结构化表示”。详细进度以专题文档为准 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](book/chapter3/rag/document_ingestion/文档导入实践.md)，[上下文检索增强总结.md](book/chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](book/chapter3/rag/structure_index/OpenViking总结.md) |
 
 ## 六、文档索引
 
@@ -91,6 +91,11 @@
         └── rag/
             ├── RAG.md                # RAG 原理与检索算法
             ├── 检索实践.md            # 基础检索独立代码实践与验证记录
+            ├── contextual_retriever/
+            │   ├── 上下文检索增强总结.md # Contextual Retrieval 知识、实验、实践及扩展讨论
+            │   ├── contextualizer.py      # 文档摘要与 Chunk 上下文生成
+            │   ├── contextual_main.py     # Contextual Chroma 索引构建与检索
+            │   └── img/                  # 历史会话检索架构图
             ├── structure_index/
             │   ├── RAPTOR实践.md      # RAPTOR 层次索引实践与验证记录
             │   ├── GraphRAG实践.md    # GraphRAG 学习总结、源码分析与独立实践记录
