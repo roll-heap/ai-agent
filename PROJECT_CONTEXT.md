@@ -78,16 +78,30 @@
 项目根目录/
 ├── AGENTS.md                       # 全局协作规范
 ├── PROJECT_CONTEXT.md              # 项目总览、状态和文档索引
-├── agent架构.md                     # 整体架构、模块职责、调用链和风险
-└── book/
+├── agent架构.md                     # 企业级 Agent 项目整体架构
+├── server/                          # 企业级 Agent 项目源码
+│   ├── main/                        # 应用入口与请求执行协调
+│   ├── agent/
+│   │   ├── context/                 # 上下文预算、Token 统计与摘要
+│   │   ├── conversation/            # Agent 对话执行
+│   │   ├── factory/                 # Agent 创建与缓存
+│   │   ├── history/                 # 对话轮次解析
+│   │   ├── init/                    # Agent 运行时初始化
+│   │   ├── model/                   # 模型配置
+│   │   ├── profile/                 # Agent Profile 与注册
+│   │   ├── session/                 # 会话状态
+│   │   └── tool/                    # Tool / Service / DAO / Domain
+│   ├── config/                      # 应用配置与日志
+│   └── exception/                   # 项目异常定义
+└── book/                            # 书籍学习资料与独立学习实践，不存放企业级项目源码
     ├── chapter2/
-    │   └── 上下文管理.md             # 第二章专题
+    │   └── 上下文管理.md             # 第二章知识总结、项目实现分析
     └── chapter3/
         ├── 用户记忆和知识库.md       # 第三章学习入口、书籍知识路线、扩展专题与当前进度
         ├── memory/
         │   └── 用户记忆系统.md       # 用户记忆知识、实践与设计讨论
-        ├── user_memory/              # 用户记忆格式与管理器实践源码
-        ├── storage_memory/           # Mem0 / Memobase 实践源码及早期笔记
+        ├── user_memory/              # 用户记忆专题独立学习实践
+        ├── storage_memory/           # Mem0 / Memobase 专题独立学习实践
         └── rag/
             ├── RAG.md                # RAG 原理与检索算法
             ├── agentic_rag/
@@ -95,16 +109,16 @@
             ├── 检索实践.md            # 基础检索独立代码实践与验证记录
             ├── contextual_retriever/
             │   ├── 上下文检索增强总结.md # Contextual Retrieval 知识、实验、实践及扩展讨论
-            │   ├── contextualizer.py      # 文档摘要与 Chunk 上下文生成
-            │   ├── contextual_main.py     # Contextual Chroma 索引构建与检索
+            │   ├── contextualizer.py      # Contextual Retrieval 独立实践源码
+            │   ├── contextual_main.py     # Contextual Retrieval 独立实践入口
             │   └── img/                  # 历史会话检索架构图
             ├── structure_index/
             │   ├── RAPTOR实践.md      # RAPTOR 层次索引实践与验证记录
             │   ├── GraphRAG实践.md    # GraphRAG 学习总结、源码分析与独立实践记录
             │   ├── OpenViking总结.md  # OpenViking 知识总结及 SDK/服务实践记录
-            │   ├── raptor/            # RAPTOR 独立实践源码
+            │   ├── raptor/            # RAPTOR 独立学习实践源码
             │   └── openviking/        # OpenViking 文件系统范式独立实践源码与知识文件
-            └── retriever/             # 检索器实践源码
+            └── retriever/             # 检索器独立学习实践源码
 ```
 
 ## 七、协作入口
