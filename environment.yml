@@ -73,4 +73,7 @@ dependencies:
   - yaml=0.2.7=h4c53d1a_0
   - zstandard=0.25.0=py315h4a77b07_6
   - zstd=1.5.7=hf451053_7
-prefix: /opt/homebrew/Caskroom/miniconda/base/envs/ai-agent
+# 下面是新增的 pip 部分
+  - pip
+    - logcore==0.1.7
+    - zstandard==0.25.0
