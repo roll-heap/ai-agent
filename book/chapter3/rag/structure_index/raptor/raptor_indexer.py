@@ -327,7 +327,7 @@ class RaptorSummarizer:
                 reducer = umap.UMAP(n_components=50, n_neighbors=min(15, n_samples - 1))
                 embeddings_reduced = reducer.fit_transform(embeddings)
             else:
-                # UMAP不可用，使用PCA降纬，降纬后的维度不嗯干超过样本数减1或原始向量维度
+                # UMAP不可用，使用PCA降纬，降纬后的维度不能超过样本数减1或原始向量维度
                 n_components=max(1, min(50, n_samples - 1, embeddings.shape[1]))
                 reducer = PCA(n_components = n_components)
                 embeddings_reduced = reducer.fit_transform(embeddings)
