@@ -20,9 +20,9 @@ from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from agent.init import Agent
-from agent.profile import ProfileFactory
-from config import settings
+from server.agent.init import Agent
+from server.agent import ProfileFactory
+from server.config import settings
 
 # ============================================================
 # 一、实验数据

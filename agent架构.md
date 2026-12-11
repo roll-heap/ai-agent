@@ -66,8 +66,8 @@ ConversationHandler
 
 主要文件：
 
-- `main/agent_mian.py`
-- `main/agent_executor.py`
+- `server/main/agent_mian.py`
+- `server/main/agent_executor.py`
 
 应用入口负责初始化依赖、选择 Agent Profile 和 Session，并接收用户请求。
 
@@ -84,12 +84,12 @@ Token 统计、摘要和工具底层访问不属于 AgentExecutor 的职责。
 
 主要文件：
 
-- `config/settings.py`
-- `agent/model/model_config.py`
-- `agent/model/model_connection_config.py`
-- `agent/profile/agent_profile.py`
-- `agent/profile/agent_profile_registry.py`
-- `agent/profile/profile_factory.py`
+- `server/config/settings.py`
+- `server/agent/model/model_config.py`
+- `server/agent/model/model_connection_config.py`
+- `server/agent/profile/agent_profile.py`
+- `server/agent/profile/agent_profile_registry.py`
+- `server/agent/profile/profile_factory.py`
 
 主要职责：
 
@@ -105,9 +105,9 @@ ProfileFactory 负责 Profile 组装，不负责创建和缓存 Agent。
 
 主要文件：
 
-- `agent/factory/agent_factory.py`
-- `agent/init/agent_runtime_config.py`
-- `agent/init/init_agent.py`
+- `server/agent/factory/agent_factory.py`
+- `server/agent/init/agent_runtime_config.py`
+- `server/agent/init/init_agent.py`
 
 AgentFactory 根据 Profile 中的模型、连接、Prompt 和工具配置创建缓存键，并管理 Agent 实例。
 
@@ -123,7 +123,7 @@ Agent 初始化通过 LangChain `init_chat_model()` 和 `create_agent()` 完成�
 
 ### 2.4 上下文管理
 
-主要目录：`agent/context/`
+主要目录：`server/agent/context/`
 
 ContextManager 负责构建本轮 AgentContext，主要包括：
 
@@ -138,7 +138,7 @@ ContextManager 负责构建本轮 AgentContext，主要包括：
 
 ### 2.5 Session 会话管理
 
-主要文件：`agent/session/session.py`
+主要文件：`server/agent/session/session.py`
 
 Session 当前保存：
 
@@ -154,7 +154,7 @@ Session 当前保存：
 
 ### 2.6 ConversationHandler 对话执行
 
-主要文件：`agent/conversation/conversation_handler.py`
+主要文件：`server/agent/conversation/conversation_handler.py`
 
 ConversationHandler 负责：
 
@@ -171,7 +171,7 @@ ConversationHandler 负责：
 
 ### 2.7 Tools 工具系统
 
-主要目录：`agent/tool/`
+主要目录：`server/agent/tool/`
 
 当前工具层采用以下分层：
 
@@ -195,7 +195,7 @@ Domain Model / ToolResponseModel
 - DAO：访问文件系统、外部网络或系统资源。
 - Domain：定义工具输入输出相关的数据模型。
 
-当前工具覆盖天气、计算、时间、网页抓取、网络搜索、文件操作和系统信息/资源查询。准确的工具注册列表以 `agent/tool/tool.py` 中的实际注册内容为准。
+当前工具覆盖天气、计算、时间、网页抓取、网络搜索、文件操作和系统信息/资源查询。准确的工具注册列表以 `server/agent/tool/tool.py` 中的实际注册内容为准。
 
 **设计边界：** 工具分层不代表已经具备完整的企业级权限治理。文件目录沙箱、SSRF 防护、工具执行权限、审计、并发限制和超时策略仍需结合实际业务场景评估。
 

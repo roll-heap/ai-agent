@@ -16,10 +16,10 @@ from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from agent.init import Agent
-from agent.profile import ProfileFactory
+from server.agent.init import Agent
+from server.agent import ProfileFactory
 from book.chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
-from config import settings
+from server.config import settings
 
 # ============================================================
 # 一、实验数据

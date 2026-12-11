@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-from common.utils import AgentUtils
+from server.common import AgentUtils
 """
 BAAI/bge-reranker-base：文本重排序模型
 它的作用是：对初步检索出来的文档重新计算相关性分数，按照相关性重新排序，让更符合用户问题的文档排在前面。
