@@ -82,19 +82,19 @@ def sync_document(file_path:Path, doc_id:str):
     # 2、获取Chroma存储组建
     client, collection, vector_store = init_vectory_store()
     # 3、查询该文档已有记录
-    existing = get_document_records(collection, doc_id)
-    old_ids = existing['ids'] or []
-    old_metadatas = existing['metadatas'] or []
-    existing_hashes = {metadata.get("source_hash") for metadata in old_metadatas if metadata}
+    records = get_document_records(collection, doc_id)
+    ids = records['ids'] or []
+    record_metadatas = records['metadatas'] or []
+    record_hashes = {metadata.get("source_hash") for metadata in record_metadatas if metadata}
     # 4、内容没有变化，直接跳过
-    if old_ids and existing_hashes == {source_hash}:
+    if ids and record_hashes == {source_hash}:
         print(f"文档未发生变化，跳过同步：{doc_id}")
         return {
             "status":"unchanged",
             "document_id":doc_id,
-            "node_count":len(old_ids)
+            "node_count":len(record_hashes)
         }
-    # 5、现在内存中完成新版本构建
+    # 5、先在内存中完成新版本构建
     embedding_model = create_embedding_model()
     nodes = build_document_nodes(
         file_path=file_path,
@@ -103,12 +103,9 @@ def sync_document(file_path:Path, doc_id:str):
         embedding_mode=embedding_model
     )
     new_ids = {node.node_id for node in nodes}
-    # 查询向量库中是否存在文档
-    current = get_document_records(collection, doc_id)
     # 6、写入新Node，ChromaVectorStore.add使用Node中已有的embedding。不需要再通过VectorStoreIndex重新构建索引
     vector_store.add(nodes=nodes)
-    current_ids = current["ids"]
-    if not current_ids:
+    if not ids:
         print(f"文档首次新增同步完成：{doc_id}")
         print(f"新版本Node数量：{len(nodes)}")
         return {
@@ -118,21 +115,20 @@ def sync_document(file_path:Path, doc_id:str):
             "deleted_count": 0,
             "source_hash":source_hash
         }
-    else:
-        # 7、清理该文档的旧版本Node
-        stale_ids = [node_id for node_id in current_ids if node_id not in new_ids]
-        if stale_ids:
-            collection.delete(ids=stale_ids)
-        print(f"文档更新同步完成：{doc_id}")
-        print(f"新版本Node数量：{len(nodes)}")
-        print(f"清理旧Node数量：{len(stale_ids)}")
-        return {
-            "status":"updated",
-            "document_id":doc_id,
-            "node_count":len(nodes),
-            "deleted_count":len(stale_ids),
-            "source_hash":source_hash
-        }
+    # 7、清理该文档的旧版本Node
+    stale_ids = [node_id for node_id in ids if node_id not in new_ids]
+    if stale_ids:
+        collection.delete(ids=stale_ids)
+    print(f"文档更新同步完成：{doc_id}")
+    print(f"新版本Node数量：{len(nodes)}")
+    print(f"清理旧Node数量：{len(stale_ids)}")
+    return {
+        "status":"updated",
+        "document_id":doc_id,
+        "node_count":len(nodes),
+        "deleted_count":len(stale_ids),
+        "source_hash":source_hash
+    }
 
 def delete_document(doc_id:str):
     """

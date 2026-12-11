@@ -12,7 +12,7 @@ from book.chapter3.rag.document_ingestion.document_parser import create_embeddin
 BASE_DIR = Path(__file__).parent
 SOURCE_FILE = BASE_DIR / 'documents'/'AGENTS.pdf'
 # Chroma 本地持久化目录
-CHROMA_DIR=BASE_DIR/'storage'/'chroma'
+CHROMA_DIR=BASE_DIR /'storage'/'chroma'
 # Chroma Collection名称
 COLLECTION_NAME="agent_knowledge"
 # 检索返回数量
