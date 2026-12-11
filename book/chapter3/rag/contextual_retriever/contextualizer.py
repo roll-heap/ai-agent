@@ -33,7 +33,7 @@ class Contextualizer:
         # 文档内容变化后，旧摘要和前缀全部失效
         if data.get("doc_hash") != doc_hash:
             return {
-                "doc_path":doc_hash,
+                "doc_hash":doc_hash,
                 "summary":"",
                 "contexts":{}
             }

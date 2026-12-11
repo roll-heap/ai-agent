@@ -20,11 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 CHROMA_DIR = BASE_DIR / "storage" / "chroma"
 CACHE_PATH = BASE_DIR / "storage" / "context_cache.json"
-
 SOURCE_FILE = BASE_DIR / "documents" / "AGENTS.pdf"
-
-
-BASELINE_COLLECTION = "contextual_baseline"
 CONTEXTUAL_COLLECTION = "contextual_enhanced"
 TOP_K = 3
 
@@ -105,17 +101,6 @@ def generate_node_embeddings(nodes: list[TextNode], embedding_model):
     for node, embedding in zip(nodes, embeddings):
         node.embedding = embedding
 
-    # vector_store = ChromaVectorStore(chroma_collection=collection)
-    # storage_context = StorageContext.from_defaults(vector_store=vector_store)
-    # VectorStoreIndex(
-    #     nodes=nodes,
-    #     storage_context=storage_context,
-    #     embed_model=embedding_model,
-    #     show_progress=True
-    # )
-    # if collection.count() != len(nodes):
-    #     raise RuntimeError(f"Chroma 入库数量异常：预期={len(nodes)}, 实际={collection.count()}")
-
 
 def build_indexes(source_file:Path, doc_id:str):
     """
@@ -137,7 +122,7 @@ def build_indexes(source_file:Path, doc_id:str):
                 digest.update(file_block)
         return digest.hexdigest()
 
-    doc_hash = calculate_file_hash(SOURCE_FILE)
+    doc_hash = calculate_file_hash(source_file)
 
     # 幂等校验
     records = get_document_records(collection, doc_id)
@@ -157,7 +142,7 @@ def build_indexes(source_file:Path, doc_id:str):
     source_nodes = chunk(documents=documents, chunk_type=ChunkType.MIX, embed_mode=embedding_model)
     if not source_nodes:
         raise RuntimeError("文档切分后没有生成有效Node")
-
+    # 生成上下文前缀，为了上下文检索增强
     contextualizer = create_contextualizer()
     contexts = contextualizer.generate_contexts(source_nodes, doc_hash=doc_hash)
     # 写入文档级metadata，并生成稳定NodeId
@@ -240,6 +225,6 @@ def search(query: str):
 if __name__ == "__main__":
     # 稳定的业务文档标识，不使用文件名作为唯一标识
     DOC_ID = 'project-agents'
-    # build_indexes(SOURCE_FILE, doc_id=DOC_ID)
+    build_indexes(SOURCE_FILE, doc_id=DOC_ID)
 
-    search("项目协作规范的唯一维护位置是什么？")
+    # search("项目协作规范的唯一维护位置是什么？")
