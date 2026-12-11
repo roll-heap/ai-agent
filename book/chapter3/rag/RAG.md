@@ -152,7 +152,7 @@ A 与 B 的方向更接近，因此相似度更高。
 
 以上数字仅用于说明计算原理，不代表真实 Embedding 模型的输出。
 
-## 4. Chunking 与 Dense Embedding 在 RAG 中的协作
+### 3.5 Chunking 与 Dense Embedding 在 RAG 中的协作
 
 ### 4.1 离线索引流程
 
@@ -382,7 +382,7 @@ $$
 
 BM25 改进了词频增长和文档长度处理，但仍然属于关键词检索方法，不能仅凭词面匹配理解同义表达或语义关系。
 
-## 9. BM25 稀疏检索实现
+### 6.5 BM25 稀疏检索实现
 
 典型的 BM25 检索实现可以拆成以下步骤：
 
@@ -395,7 +395,7 @@ BM25 改进了词频增长和文档长度处理，但仍然属于关键词检索
 
 在 RAG 中，BM25 通常以 Chunk 为检索单位，并保留 Chunk 对应的文档 ID、Chunk ID 等元数据，以便后续定位原文和组装上下文。
 
-## 10. 混合检索（Hybrid Retrieval）
+## 7. 混合检索与重排序（Hybrid Retrieval）
 
 ### 10.1 为什么需要混合检索
 
@@ -442,7 +442,7 @@ BM25 改进了词频增长和文档长度处理，但仍然属于关键词检索
 
 不同检索器的分数分布和量纲可能不同，直接相加原始分数容易使某一路结果占据主导，因此需要考虑归一化或采用排序融合。
 
-## 11. RRF：倒数排序融合
+### 7.2 RRF：倒数排序融合
 
 ### 11.1 核心思想
 
@@ -478,7 +478,7 @@ $$
 - 实现简单，适合融合 BM25 和 Dense 等异构检索结果。
 - 主要依据排名，忽略原始分数的绝对差距；因此无法直接利用某一路中两个候选分数差距很大的信息。
 
-## 12. 重排序（Reranking）
+### 7.3 重排序（Reranking）
 
 ### 12.1 为什么需要重排序
 
@@ -512,19 +512,17 @@ Cross-Encoder 通常需要对每个候选分别进行模型计算，成本高于
 
 重排序只能调整候选顺序，不能找回初始检索阶段完全没有召回的文档。因此，最终效果仍受到前面检索召回质量的限制。
 
-### 8.4 独立实践记录
+### 7.4 独立实践记录
 
 SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的实现细节、调用链、本地运行结果和实践边界统一见[检索实践.md](检索实践.md)。
 
-## 9. 结构化索引：层次与关联
-
-## 16. 结构化索引（Structured Indexing）
+## 8. 结构化索引：层次与关联
 
 基础 RAG 通常将文档切分为 Chunk，为 Chunk 生成 Embedding，再根据查询与 Chunk 的相似度进行检索。这种方式擅长定位语义相关的局部文本，但当问题涉及跨片段的层次主题、实体关系、多跳关联，或需要按知识目录逐步定位内容时，仅依赖平面 Chunk 检索并不总是足够。
 
 结构化索引通过不同的数据组织方式保留知识之间的结构关系。本章学习和实践涉及三种不同范式：RAPTOR 的树形层次结构、GraphRAG 的实体关系图，以及 OpenViking 的文件系统式知识组织。它们解决的问题和检索方式不同，不应视为同一种索引算法。
 
-### 9.1 RAPTOR：树形层次索引
+### 8.1 RAPTOR：树形层次索引
 
 **核心思想：** RAPTOR（Recursive Abstractive Processing for Tree-Organized Retrieval）将原始 Chunk 组织为树形层次结构。对同一层节点进行语义聚类，将每个聚类中的文本交给 LLM 生成摘要，再把摘要作为父节点；之后对新生成的父节点递归执行聚类和摘要，逐层形成更高层级。
 
@@ -552,7 +550,7 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 
 详细原理、源码调用链、GMM 实现及验证记录见 [RAPTOR实践.md](structure_index/RAPTOR实践.md)。
 
-### 9.2 GraphRAG：基于实体关系图的索引
+### 8.2 GraphRAG：基于实体关系图的索引
 
 **核心思想：** GraphRAG（Graph-based Retrieval-Augmented Generation）通过实体和实体之间的关系组织知识。概念上，一条关系可以表示为三元组：
 
@@ -593,7 +591,7 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 
 详细书籍源码分析、实验结果、实践范围和工程应用讨论见 [GraphRAG实践.md](structure_index/GraphRAG实践.md)。
 
-### 9.3 三种结构化索引的区别
+### 8.3 三种结构化索引的区别
 
 | 技术 | 核心组织结构 | 主要解决的问题 | 典型检索方式 |
 |---|---|---|---|
@@ -603,7 +601,7 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 
 三者不是相互替代的同类算法：RAPTOR 强调内容的层次摘要，GraphRAG 强调实体关系和路径，OpenViking 强调知识资源的组织、导航和按需加载。实际系统可以根据查询类型和知识管理需求组合使用，但不应为了结构化而无必要地增加复杂度。
 
-### 9.4 与基础 RAG 的关系
+### 8.4 与基础 RAG 的关系
 
 - **Chunking 与 Embedding**：构建基础文本片段及其向量表示，是平面向量检索的基础。
 - **Sparse / Dense / Hybrid Retrieval 与 Reranking**：解决如何根据查询召回并排序候选内容。
@@ -613,7 +611,7 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 
 这些能力关注不同环节，可以组合，但不能混为一个算法或单一索引结构。具体系统应根据问题类型决定是否需要层次摘要、关系图、文件系统导航或上下文增强。
 
-## 10. 文件系统范式：OpenViking OpenViking：文件系统式知识组织
+## 9. 文件系统范式：OpenViking
 
 **核心思想：** OpenViking 文件系统范式将知识组织为可导航的层次化资源，通过目录结构、统一 URI、分层内容和知识间关联，让 Agent 先定位知识，再按需加载正文，而不是一次性将所有知识放入上下文。
 
@@ -652,7 +650,7 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 
 详细知识、实践调用链和验证边界见 [OpenViking总结.md](structure_index/OpenViking总结.md)。
 
-## 11. 知识增量更新与定期整理
+## 10. 知识增量更新与定期整理
 
 知识增量更新与定期整理关注知识库在持续使用过程中的维护：新知识如何进入知识库，已有知识发生变化或失效时如何更新，以及如何通过审核和整理保持知识质量。
 
@@ -663,21 +661,21 @@ SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的�
 - **知识库分层**：区分不同成熟度或用途的知识，控制知识从候选状态进入可用知识的过程。
 - **失效知识与权限隔离**：关注过期内容的识别和处理，并确保不同用户或主体只能访问授权范围内的知识。
 
-**实践边界：** 当前已完成文档级增量同步独立实践，验证首次新增、内容变更、内容未变化时跳过，以及按文档标识删除四种场景。该实践复用文档导入流程，以文件内容 Hash 识别变化，以稳定文档标识定位 Node；它没有实现 Proposer、Reviewer、CI 发布流程或定期全局整理，不能等同于完整的知识审核与治理系统。具体实现和验证记录见下方“文档导入知识库扩展”中的文档导入实践专题。
+**实践边界：** 当前已完成文档级增量同步独立实践，验证首次新增、内容变更、内容未变化时跳过，以及按文档标识删除四种场景。该实践复用文档导入流程，以文件内容 Hash 识别变化，以稳定文档标识定位 Node；它没有实现 Proposer、Reviewer、CI 发布流程或定期全局整理，不能等同于完整的知识审核与治理系统。具体实现和验证记录见下方“扩展实践：文档导入知识库”中的文档导入实践专题。
 
-## 12. Agentic RAG
+## 11. Agentic RAG
 
 **学习状态：** 已完成书籍相关理论学习及配套实验讨论，尚未开展独立代码实践。
 
 Agentic RAG 已纳入本阶段知识组织与检索的学习顺序。本文件当前未单独归档该知识点的完整原理、实验过程和结果；为避免根据进度摘要补写未经核对的细节，此处仅记录学习状态，不将其扩展为独立实现或项目能力。
 
-## 13. Contextual Retrieval：上下文检索增强
+## 12. Contextual Retrieval：上下文检索增强
 
 Chunking 能将长文档组织成适合检索的片段，但切分可能使 Chunk 失去原文中的主体、主题、时间或指代背景，形成脱离上下文后难以检索的“孤立 Chunk”。
 
 Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生成一段由原文支持的简短上下文前缀，并将“上下文前缀 + 原始 Chunk”用于建立索引。**
 
-### 13.1 核心流程
+### 12.1 核心流程
 
 ~~~text
 原始文档
@@ -699,7 +697,7 @@ Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生�
 
 上下文前缀在**索引阶段**生成，不需要在每次用户查询时重新生成。生成内容必须有原文依据，不应推测或补写原文没有的信息。
 
-### 13.2 对检索的作用
+### 12.2 对检索的作用
 
 - **稀疏检索（如 BM25）**：前缀补充主体名称、关键词和背景词项，帮助查询与原本缺少这些词项的 Chunk 匹配。
 - **稠密检索（Dense Embedding）**：前缀补充语义背景，使向量表示不只反映孤立片段本身。
@@ -707,7 +705,7 @@ Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生�
 
 该方法改善的是目标 Chunk 被召回的机会，不直接保证最终答案正确。生成前缀不能替代原始内容；检索命中后应返回原始 Chunk，将生成前缀作为索引增强信息，而不是原文证据。
 
-### 13.3 书籍实验 3-10
+### 12.3 书籍实验 3-10
 
 书籍配套离线实验使用 BM25 + jieba，对比只索引原始 Chunk（Plain）与索引“上下文前缀 + 原始 Chunk”（Contextual）。数据集包含《宪法》《检察官法》的 22 个文本块和 15 条查询，人工标注 gold Chunk。
 
@@ -718,7 +716,7 @@ Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生�
 
 书籍报告的结果显示：该数据集上 Recall@1 从 60.0% 提升到 86.7%，Recall@3 和 Recall@5 没有变化。收益主要体现在正确 Chunk 更容易排到第一位，而不是 Top-3 / Top-5 召回了更多 gold Chunk。该结果是书籍实验报告，不代表所有数据集和检索器都会获得相同收益。
 
-### 13.4 当前项目独立实践
+### 12.4 当前项目独立实践
 
 当前分支的独立实践位于 contextual_retriever/：
 
@@ -730,11 +728,11 @@ Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生�
 
 详细原理、书籍实验、源码调用链、实践状态，以及额外讨论的历史会话检索架构见[上下文检索增强总结.md](contextual_retriever/上下文检索增强总结.md)。
 
-## 14. 扩展实践：文档导入知识库
+## 13. 扩展实践：文档导入知识库
 
 RAG 的离线索引不仅包含 Chunking 和 Embedding，还需要将不同格式的原始文档解析为可处理的数据结构，并完成切分、向量化、元数据整理和持久化存储。
 
-### 14.1 文档导入基本流程
+### 13.1 文档导入基本流程
 
 ~~~text
 原始文档（如 PDF）
@@ -763,7 +761,7 @@ Embedding
 | 向量存储 | 持久化向量、文本及 Metadata，供后续检索使用 |
 | 索引恢复 | 从已有向量集合恢复检索入口，避免重复解析和向量化 |
 
-### 14.2 文档解析与切分
+### 13.2 文档解析与切分
 
 第三章的独立文档导入实践使用 Docling 解析 PDF，并根据后续处理方式输出 JSON 或 Markdown：
 
@@ -778,7 +776,7 @@ Embedding
 
 两种语义切分方案的差异主要在输入范围和来源元数据精度，不是采用了不同的语义切分算法。Chunk 数量本身也不能单独代表切分质量。
 
-### 14.3 Embedding、Metadata 与向量存储
+### 13.3 Embedding、Metadata 与向量存储
 
 实践使用 LlamaIndex 组织 Node 和索引流程，使用 Ollama 提供本地 Embedding 模型，使用 Chroma 进行持久化向量存储。
 
@@ -790,7 +788,7 @@ Embedding
 - 应保留 source_file_name 等来源字段，以支持 Metadata Filtering 和结果溯源。
 - 已经生成 Embedding 的 Node 可以写入 Chroma；后续通过已有 Collection 和 VectorStore 适配器恢复索引，无需重新解析文档和生成文档侧 Embedding。
 
-### 14.4 文档级增量同步
+### 13.4 文档级增量同步
 
 文档级增量同步属于围绕 RAG 导入流程开展的独立工程扩展，不等同于完整的知识审核、发布或定期整理系统。
 
