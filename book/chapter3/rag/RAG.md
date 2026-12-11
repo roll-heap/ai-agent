@@ -516,3 +516,139 @@ Cross-Encoder 通常需要对每个候选分别进行模型计算，成本高于
 
 SparseRetriever、DenseRetriever、HybridRetriever、Cross-Encoder Reranker 的实现细节、调用链、本地运行结果和实践边界统一见[检索实践.md](检索实践.md)。
 
+
+## 14. 文档导入：从原始文档到可检索知识
+
+RAG 的离线索引不仅包含 Chunking 和 Embedding，还需要将不同格式的原始文档解析为可处理的数据结构，并完成切分、向量化、元数据整理和持久化存储。
+
+### 14.1 文档导入基本流程
+
+~~~text
+原始文档（如 PDF）
+   ↓
+文档解析
+   ↓
+结构化内容（JSON / Markdown）
+   ↓
+Chunking，生成 Nodes
+   ↓
+Embedding
+   ↓
+向量数据库持久化
+   ↓
+恢复索引并执行检索
+~~~
+
+各环节职责：
+
+| 环节 | 主要职责 |
+|---|---|
+| 文档解析 | 提取正文、标题、段落及页面等结构信息 |
+| 文档切分 | 将文档组织成适合检索的 Chunk / Node |
+| Embedding | 将 Node 文本转换为稠密向量 |
+| Metadata | 保存来源文件、标题、页码等辅助定位和过滤的信息 |
+| 向量存储 | 持久化向量、文本及 Metadata，供后续检索使用 |
+| 索引恢复 | 从已有向量集合恢复检索入口，避免重复解析和向量化 |
+
+### 14.2 文档解析与切分
+
+第三章的独立文档导入实践使用 Docling 解析 PDF，并根据后续处理方式输出 JSON 或 Markdown：
+
+- **JSON**：保留 Docling 原生文档结构，供结构感知切分或混合切分使用。
+- **Markdown**：将文档内容导出为 Markdown，作为直接语义切分的输入。
+
+实践中使用了以下切分方式：
+
+1. **结构感知切分**：DoclingReader(JSON) → DoclingNodeParser → HybridChunker。利用标题、段落等文档结构组织 Chunk，并在需要时按 Token 上限细分。
+2. **直接语义切分**：DoclingReader(MARKDOWN) → Document → SemanticSplitterNodeParser。根据相邻文本片段的语义相似度变化确定切分边界。
+3. **结构 + 语义切分**：先通过 HybridChunker 生成结构 Node，再在各结构 Node 范围内进行语义切分。这样可以保留结构来源元数据，但语义切分不会跨越已有结构 Node 边界。
+
+两种语义切分方案的差异主要在输入范围和来源元数据精度，不是采用了不同的语义切分算法。Chunk 数量本身也不能单独代表切分质量。
+
+### 14.3 Embedding、Metadata 与向量存储
+
+实践使用 LlamaIndex 组织 Node 和索引流程，使用 Ollama 提供本地 Embedding 模型，使用 Chroma 进行持久化向量存储。
+
+需要注意：
+
+- 用于 Embedding 的文本可以通过 Node.get_content(metadata_mode=MetadataMode.EMBED) 获取，使需要参与检索的标题上下文等元数据进入向量化输入。
+- 一条向量记录对应一个切分后的 Node，而不是整份原始文档；一个 Collection 可以保存多个文档的 Node。
+- Chroma Metadata 要满足其支持的标量类型要求。实践中将 headings、origin 等 list / dict 序列化为 JSON 字符串，并从写入 Metadata 中移除当前检索不需要的 doc_items 字段。
+- 应保留 source_file_name 等来源字段，以支持 Metadata Filtering 和结果溯源。
+- 已经生成 Embedding 的 Node 可以写入 Chroma；后续通过已有 Collection 和 VectorStore 适配器恢复索引，无需重新解析文档和生成文档侧 Embedding。
+
+### 14.4 文档级增量同步
+
+文档级增量同步属于围绕 RAG 导入流程开展的独立工程扩展，不等同于完整的知识审核、发布或定期整理系统。
+
+当前实践的基本机制：
+
+1. 使用 SHA-256 计算文件内容 Hash，判断文档内容是否变化；未变化时跳过解析、切分和 Embedding。
+2. 使用稳定的业务文档标识（如 source_doc_id）定位该文档已有的 Node。
+3. 文档变化时复用解析、切分和 Embedding 流程，生成新版本 Node。
+4. 为 Node 写入文档标识、文件名、内容 Hash 和版本等 Metadata，并使用稳定且区分版本的 Node ID。
+5. 先写入新版本 Node，再清理该文档不再使用的旧 Node。
+6. 根据文档标识删除该文档对应的全部 Node。
+
+该实践已由用户本地验证首次新增、内容更新、内容未变化时跳过，以及按文档标识删除四种场景。它没有实现 Proposer、Reviewer、CI、知识审核合并或定期全局整理，也不代表已集成到项目正式 RAG 功能。
+
+文档解析、切分、Embedding、Chroma 入库、索引恢复、Metadata Filtering 和增量同步的技术细节及验证记录见[文档导入实践.md](document_ingestion/文档导入实践.md)。
+
+## 15. Contextual Retrieval：上下文检索增强
+
+Chunking 能将长文档组织成适合检索的片段，但切分可能使 Chunk 失去原文中的主体、主题、时间或指代背景，形成脱离上下文后难以检索的“孤立 Chunk”。
+
+Contextual Retrieval 的核心做法是：**在索引阶段为每个 Chunk 生成一段由原文支持的简短上下文前缀，并将“上下文前缀 + 原始 Chunk”用于建立索引。**
+
+### 15.1 核心流程
+
+~~~text
+原始文档
+   ↓
+基础 Chunking
+   ↓
+向 LLM 提供文档背景及当前 Chunk
+   ↓
+为当前 Chunk 生成上下文前缀
+   ↓
+上下文前缀 + 原始 Chunk
+   ↓
+建立稀疏 / 稠密索引
+   ↓
+用户查询并检索
+   ↓
+命中后返回原始 Chunk
+~~~
+
+上下文前缀在**索引阶段**生成，不需要在每次用户查询时重新生成。生成内容必须有原文依据，不应推测或补写原文没有的信息。
+
+### 15.2 对检索的作用
+
+- **稀疏检索（如 BM25）**：前缀补充主体名称、关键词和背景词项，帮助查询与原本缺少这些词项的 Chunk 匹配。
+- **稠密检索（Dense Embedding）**：前缀补充语义背景，使向量表示不只反映孤立片段本身。
+- **混合检索**：增强文本可以用于稀疏和稠密两路索引，再按检索系统既有流程融合结果。
+
+该方法改善的是目标 Chunk 被召回的机会，不直接保证最终答案正确。生成前缀不能替代原始内容；检索命中后应返回原始 Chunk，将生成前缀作为索引增强信息，而不是原文证据。
+
+### 15.3 书籍实验 3-10
+
+书籍配套离线实验使用 BM25 + jieba，对比只索引原始 Chunk（Plain）与索引“上下文前缀 + 原始 Chunk”（Contextual）。数据集包含《宪法》《检察官法》的 22 个文本块和 15 条查询，人工标注 gold Chunk。
+
+| 方法 | Recall@1 | Recall@3 | Recall@5 |
+|---|---:|---:|---:|
+| 无上下文（Plain） | 60.0% | 86.7% | 93.3% |
+| 有上下文（Contextual） | 86.7% | 86.7% | 93.3% |
+
+书籍报告的结果显示：该数据集上 Recall@1 从 60.0% 提升到 86.7%，Recall@3 和 Recall@5 没有变化。收益主要体现在正确 Chunk 更容易排到第一位，而不是 Top-3 / Top-5 召回了更多 gold Chunk。该结果是书籍实验报告，不代表所有数据集和检索器都会获得相同收益。
+
+### 15.4 当前项目独立实践
+
+当前分支的独立实践位于 contextual_retriever/：
+
+- contextualizer.py：按文档 Hash 缓存摘要；结合摘要、当前 Chunk 及前后相邻 Chunk，逐个生成上下文前缀并缓存。
+- contextual_main.py：复用文档解析和 MIX 切分流程，将“上下文前缀 + 原始 Chunk”生成 Embedding 后写入独立 Chroma Collection contextual_enhanced。
+- Node Metadata 保存原始 Chunk、上下文前缀、来源文档、Chunk 序号及文档版本等信息；检索命中后返回原始 Chunk。
+
+用户已提供实际检索输出，检索得到 3 个 Chunk，并展示上下文前缀和原始文本。该实践没有进行 Plain Baseline 对照或 Recall、MRR 等指标评测，也没有集成到项目正式 RAG 流程。
+
+详细原理、书籍实验、源码调用链、实践状态，以及额外讨论的历史会话检索架构见[上下文检索增强总结.md](contextual_retriever/上下文检索增强总结.md)。
