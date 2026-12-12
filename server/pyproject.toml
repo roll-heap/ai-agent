@@ -1,0 +1,4 @@
+[project]
+name = "server"
+version = "0.1.0"
+description = "AI Agent backend application"
