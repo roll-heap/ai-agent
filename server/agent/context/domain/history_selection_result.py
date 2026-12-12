@@ -2,8 +2,8 @@ from dataclasses import dataclass
 
 from langchain_core.messages import BaseMessage
 
-from server.agent.context.token_count import TokenCountResult
-from server.agent.history import ConversationTurn
+from agent.context.token_count import TokenCountResult
+from agent.history import ConversationTurn
 
 
 @dataclass

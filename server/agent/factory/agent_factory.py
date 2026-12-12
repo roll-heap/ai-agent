@@ -7,9 +7,9 @@ from typing import Any, Sequence
 
 from langchain_core.tools import BaseTool
 
-from server.agent.init import AgentRuntimeConfig, Agent
-from server.agent.model import ModelConnectionConfig, ModelConfig
-from server.exception import AgentException
+from agent.init import AgentRuntimeConfig, Agent
+from agent.model import ModelConnectionConfig, ModelConfig
+from exception import AgentException
 
 
 @dataclass(frozen=True)

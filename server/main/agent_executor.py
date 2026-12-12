@@ -1,12 +1,12 @@
 from langchain_core.messages import HumanMessage
 
-from server.agent.context import ContextManager
-from server.agent.conversation import ConversationHandler
-from server.agent.factory import AgentFactory
-from server.agent.profile import AgentProfile
-from server.agent.session import Session
-from server.config import trace, log
-from server.exception import AgentException
+from agent.context import ContextManager
+from agent.conversation import ConversationHandler
+from agent.factory import AgentFactory
+from agent.profile import AgentProfile
+from agent.session import Session
+from config import trace, log
+from exception import AgentException
 
 
 class AgentExecutor:

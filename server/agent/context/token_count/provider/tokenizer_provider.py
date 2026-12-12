@@ -6,14 +6,14 @@ from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from transformers import PreTrainedTokenizerBase, AutoTokenizer
 
-from server.agent.context.domain import HuggingFaceConfig
-from server.agent.context.token_count import TokenCountResult, TokenCountAccuracy
-from server.agent.context.token_count.token_count_result import TokenCountCompleteness
-from server.agent.context.token_count.provider.base_token_count_provider import BaseTokenCountProvider
-from server.agent.model import ModelConfig, ModelConnectionConfig
-from server.common.utils import AgentUtils
-from server.config import log
-from server.exception import AgentException
+from agent.context.domain import HuggingFaceConfig
+from agent.context.token_count import TokenCountResult, TokenCountAccuracy
+from agent.context.token_count.token_count_result import TokenCountCompleteness
+from agent.context.token_count.provider.base_token_count_provider import BaseTokenCountProvider
+from agent.model import ModelConfig, ModelConnectionConfig
+from common.utils import AgentUtils
+from config import log
+from exception import AgentException
 
 
 class TokenizerProvider(BaseTokenCountProvider):

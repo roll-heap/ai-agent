@@ -4,8 +4,8 @@ from typing import ClassVar, Sequence
 from langchain_core.messages import BaseMessage
 from langchain_core.tools import BaseTool
 
-from server.agent.context.token_count import TokenCountResult
-from server.agent.model import ModelConfig, ModelConnectionConfig
+from agent.context.token_count import TokenCountResult
+from agent.model import ModelConfig, ModelConnectionConfig
 
 
 class BaseTokenCountProvider(ABC):

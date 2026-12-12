@@ -1,7 +1,7 @@
 from typing import Iterable
 
-from server.agent.profile.agent_profile import AgentProfile
-from server.exception import AgentException
+from agent.profile.agent_profile import AgentProfile
+from exception import AgentException
 
 
 class AgentProfileRegistry:

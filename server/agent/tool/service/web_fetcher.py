@@ -1,6 +1,6 @@
-from server.agent.tool.dao import WebFetcherDao
-from server.agent.tool.domain import ToolResponseModel
-from server.exception import AgentException
+from agent.tool.dao import WebFetcherDao
+from agent.tool.domain import ToolResponseModel
+from exception import AgentException
 
 
 class WebFetcherService:

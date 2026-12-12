@@ -1,4 +1,4 @@
-from server.agent.factory.agent_factory import AgentFactory
+from agent.factory.agent_factory import AgentFactory
 
 
 

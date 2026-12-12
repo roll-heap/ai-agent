@@ -5,9 +5,9 @@ from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 from langchain_core.tools import BaseTool
 
-from server.agent.model import ModelConnectionConfig, ModelConfig
-from server.config import log
-from server.exception import ErrorEnum, AgentException
+from agent.model import ModelConnectionConfig, ModelConfig
+from config import log
+from exception import ErrorEnum, AgentException
 
 
 @dataclass

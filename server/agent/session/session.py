@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from langchain_core.messages import BaseMessage
 
-from server.agent.context.domain import SummaryState
+from agent.context.domain import SummaryState
 
 
 @dataclass

@@ -1,8 +1,8 @@
 from datetime import datetime
 from pathlib import Path
 
-from server.agent.tool.domain import FileMetaDataModel
-from server.exception import AgentException
+from agent.tool.domain import FileMetaDataModel
+from exception import AgentException
 
 
 class FileOperateDao:

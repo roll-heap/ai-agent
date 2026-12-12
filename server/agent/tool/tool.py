@@ -3,14 +3,14 @@
 # ============================================================
 from langchain.tools import tool
 
-from server.agent.tool.service import CalculaterService
-from server.agent.tool.service import CurrentTimeService
-from server.agent.tool.service import FileOperateService
-from server.agent.tool.service import SearchWebService
-from server.agent.tool.service import SystemInfoService
-from server.agent.tool.service import SystemResourceService
-from server.agent.tool.service import WeatherService
-from server.agent.tool.service import WebFetcherService
+from agent.tool.service import CalculaterService
+from agent.tool.service import CurrentTimeService
+from agent.tool.service import FileOperateService
+from agent.tool.service import SearchWebService
+from agent.tool.service import SystemInfoService
+from agent.tool.service import SystemResourceService
+from agent.tool.service import WeatherService
+from agent.tool.service import WebFetcherService
 
 
 @tool(name_or_callable="weather_tool", description="""

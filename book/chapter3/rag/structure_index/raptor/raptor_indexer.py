@@ -22,8 +22,8 @@ from openai import OpenAI
 from sentence_transformers import SentenceTransformer
 from sklearn.mixture import GaussianMixture
 
-from server.common import AgentUtils
-from server.config import log
+fromcommon import AgentUtils
+fromconfig import log
 from sklearn.decomposition import PCA
 # UMAP：优先使用的非线性降维算法 如果没有安装，后续会自动使用 PCA
 try:

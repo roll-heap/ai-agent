@@ -1,5 +1,5 @@
-from server.agent.tool.dao import SystemInfoDao
-from server.agent.tool.domain import ToolResponseModel
+from agent.tool.dao import SystemInfoDao
+from agent.tool.domain import ToolResponseModel
 
 
 class SystemInfoService:

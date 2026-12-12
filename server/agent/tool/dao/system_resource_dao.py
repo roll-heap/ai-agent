@@ -1,6 +1,6 @@
 import psutil
 
-from server.agent.tool.domain import SystemResourceModel
+from agent.tool.domain import SystemResourceModel
 
 
 class SystemResourceDao:

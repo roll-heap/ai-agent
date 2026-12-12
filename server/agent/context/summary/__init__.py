@@ -1,4 +1,4 @@
-from server.agent.context.summary.summary_manager import SummaryManager
+from agent.context.summary.summary_manager import SummaryManager
 
 
 __all__=[

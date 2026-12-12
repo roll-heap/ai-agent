@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from langchain_core.tools import BaseTool
 
-from server.agent.model import ModelConfig, ModelConnectionConfig
+from agent.model import ModelConfig, ModelConnectionConfig
 
 
 @dataclass(frozen=True)

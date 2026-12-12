@@ -11,10 +11,10 @@ from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, Filt
 from llama_index.readers.docling import DoclingReader
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
-from book.chapter3.rag.contextual_retriever.contextualizer import Contextualizer
-from book.chapter3.rag.document_ingestion.document_parser import create_embedding_model, parse_document, chunk, \
+from chapter3.rag.contextual_retriever.contextualizer import Contextualizer
+from chapter3.rag.document_ingestion.document_parser import create_embedding_model, parse_document, chunk, \
     ChunkType
-from book.chapter3.rag.document_ingestion.document_sync import get_document_records
+from chapter3.rag.document_ingestion.document_sync import get_document_records
 
 BASE_DIR = Path(__file__).resolve().parent
 

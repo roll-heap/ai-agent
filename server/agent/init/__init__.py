@@ -1,6 +1,6 @@
-from server.agent.init.agent_runtime_config import AgentRuntimeConfig
-from server.agent.init.init_agent import Agent
-from server.agent.init.summary_runtime_config import SummaryRuntimeConfig
+from agent.init.agent_runtime_config import AgentRuntimeConfig
+from agent.init.init_agent import Agent
+from agent.init.summary_runtime_config import SummaryRuntimeConfig
 
 
 __all__=[

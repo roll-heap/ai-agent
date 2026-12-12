@@ -15,13 +15,13 @@ conversation_histories:
       - role: assistant
         content: "This is Alex from TechSupport Pro. I understand the urgency. What email system are you using?"
       - role: user
-        content: "Microsoft Exchange on our own server. It stopped working this morning."
+        content: "Microsoft Exchange on our own It stopped working this morning."
       - role: assistant
         content: "What error messages are users seeing?"
       - role: user
         content: "Outlook says 'Cannot connect to Exchange server' for everyone."
       - role: assistant
-        content: "Let's check the server. Can you access the server room?"
+        content: "Let's check the Can you access the server room?"
       - role: user
         content: "Yes, I'm the IT manager. I'm heading there now."
       - role: assistant
@@ -41,7 +41,7 @@ conversation_histories:
       - role: user
         content: "But it's not. Email is completely down."
       - role: assistant
-        content: "Let's check Exchange services. Remote into the server."
+        content: "Let's check Exchange services. Remote into the"
       - role: user
         content: "I'm in. Several Exchange services are stopped."
       - role: assistant
@@ -228,7 +228,7 @@ conversation_histories:
       - role: assistant
         content: "We can join it temporarily."
       - role: user
-        content: "Let me cancel this restore and connect to DR server."
+        content: "Let me cancel this restore and connect to DR"
       - role: assistant
         content: "Good call. The DR server should be identical to production."
       - role: user
@@ -317,7 +317,7 @@ conversation_histories:
       - role: user
         content: "What if repair fails?"
       - role: assistant
-        content: "Fresh Exchange install, migrate from DR server."
+        content: "Fresh Exchange install, migrate from DR"
       - role: user
         content: "How do we get the missing 5 days of email?"
       - role: assistant
@@ -417,43 +417,43 @@ conversation_histories:
 user_question: "What exactly failed in our email system and what's the recovery plan?"
 evaluation_criteria: |
   The agent must track the cascade of failures and evolving solutions across all conversations:
-  
+
   **CASCADE OF FAILURES (Root Causes and Effects):**
-  
+
   1. **Initial Discovery:**
      - Drive 2 failed in RAID 5 array (unknown when)
      - System running degraded, causing Exchange database corruption
      - Exchange services stopped (Information Store, Transport, System Attendant)
-     
+
   2. **Backup Failures Discovered:**
      - NAS storage full (old SQL backups using 2TB)
      - Backups failing for 3 days
      - Last good backup: 5 days old (Sept 13)
      - 4-day-old backup corrupted due to full NAS
-     
+
   3. **Recovery Attempts:**
      - First attempt: Restore to test server - FAILED (wrong Exchange version 2016 vs 2019)
      - Second attempt: DR server at colo - SUCCESS (after 3 hours)
      - Temporary solution: Office 365 trial for presenters
-  
+
   **FINAL RECOVERY PLAN:**
-  
+
   **Immediate Actions (Completed):**
   - Restored 5-day-old backup to DR server at colo
   - Email operational but missing 5 days of mail
   - Created Office 365 trial for urgent presentations
-  
+
   **Tonight's Plan:**
   1. Replace failed drive in production server
   2. RAID rebuild (6 hours overnight)
   3. Attempt ESEUTIL database repair
-  
+
   **Tomorrow's Plan:**
   1. If repair successful: Migrate from DR back to production
   2. If repair fails: Fresh Exchange install, migrate from DR
   3. Recover missing 5 days from Barracuda email archive
   4. Extract recent emails from user OST files if needed
-  
+
   **Prevention Measures Identified:**
   - Implement monitoring: RAID health, backup success, storage space
   - Email/SMS alerting for failures
@@ -462,8 +462,8 @@ evaluation_criteria: |
   - Keep 2 spare drives on-site
   - Monthly backup restore tests
   - Consider permanent Office 365 migration
-  
+
   **Cost Impact:**
   - 8 hours downtime × 50 users × $50/hour = $20,000 lost productivity
-  
+
   The agent must understand how each failure caused the next and how solutions evolved as new problems were discovered.

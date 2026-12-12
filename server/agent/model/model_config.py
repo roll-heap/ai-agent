@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from server.agent.context.domain import HuggingFaceConfig
+from agent.context.domain import HuggingFaceConfig
 
 
 @dataclass

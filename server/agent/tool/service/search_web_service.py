@@ -1,5 +1,5 @@
-from server.agent.tool.dao import SearchWebDao
-from server.agent.tool.domain import ToolResponseModel
+from agent.tool.dao import SearchWebDao
+from agent.tool.domain import ToolResponseModel
 
 
 class SearchWebService:

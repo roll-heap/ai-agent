@@ -6,14 +6,14 @@ from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage, AIMessage, ToolMessage
 
-from server.agent.context.token_count.token_count_result import TokenCountCompleteness, TokenCountAccuracy
-from server.agent.context.token_count import TokenCounter
-from server.agent.history import ConversationTurn
-from server.agent.init import SummaryRuntimeConfig
-from server.agent.profile import ProfileFactory
-from server.config import settings, log
-from server.config.settings import Setting
-from server.exception import AgentException
+from agent.context.token_count.token_count_result import TokenCountCompleteness, TokenCountAccuracy
+from agent.context.token_count import TokenCounter
+from agent.history import ConversationTurn
+from agent.init import SummaryRuntimeConfig
+from agent.profile import ProfileFactory
+from config import settings, log
+from config.settings import Setting
+from exception import AgentException
 
 
 class SummaryManager:

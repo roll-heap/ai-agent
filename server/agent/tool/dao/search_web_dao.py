@@ -1,6 +1,6 @@
 from ddgs import DDGS
 
-from server.agent.tool.domain import SearchWebModel
+from agent.tool.domain import SearchWebModel
 
 
 class SearchWebDao:

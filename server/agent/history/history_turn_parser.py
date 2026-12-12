@@ -2,8 +2,8 @@ from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage, AIMessage, ToolMessage
 
-from server.agent.history.conversation_turn import ConversationTurn
-from server.exception import AgentException
+from agent.history.conversation_turn import ConversationTurn
+from exception import AgentException
 
 
 class HistoryTurnParser:

@@ -20,12 +20,12 @@ from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from server.agent.init import Agent
-from server.agent import ProfileFactory
+fromagent.init import Agent
+fromagent import ProfileFactory
 from book.chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
-from server.config import settings
+fromconfig import settings
 
 
 # ============================================================

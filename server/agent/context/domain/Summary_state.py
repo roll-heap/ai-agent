@@ -1,4 +1,4 @@
-from server.exception import AgentException
+from exception import AgentException
 
 
 class SummaryState:

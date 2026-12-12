@@ -1,4 +1,4 @@
-from server.common.registry import Registry
+from common.registry import Registry
 
 __all__ = ["Registry"]
 

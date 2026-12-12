@@ -12,7 +12,7 @@ from llama_index.readers.docling import DoclingReader
 from transformers import AutoTokenizer
 from typing import Sequence
 
-from server.common import AgentUtils
+fromcommon import AgentUtils
 
 # 与后续 Ollama Qwen3-Embedding-4B 对应的 Tokenizer
 EMBEDDING_TOKENIZER='Qwen/Qwen3-Embedding-4B'

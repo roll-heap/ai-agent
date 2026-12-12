@@ -3,12 +3,12 @@ from typing import Sequence
 from langchain_core.messages import BaseMessage
 from langchain_core.tools import BaseTool
 
-from server.agent.context.token_count import TokenCountResult
-from server.agent.context.token_count import provider
-from server.agent.context.token_count.provider.base_token_count_provider import BaseTokenCountProvider
-from server.agent.model import ModelConfig, ModelConnectionConfig
-from server.common import Registry
-from server.exception import AgentException
+from agent.context.token_count import TokenCountResult
+from agent.context.token_count import provider
+from agent.context.token_count.provider.base_token_count_provider import BaseTokenCountProvider
+from agent.model import ModelConfig, ModelConnectionConfig
+from common import Registry
+from exception import AgentException
 
 
 class TokenCounter:

@@ -1,9 +1,9 @@
-from server.agent.model import ModelConnectionConfig, ModelConfig
-from server.agent.profile.agent_profile_registry import AgentProfile
-from server.agent.profile.agent_profile_registry import AgentProfileRegistry
-from server.agent.tool.tool import tools_dict
-from server.config.settings import Setting
-from server.exception import AgentException
+from agent.model import ModelConnectionConfig, ModelConfig
+from agent.profile.agent_profile_registry import AgentProfile
+from agent.profile.agent_profile_registry import AgentProfileRegistry
+from agent.tool.tool import tools_dict
+from config.settings import Setting
+from exception import AgentException
 
 
 class ProfileFactory:

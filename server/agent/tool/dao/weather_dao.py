@@ -3,8 +3,8 @@ from datetime import datetime
 
 import requests
 
-from server.agent.tool.domain import WeatherModel
-from server.exception import AgentException
+from agent.tool.domain import WeatherModel
+from exception import AgentException
 
 
 # ============================================================
