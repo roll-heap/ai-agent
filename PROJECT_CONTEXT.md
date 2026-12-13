@@ -2,8 +2,8 @@
 
 > 仓库总入口：本仓库包含 `book` 和 `server` 两个独立 Python 项目。本文记录仓库结构、项目边界、环境、状态和文档索引。全局规范见 [AGENTS.md](AGENTS.md)，`server` 架构见 [agent架构.md](agent架构.md)，书籍章节细节见对应专题文档。
 
-**仓库：** https://github.com/roll-heap/ai-agent  
-**主分支：** `master`  
+**仓库：** https://github.com/roll-heap/ai-agent
+**主分支：** `master`
 **当前学习分支：** `chapter3`
 
 ## 一、项目概况
@@ -18,10 +18,10 @@
 
 两个项目共用 Git 仓库，但分别维护项目配置、依赖声明和 Conda 运行环境，不共享 Python 运行环境。
 
-| 项目 | 职责 | 项目配置 | Conda 环境 |
-|---|---|---|---|
-| `book` | 书籍学习、书籍实验和独立学习实践；不存放企业级服务源码 | `book/pyproject.toml`、`book/environment.yml` | `ai-agent-book` |
-| `server` | 企业级 Agent 服务应用、架构和工程实现 | `server/pyproject.toml`、`server/environment.yml` | `ai-agent-server` |
+| 项目     | 职责                                                     | 项目配置                                          | Conda 环境        |
+|----------|----------------------------------------------------------|---------------------------------------------------|-------------------|
+| `book`   | 书籍学习、书籍实验和独立学习实践；不存放企业级服务源码   | `book/pyproject.toml`、`book/environment.yml`     | `ai-agent-book`   |
+| `server` | 企业级 Agent 服务应用、架构和工程实现                    | `server/pyproject.toml`、`server/environment.yml` | `ai-agent-server` |
 
 项目使用边界：
 - 书籍知识学习和独立实践以 `book/` 为项目根目录，使用 `ai-agent-book` 环境。
