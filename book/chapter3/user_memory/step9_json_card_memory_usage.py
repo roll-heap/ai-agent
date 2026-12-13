@@ -14,7 +14,6 @@
 本实验复用现有 JSON Cards 管理器，不实现新的检索算法。
 """
 
-from pathlib import Path
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
@@ -22,7 +21,6 @@ from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
 from chapter3.user_memory.step8_json_card_generation import (
-    init_chat_model,
     extract_text,
     STORAGE_PATH,
 )

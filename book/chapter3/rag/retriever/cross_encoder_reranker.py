@@ -1,7 +1,7 @@
 import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-fromcommon import AgentUtils
+from utils.utils import AgentUtils
 """
 BAAI/bge-reranker-base：文本重排序模型
 它的作用是：对初步检索出来的文档重新计算相关性分数，按照相关性重新排序，让更符合用户问题的文档排在前面。
@@ -25,7 +25,7 @@ class CrossEncoderReranker:
         self.device = device
         self.max_length = max_length
         # 加载Tokenizer和Cross-Encoder模型
-        project_path = AgentUtils.get_project_root(project_name="ai-agent")
+        project_path = AgentUtils.get_project_root("book")
         cache_dir = project_path / "cache" / "hugging_face_cache" / model_name
         cache_dir.mkdir(parents=True, exist_ok=True)
         self.tokenizer = AutoTokenizer.from_pretrained(

@@ -12,7 +12,7 @@ from llama_index.readers.docling import DoclingReader
 from transformers import AutoTokenizer
 from typing import Sequence
 
-fromcommon import AgentUtils
+from utils.utils import AgentUtils
 
 # 与后续 Ollama Qwen3-Embedding-4B 对应的 Tokenizer
 EMBEDDING_TOKENIZER='Qwen/Qwen3-Embedding-4B'
@@ -80,7 +80,7 @@ def create_structure_node_parser() -> DoclingNodeParser:
     创建 Docling 结构化节点解析器
     """
     # 加载 Embedding 模型对应的Tokenizer
-    cache_dir = AgentUtils.get_project_root('ai-agent') / "cache" / "hugging_face_cache" / "Qwen/Qwen3-Embedding-4B"
+    cache_dir = AgentUtils.get_project_root('book') / "cache" / "hugging_face_cache" / "Qwen/Qwen3-Embedding-4B"
     cache_dir.mkdir(parents=True, exist_ok=True)
     hf_tokenizer = AutoTokenizer.from_pretrained(
         pretrained_model_name_or_path=EMBEDDING_TOKENIZER,

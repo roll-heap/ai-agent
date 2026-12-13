@@ -22,8 +22,7 @@ from openai import OpenAI
 from sentence_transformers import SentenceTransformer
 from sklearn.mixture import GaussianMixture
 
-fromcommon import AgentUtils
-fromconfig import log
+from utils.utils import AgentUtils
 from sklearn.decomposition import PCA
 # UMAP：优先使用的非线性降维算法 如果没有安装，后续会自动使用 PCA
 try:
@@ -84,7 +83,7 @@ class RaptorSummarizer:
         )
         # 初始化 Embedding 模型，负责将文本转换为向量
         embedding_model_name = "sentence-transformers/all-MiniLM-L6-v2"
-        cache_dir = AgentUtils.get_project_root(project_name="ai-agent") / "cache" / "hugging_face_cache" / embedding_model_name
+        cache_dir = AgentUtils.get_project_root(project_name="book") / "cache" / "hugging_face_cache" / embedding_model_name
         Path.mkdir(cache_dir, parents=True, exist_ok=True)
         self.embedding_model = SentenceTransformer(
             model_name_or_path = embedding_model_name,
@@ -95,7 +94,7 @@ class RaptorSummarizer:
         self.nodes: dict[str, TreeNode] = nodes
         # 保存跟节点ID
         self.root_nodes: list[str] = []
-        log.info(f"Raptor索引器初始化完成，模型：{self.model_name}")
+        print(f"Raptor索引器初始化完成，模型：{self.model_name}")
 
     def summarize_text(self, text: str, max_length: int = 200) -> str:
         """
@@ -107,7 +106,7 @@ class RaptorSummarizer:
         """
         if not text or not text.strip():
             raise ValueError("待摘要文本不能为空")
-        log.info(f"开始调用LLM生成摘要，输入字符数：{len(text)}")
+        print(f"开始调用LLM生成摘要，输入字符数：{len(text)}")
         try:
             messages = [
                     {
@@ -142,10 +141,10 @@ class RaptorSummarizer:
             if content is None or not content.strip():
                 raise ValueError("LLM返回了空摘要")
             summary = content.strip()
-            log.info(f"LLM摘要生成成功，摘要字符数：{len(summary)}")
+            print(f"LLM摘要生成成功，摘要字符数：{len(summary)}")
             return summary
         except Exception as e:
-            log.exception("LLM摘要生成失败")
+            print("LLM摘要生成失败")
             # 当前实践选择明确抛出异常，避免调用失败后将原文截断内容误认为模型摘要
             raise RuntimeError(f"Raptor摘要生成失败") from e
 
@@ -207,12 +206,12 @@ class RaptorSummarizer:
         """
         summaries: dict[int, str] = {}
         for cluster_id, child_ids in clusters.items():
-            log.info(f"开始处理聚类：{cluster_id}, 节点数量：{len(child_ids)}")
+            print(f"开始处理聚类：{cluster_id}, 节点数量：{len(child_ids)}")
             # 1、合并当前聚类中所有子节点文本
             combine_cluster_text = self._combine_cluster_text(child_ids)
             summary = self.summarize_text(combine_cluster_text)
             summaries[cluster_id] = summary
-            log.info(f"聚类：{cluster_id} 生成摘要完成")
+            print(f"聚类：{cluster_id} 生成摘要完成")
         return summaries
 
     def _create_embedding(self, text: str) -> list[float]:
@@ -361,7 +360,7 @@ class RaptorSummarizer:
         current_ids = current_level_ids.copy()
         # 最多执行 max_rounds 轮父节点创建
         for current_level in range(max_rounds):
-            log.info(f"开始第{current_level}轮处理，current_ids：{json.dumps(current_ids)}")
+            print(f"开始第{current_level}轮处理，current_ids：{json.dumps(current_ids)}")
             # 只剩一个节点时，没有必要再创建父节点
             if len(current_ids) <= 1:
                 break

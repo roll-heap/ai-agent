@@ -5,7 +5,7 @@ import copy
 import json
 import os
 from huggingface_hub.utils.insecure_hashlib import sha256
-from llama_index.core import StorageContext, VectorStoreIndex
+from llama_index.core import VectorStoreIndex
 from llama_index.core.schema import TextNode
 from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, FilterOperator
 from llama_index.readers.docling import DoclingReader
@@ -227,4 +227,4 @@ if __name__ == "__main__":
     DOC_ID = 'project-agents'
     build_indexes(SOURCE_FILE, doc_id=DOC_ID)
 
-    # search("项目协作规范的唯一维护位置是什么？")
+    search("项目协作规范的唯一维护位置是什么？")

@@ -14,15 +14,13 @@
 - 多轮记忆更新
 - 60 个 YAML 用例评估
 """
+import os
 
 import json
 from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-fromagent.init import Agent
-fromagent import ProfileFactory
-fromconfig import settings
 
 # ============================================================
 # 一、实验数据
@@ -166,19 +164,15 @@ def init_chat_model() -> Any:
     本实验使用 qwen3.5:4b 这个 profile。
     实际模型名称以项目本地配置为准。
     """
-    model_key = settings.agent_model_map.get("qwen3.5:4b")
-    if not model_key:
-        raise ValueError("项目配置中未找到 qwen3.5:4b 对应的模型映射")
-    profile_factory = ProfileFactory(settings)
-    model_config, connection_config = (
-        profile_factory.get_model_configs(model_key)
+    return init_chat_model(
+        model=os.getenv("MODEL_NAME"),
+        model_provider="openai",  # 告诉 LangChain：请使用 OpenAI Provider 的接口协议来初始化和调用这个模型。
+        api_key=os.getenv("API_KEY"),
+        base_url=os.getenv("BASE_URL"),
+        temperature=0.1,  # 0 表示输出更确定，1 表示更随机
+        timeout=60,
+        max_retries=2,
     )
-    model = Agent.init_model(
-        model_config=model_config,
-        connection_config=connection_config,
-    )
-    print(f"当前实验模型：{model_config.model_name}")
-    return model
 
 
 # ============================================================

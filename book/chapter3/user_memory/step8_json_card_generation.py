@@ -13,19 +13,19 @@
 运行方式（项目根目录）：
 python -m chapter3.user_memory.step8_json_cards_generation
 """
+import os
 
 import json
 from pathlib import Path
+
+from langchain.chat_models import init_chat_model
 from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-fromagent.init import Agent
-fromagent import ProfileFactory
 from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
-fromconfig import settings
 
 
 # ============================================================
@@ -100,25 +100,20 @@ SYSTEM_PROMPT = """
 # 三、模型初始化
 # ============================================================
 
-def init_chat_model():
+def init_model():
     """
     复用项目现有模型配置和初始化逻辑。
     """
     # 使用项目当前配置的 qwen3.5:4b 模型。
-    model_key = settings.agent_model_map.get("qwen3.5:4b")
-    if not model_key:
-        raise ValueError("项目中未找到 qwen3.5:4b 对应的模型配置")
-    profile_factory = ProfileFactory(settings)
-    model_config, connection_config = (
-        profile_factory.get_model_configs(model_key)
+    return init_chat_model(
+        model=os.getenv("MODEL_NAME"),
+        model_provider="openai",  # 告诉 LangChain：请使用 OpenAI Provider 的接口协议来初始化和调用这个模型。
+        api_key=os.getenv("API_KEY"),
+        base_url=os.getenv("BASE_URL"),
+        temperature=0.1,  # 0 表示输出更确定，1 表示更随机
+        timeout=60,
+        max_retries=2,
     )
-    # 复用 Agent 已有的模型初始化逻辑。
-    model = Agent.init_model(
-        model_config=model_config,
-        connection_config=connection_config,
-    )
-    print(f"当前实验模型：{model_config.model_name}")
-    return model
 
 
 # ============================================================
@@ -273,7 +268,7 @@ def main() -> None:
     执行一次 JSON Cards 模型生成实验。
     """
     # 1. 初始化模型。
-    model = init_chat_model()
+    model = init_model()
     # 2. 初始化 JSON Cards 管理器。
     #    构造函数会自动加载已有持久化数据。
     manager = JsonCardsMemoryManager(STORAGE_PATH)

@@ -11,15 +11,15 @@
 运行方式（项目根目录）：
 python -m chapter3.user_memory.step5_enhanced_notes_generation
 """
+import os
 from pathlib import Path
+
+from langchain.chat_models import init_chat_model
 from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-fromagent.init import Agent
-fromagent import ProfileFactory
 from chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
-fromconfig import settings
 
 # ============================================================
 # 一、实验数据
@@ -92,25 +92,20 @@ SYSTEM_PROMPT = """
 # ============================================================
 # 三、模型初始化
 # ============================================================
-def init_chat_model():
+def init_model():
     """
     复用项目现有模型配置和初始化逻辑
     """
     #使用项目当前 minicpm5:2b 对应的模型配置
-    model_key = settings.agent_model_map.get("minicpm5-2b:2b")
-    if not model_key:
-        raise ValueError("项目中配置不存在 minicpm5:2b 对应的模型")
-    # 复用项目已有的ProfileFactory获取模型配置
-    profile_factory = ProfileFactory(settings)
-    model_config, connection_config = profile_factory.get_model_configs(model_key)
-    # 复用项目 Agent 已有的 ChatModel 初始化逻辑。
-    # 这里只初始化模型，不创建完整 Agent。
-    model = Agent.init_model(
-        model_config=model_config,
-        connection_config=connection_config
+    return init_chat_model(
+        model=os.getenv("MODEL_NAME"),
+        model_provider="openai",  # 告诉 LangChain：请使用 OpenAI Provider 的接口协议来初始化和调用这个模型。
+        api_key=os.getenv("API_KEY"),
+        base_url=os.getenv("BASE_URL"),
+        temperature=0.1,  # 0 表示输出更确定，1 表示更随机
+        timeout=60,
+        max_retries=2,
     )
-    print(f"当前实验模型：{model_config.model_name}")
-    return model
 
 # ============================================================
 # 四、历史对话格式化
@@ -224,7 +219,7 @@ def main() -> None:
     storage_path = data_dir / "enhanced_notes_llm_test.json"
     data_dir.mkdir(parents=True, exist_ok=True)
     # 1. 初始化模型。
-    model = init_chat_model()
+    model = init_model()
     # 2. 初始化现有记忆管理器。
     manager = SimpleNotesMemoryManager(storage_path)
     # 3. 清理本次实验的旧数据。

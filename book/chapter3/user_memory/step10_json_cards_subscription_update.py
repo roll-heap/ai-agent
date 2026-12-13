@@ -27,7 +27,6 @@ from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
 from chapter3.user_memory.step8_json_card_generation import (
-    init_chat_model,
     extract_text,
 )
 
