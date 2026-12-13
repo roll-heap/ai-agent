@@ -207,5 +207,5 @@ Query Planner 的触发依赖 Search 的 Session 上下文和检索配置。仅�
 - [本地简化文件系统实践](./openviking/filesystem/)
 - [OpenViking SDK 实践](./openviking/sdk_practice/)
 - [第三章学习入口](../../用户记忆和知识库.md)
-- [项目总览](../../../../PROJECT_CONTEXT.md)
+- [项目总览](../../../PROJECT_CONTEXT.md)
 - [全局协作规范](../../../../AGENTS.md)
