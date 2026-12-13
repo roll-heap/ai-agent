@@ -2,7 +2,7 @@
 
 > 本文档仅记录仓库内 `server/` 独立 Python 项目的 Agent 服务架构、模块职责、核心调用链、设计边界、实现状态和架构风险；不描述 `book/` 项目的书籍学习与独立实践。
 >
-> 仓库及双项目边界见 [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)，全局协作规范见 [AGENTS.md](AGENTS.md)。
+> 仓库及双项目边界见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)，全局协作规范见 [AGENTS.md](../../AGENTS.md)。
 >
 > **代码事实来源：** 本文所述服务端实现以目标分支 `server/` 目录中的实际源码为准。书籍知识和实验以书籍原文及 `book/` 对应内容为准。
 >
@@ -134,7 +134,7 @@ ContextManager 负责构建本轮 AgentContext，主要包括：
 - 必要时协调 SummaryManager。
 - 组装 AgentContext 并检查预算。
 
-详细设计、技术决策、实现状态和已知问题见 [book/chapter2/上下文管理.md](book/chapter2/上下文管理.md)。
+详细设计、技术决策、实现状态和已知问题见 [上下文管理.md](上下文管理.md)。
 
 ### 2.5 Session 会话管理
 
@@ -280,7 +280,7 @@ ModelConfig 中的 `max_output_tokens` 参与上下文预算计算，用于输�
 
 | 文档 | 职责 |
 |---|---|
-| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | 项目总览、技术栈、实现状态摘要和文档索引 |
-| [AGENTS.md](AGENTS.md) | 仓库协作约定和开发规范 |
-| [book/chapter2/上下文管理.md](book/chapter2/上下文管理.md) | 第二章上下文工程的详细设计、决策和实现状态 |
-| [book/chapter3/用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md) | 第三章学习路线、用户记忆和企业知识库 |
+| [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) | server 项目背景、技术栈、实现状态摘要和文档索引 |
+| [AGENTS.md](../../AGENTS.md) | 仓库协作约定和开发规范 |
+| [上下文管理.md](上下文管理.md) | 上下文工程的详细设计、决策和实现状态 |
+| [用户记忆和知识库.md](../../book/chapter3/用户记忆和知识库.md) | 第三章学习路线、用户记忆和企业知识库 |

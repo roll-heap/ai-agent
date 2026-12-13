@@ -1,0 +1,46 @@
+# Book 项目上下文
+
+> 本文件只记录 `book/` 独立 Python 项目的背景、学习路线、学习进度和文档索引。企业级 Agent 服务项目的背景、技术栈和实现状态见 [server/PROJECT_CONTEXT.md](../server/PROJECT_CONTEXT.md)。
+
+## 一、项目定位
+
+- 项目根目录：`book/`
+- 职责：按照《深入理解 AI Agent》原始知识体系开展知识学习、书籍实验和独立学习实践。
+- Conda 环境：`ai-agent-book`
+- 项目配置：`pyproject.toml`、`environment.yml`
+- 书籍目录：https://bojieli.github.io/ai-agent-book/astro/#contents
+- 当前学习分支：`chapter3`；实际学习进度以对应章节专题文档和用户反馈为准。
+
+## 二、项目边界与事实来源
+
+- 书籍知识、实验要求和实验结果以书籍原文及配套资料为准。
+- `book/` 内的独立实践不自动代表书籍原始实现，也不自动集成到 server 项目。
+- 如专题学习需要分析 `server/` 实际源码，必须明确标注为 server 项目实现分析；详细设计和状态归入 server 项目文档。
+- 本项目的依赖、配置和运行环境独立维护，不与 server 项目共享 Python 环境。
+- 全局协作规范见 [AGENTS.md](../AGENTS.md)。
+
+## 三、学习与实践约定
+
+严格遵循书籍章节顺序，不擅自跳过或调整主线。开始或继续学习前，先核对当前分支的章节进度和对应书籍原文。书籍之外的补充内容明确标注为「扩展知识」。实践前说明技术栈、技术来源和实践类型；由用户负责运行，运行状态以用户反馈为准。
+
+## 五、学习进度
+
+学习进度以对应章节专题文档为准。
+
+| 章节 | 当前状态 | 详细记录 |
+|---|---|---|
+| 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](chapter2/上下文管理.md) |
+| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Agentic RAG 理论学习及相关书籍实验讨论已完成；Contextual Retrieval 理论、配套源码和实验讨论及独立上下文增强实践已完成。下一步按书籍顺序进入“从数据集提取知识并形成结构化表示”。详细进度以专题文档为准 | [用户记忆和知识库.md](chapter3/用户记忆和知识库.md)，[文档导入实践.md](chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](chapter3/rag/structure_index/OpenViking总结.md) |
+
+
+
+## 六、主要文档索引
+
+| 文档 | 职责 |
+|---|---|
+| [第二章上下文管理与压缩](chapter2/上下文管理.md) | 书籍实验 2-10 的技术说明 |
+| [第三章学习入口](chapter3/用户记忆和知识库.md) | 第三章书籍知识路线、学习进度和专题索引 |
+| [用户记忆系统](chapter3/memory/用户记忆系统.md) | 用户记忆知识、书籍实验和实践记录 |
+| [RAG 基础](chapter3/rag/RAG.md) | RAG 原理和检索算法 |
+| [检索实践](chapter3/rag/检索实践.md) | 基础检索独立实践 |
+| [文档导入实践](chapter3/rag/document_ingestion/文档导入实践.md) | 文档解析、向量存储和增量同步扩展实践 |
