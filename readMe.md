@@ -21,3 +21,13 @@ python -m pip install --upgrade pip
 ```bash
 pip install langchain
 ```
+# 环境管理建议：
+
+| 依赖类型                                                                              | 安装方式                                 |
+|---------------------------------------------------------------------------------------|------------------------------------------|
+| Conda 能正常求解的依赖                                                                | conda install                            |
+| Conda 求解失败的纯 Python 包,<br/>使用conda环境中的python安装依赖，避免安装到其他环境 | conda run -n [env] python -m pip install |
+| 项目依赖声明                                                                          | 项目包/pyproject.toml                    |
+
+
+

@@ -2,3 +2,11 @@
 name = "server"
 version = "0.1.0"
 description = "AI Agent backend application"
+
+# 维护pip安装依赖 ai-agent-server:conda的环境名称
+# conda run -n ai-agent-server python -m pip install logcore
+dependencies = [
+    "logcore",
+    "ddgs",
+    "psutil",
+]

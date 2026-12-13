@@ -1,14 +1,13 @@
-from pathlib import Path
-
-from pydantic import Field, BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from agent.context.domain import HuggingFaceConfig, ContextBudgetConfig
 from common.utils import AgentUtils
 
 # 获取当前文件（settings.py）所在目录的父目录（即项目根目录）
-BASE_DIR = AgentUtils.get_project_root("ai-agent")
+BASE_DIR = AgentUtils.get_project_root("server")
 ENV_FILE = BASE_DIR / ".env"
+print(ENV_FILE)
 
 
 class ModelSettings(BaseModel):
