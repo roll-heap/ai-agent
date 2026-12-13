@@ -58,7 +58,7 @@
 - 自定义 LangGraph StateGraph 工作流、用户长期记忆正式集成、企业知识库 / RAG。
 - 多模态 Token 统计和摘要、Session 持久化、完整的企业级工具权限治理。
 
-第二章具体状态见 [上下文管理.md](book/chapter2/上下文管理.md)，整体模块职责和架构风险见 [agent架构.md](agent架构.md)。
+第二章具体状态见 [上下文管理.md](docs/上下文管理.md)，整体模块职责和架构风险见 [agent架构.md](docs/agent架构.md)。
 
 
 
