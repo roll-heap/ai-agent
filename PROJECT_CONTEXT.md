@@ -1,6 +1,6 @@
-# AI Agent 企业级项目上下文
+# AI Agent 学习与企业级项目上下文
 
-> 项目总入口：记录项目概况、技术栈、分支事实来源、整体状态和文档索引。全局规范见 [AGENTS.md](AGENTS.md)，整体架构见 [agent架构.md](agent架构.md)，章节细节见对应专题文档。
+> 仓库总入口：本仓库包含 `book` 和 `server` 两个独立 Python 项目。本文记录仓库结构、项目边界、环境、状态和文档索引。全局规范见 [AGENTS.md](AGENTS.md)，`server` 架构见 [agent架构.md](agent架构.md)，书籍章节细节见对应专题文档。
 
 **仓库：** https://github.com/roll-heap/ai-agent  
 **主分支：** `master`  
@@ -9,10 +9,26 @@
 ## 一、项目概况
 
 - 以《深入理解 AI Agent》为主要学习路线，系统学习 Agent 原理、技术体系和工程开发方法，通过必要的理论学习与代码实践，逐步具备独立设计和开发 Agent 应用的能力，为向 AI Agent 开发领域转行做准备。
-- 主要开发语言为 Python，结合 LangChain、LangGraph 和 Ollama 开展学习与实现。
+- 两个项目均使用 Python，但技术栈和依赖独立维护：书籍实验按书籍要求选择技术；企业级服务项目的实际技术栈以 `server/` 配置和源码为准。
 - 项目持续关注正确性、可维护性、可测试性、安全性、可观测性和性能。
 - 全书学习聚焦知识点原理、适用场景和代码应用；不强制复现书籍性能指标或大规模评测，允许独立学习项目尚未采用的新技术，不要求必须集成项目。详见 [AGENTS.md](AGENTS.md)。
 - 书籍地址：https://bojieli.github.io/ai-agent-book/astro/#contents
+
+## 二、仓库内的两个独立项目
+
+两个项目共用 Git 仓库，但分别维护项目配置、依赖声明和 Conda 运行环境，不共享 Python 运行环境。
+
+| 项目 | 职责 | 项目配置 | Conda 环境 |
+|---|---|---|---|
+| `book` | 书籍学习、书籍实验和独立学习实践；不存放企业级服务源码 | `book/pyproject.toml`、`book/environment.yml` | `ai-agent-book` |
+| `server` | 企业级 Agent 服务应用、架构和工程实现 | `server/pyproject.toml`、`server/environment.yml` | `ai-agent-server` |
+
+项目使用边界：
+- 书籍知识学习和独立实践以 `book/` 为项目根目录，使用 `ai-agent-book` 环境。
+- 企业级 Agent 服务的源码分析、开发和运行以 `server/` 为项目根目录，使用 `ai-agent-server` 环境。
+- 两个项目的依赖声明和环境文件分别维护。除非明确进行跨项目集成，不应将一个项目的依赖安装到另一个项目的环境。
+- 根目录文档负责仓库级规范、两个项目的关系和导航；`agent架构.md` 只描述 `server` 项目。
+- 书籍专题文档中引用 `server/` 源码时，应明确说明这是企业级服务项目的实现分析，不代表书籍原始实现。
 
 ## 二、分支与事实来源
 
@@ -24,15 +40,17 @@
 
 | 信息 | 权威来源 |
 |---|---|
-| 项目主线实现状态 | `master` 实际源码 |
-| 章节实现状态 | 对应章节分支实际源码 |
+| `server` 项目主线实现状态 | `master` 分支的 `server/` 实际源码 |
+| `book` 书籍学习与实践状态 | 对应章节分支的 `book/` 文档和源码 |
 | 章节学习进度与决策 | 对应章节专题文档 |
 | 全局规范 | [AGENTS.md](AGENTS.md) |
-| 整体架构 | [agent架构.md](agent架构.md) |
+| `server` 整体架构 | [agent架构.md](agent架构.md) |
 
 设计文档不能单独证明功能已经实现。涉及实现状态时，必须检查目标分支实际源码及必要验证，不得混淆不同分支的状态。
 
-## 三、技术栈
+## 四、技术栈
+
+下表主要描述 `server` 项目的技术栈；`book` 的书籍实验和独立实践按各专题自身的依赖及实践说明执行，不受此表限制。
 
 | 技术 | 当前用途或状态 |
 |---|---|
@@ -47,7 +65,7 @@
 
 项目文档曾记录 `qwen3.5:4b`、`openbmb/minicpm5:2b`、`qwen3.5:9b` 等本地模型名称，仅为历史记录，不代表当前运行模型清单。具体实践模型以专题文档记录为准。文档不得记录密钥等敏感信息。
 
-## 四、整体实现状态
+## 五、整体实现状态
 
 以下为历史实现状态审计摘要，不代表本次重新审计了 `master` 源码。后续涉及实现状态时，必须以目标分支实际源码和验证结果为准。
 
@@ -63,7 +81,7 @@
 
 第二章具体状态见 [上下文管理.md](book/chapter2/上下文管理.md)，整体模块职责和架构风险见 [agent架构.md](agent架构.md)。
 
-## 五、当前学习进度
+## 六、当前学习进度
 
 学习进度以对应章节专题文档为准。
 
@@ -72,14 +90,16 @@
 | 第二章：上下文工程 | 一期文本上下文管理学习与工程实现已完成 | [上下文管理.md](book/chapter2/上下文管理.md) |
 | 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Agentic RAG 理论学习及相关书籍实验讨论已完成；Contextual Retrieval 理论、配套源码和实验讨论及独立上下文增强实践已完成。下一步按书籍顺序进入“从数据集提取知识并形成结构化表示”。详细进度以专题文档为准 | [用户记忆和知识库.md](book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](book/chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](book/chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](book/chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](book/chapter3/rag/structure_index/OpenViking总结.md) |
 
-## 六、文档索引
+## 七、文档索引
 
 ```text
 项目根目录/
 ├── AGENTS.md                       # 全局协作规范
 ├── PROJECT_CONTEXT.md              # 项目总览、状态和文档索引
-├── agent架构.md                     # 企业级 Agent 项目整体架构
-├── server/                          # 企业级 Agent 项目源码
+├── agent架构.md                     # server 项目整体架构
+├── server/                          # 独立的企业级 Agent 服务 Python 项目
+│   ├── pyproject.toml                # server 项目依赖声明
+│   ├── environment.yml               # ai-agent-server 环境
 │   ├── main/                        # 应用入口与请求执行协调
 │   ├── agent/
 │   │   ├── context/                 # 上下文预算、Token 统计与摘要
@@ -93,7 +113,9 @@
 │   │   └── tool/                    # Tool / Service / DAO / Domain
 │   ├── config/                      # 应用配置与日志
 │   └── exception/                   # 项目异常定义
-└── book/                            # 书籍学习资料与独立学习实践，不存放企业级项目源码
+└── book/                            # 独立的书籍学习与实践 Python 项目
+    ├── pyproject.toml                # book 项目配置
+    ├── environment.yml               # ai-agent-book 环境
     ├── chapter2/
     │   └── 上下文管理.md             # 第二章知识总结、项目实现分析
     └── chapter3/
@@ -121,6 +143,6 @@
             └── retriever/             # 检索器独立学习实践源码
 ```
 
-## 七、协作入口
+## 八、协作入口
 
 开始项目任务时，确定目标分支，读取本文件和对应专题文档；涉及实现状态则检查目标分支实际源码。学习、代码实践和文档维护遵循 [AGENTS.md](AGENTS.md)。
