@@ -12,7 +12,7 @@
 6. 输出更新后的记忆，供人工检查。
 
 运行方式：
-python -m book.chapter3.user_memory.step10_json_cards_subscription_update --session-index 1
+python -m chapter3.user_memory.step10_json_cards_subscription_update --session-index 1
 """
 
 import argparse
@@ -23,10 +23,10 @@ from typing import Any
 import yaml
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from book.chapter3.user_memory.json_card_memory_manager import (
+from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
-from book.chapter3.user_memory.step8_json_card_generation import (
+from chapter3.user_memory.step8_json_card_generation import (
     init_chat_model,
     extract_text,
 )

@@ -11,7 +11,7 @@
 6. 输出生成结果和持久化后的记忆上下文。
 
 运行方式（项目根目录）：
-python -m book.chapter3.user_memory.step8_json_cards_generation
+python -m chapter3.user_memory.step8_json_cards_generation
 """
 
 import json
@@ -22,7 +22,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 
 fromagent.init import Agent
 fromagent import ProfileFactory
-from book.chapter3.user_memory.json_card_memory_manager import (
+from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
 fromconfig import settings

@@ -27,7 +27,7 @@ from typing import Any
 
 from openai import OpenAI
 
-from book.chapter3.user_memory.advanced_json_card_memory_manager import AdvancedJsonCardMemoryManager
+from chapter3.user_memory.advanced_json_card_memory_manager import AdvancedJsonCardMemoryManager
 
 
 MAX_TURNS = 6

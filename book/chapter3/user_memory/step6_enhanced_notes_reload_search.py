@@ -7,7 +7,7 @@
 """
 from pathlib import Path
 
-from book.chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
+from chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
 
 
 def main()-> None:

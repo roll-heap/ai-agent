@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from book.chapter3.user_memory.base_memory_manager import BaseMemoryManager
+from chapter3.user_memory.base_memory_manager import BaseMemoryManager
 
 
 @dataclass

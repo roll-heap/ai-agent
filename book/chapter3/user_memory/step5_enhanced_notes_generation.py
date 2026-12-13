@@ -9,7 +9,7 @@
 5. 输出生成结果，供人工检查。
 
 运行方式（项目根目录）：
-python -m book.chapter3.user_memory.step5_enhanced_notes_generation
+python -m chapter3.user_memory.step5_enhanced_notes_generation
 """
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 
 fromagent.init import Agent
 fromagent import ProfileFactory
-from book.chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
+from chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
 fromconfig import settings
 
 # ============================================================

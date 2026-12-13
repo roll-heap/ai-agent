@@ -8,9 +8,9 @@
 """
 import json
 
-from book.chapter3.rag.retriever.cross_encoder_reranker import CrossEncoderReranker
-from book.chapter3.rag.retriever.dense_retriever import DenseRetriever
-from book.chapter3.rag.retriever.sparse_retriever_BM25 import SparseRetriever
+from chapter3.rag.retriever.cross_encoder_reranker import CrossEncoderReranker
+from chapter3.rag.retriever.dense_retriever import DenseRetriever
+from chapter3.rag.retriever.sparse_retriever_BM25 import SparseRetriever
 
 
 class HybridRetriever:

@@ -1,7 +1,7 @@
 # 本次实验使用统一的原始事实，确保两种格式的输入一致
 from pathlib import Path
 
-from book.chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
+from chapter3.user_memory.simple_notes_memory_manager import SimpleNotesMemoryManager
 
 SAMPLE_FACTS = [
     "用户在 A 公司担任 Java 架构师",

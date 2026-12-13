@@ -18,10 +18,10 @@ from pathlib import Path
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from book.chapter3.user_memory.json_card_memory_manager import (
+from chapter3.user_memory.json_card_memory_manager import (
     JsonCardsMemoryManager,
 )
-from book.chapter3.user_memory.step8_json_card_generation import (
+from chapter3.user_memory.step8_json_card_generation import (
     init_chat_model,
     extract_text,
     STORAGE_PATH,

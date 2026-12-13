@@ -4,9 +4,9 @@ from huggingface_hub.utils.insecure_hashlib import sha256
 from llama_index.core.schema import MetadataMode
 from llama_index.readers.docling import DoclingReader
 
-from book.chapter3.rag.document_ingestion.document_parser import parse_document, ChunkType, chunk, \
+from chapter3.rag.document_ingestion.document_parser import parse_document, ChunkType, chunk, \
     generate_node_embeddings, create_embedding_model, SOURCE_FILE
-from book.chapter3.rag.document_ingestion.vector_store import normalize_metadata, init_vectory_store
+from chapter3.rag.document_ingestion.vector_store import normalize_metadata, init_vectory_store
 
 # 稳定的业务文档标识，不使用文件名作为唯一标识
 DOC_ID='project-agents'

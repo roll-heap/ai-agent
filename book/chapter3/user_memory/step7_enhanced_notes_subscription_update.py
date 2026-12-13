@@ -6,9 +6,9 @@
 逐轮将新对话整合到已有的自然语言记忆中。
 
 本轮先只运行 Netflix（第 1 轮），后续轮次待验收后再执行。
-python -m book.chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 1
-python -m book.chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 2
-python -m book.chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 3
+python -m chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 1
+python -m chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 2
+python -m chapter3.user_memory.step7_enhanced_notes_subscription_update --session-index 3
 """
 
 import argparse
@@ -18,10 +18,10 @@ from typing import Any
 import yaml
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from book.chapter3.user_memory.simple_notes_memory_manager import (
+from chapter3.user_memory.simple_notes_memory_manager import (
     SimpleNotesMemoryManager,
 )
-from book.chapter3.user_memory.step5_enhanced_notes_generation import (
+from chapter3.user_memory.step5_enhanced_notes_generation import (
     init_chat_model,
     format_conversation,
     extract_text,

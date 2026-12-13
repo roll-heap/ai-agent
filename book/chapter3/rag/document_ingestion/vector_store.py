@@ -6,7 +6,7 @@ from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, Filt
 from llama_index.readers.docling import DoclingReader
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
-from book.chapter3.rag.document_ingestion.document_parser import create_embedding_model, parse_document, chunk, \
+from chapter3.rag.document_ingestion.document_parser import create_embedding_model, parse_document, chunk, \
     ChunkType, generate_node_embeddings
 
 BASE_DIR = Path(__file__).parent
