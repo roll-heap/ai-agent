@@ -193,16 +193,16 @@ LearningTutorAgent
 ```
 
 第一阶段技术基线：
-- 单 Agent；
-- 多个领域 Service；
-- Tool Calling；
-- 单次请求内的 Agent Loop；
-- 基础上下文管理；
-- 基础 RAG；
-- 用户结构化长期记忆；
-- 学习记录和阅读笔记。
+- 单个 AI 学习导师 Agent；
+- 六个业务领域 Service；
+- LangChain 负责模型接入、Prompt、Tool、Retriever 和 RAG 等组件能力；
+- LangGraph 作为唯一的 Agent 执行与状态编排框架，负责工作流执行、状态流转和受控的工具调用循环；
+- Agent 通过 Tool Calling 调用领域 Service；
+- 基础上下文管理与基础 RAG；
+- 用户结构化长期记忆、学习记录和阅读笔记；
+- 同时支持云端模型和本地模型，本地模型服务首选 Ollama。
 
-第一阶段暂不引入 Multi-Agent，也不预先构建自定义 LangGraph StateGraph。具体是否需要工作流编排，留待学习相关技术并出现明确业务需求后评估。
+第一阶段不引入 Multi-Agent，也不另行实现平行的自定义 Agent Loop。LangGraph 的图结构、State 定义、节点与边、Checkpointer 和持久化策略在具体功能设计阶段确定。六个业务领域仍然是 Service 边界，不拆分为六个 Agent。
 
 ### 4.2 后续阶段：逐步演进为专业 Agent
 
@@ -347,7 +347,7 @@ Chunk 切分 + 元数据 + 原文定位
 |---|---|---|
 | LLM 与 Prompt | 导师角色、教学策略和回答约束 | 需要结合实际对话迭代 |
 | Agent 与 Tool Calling | 统一入口调用领域 Service | 第一阶段采用单 Agent |
-| Agent Loop | 单次请求中的工具调用循环 | 暂不设计复杂自主循环 |
+| LangGraph 工作流与 Agent Loop | 管理单 Agent 的执行流程、状态流转和受控工具调用循环 | 使用 LangGraph 统一编排；具体图结构按业务流程设计 |
 | Context Engineering | 组装 Session、记忆、状态和知识上下文 | 先实现必要上下文 |
 | Token 统计与摘要 | 控制上下文长度、处理历史信息 | 依据模型和场景验证 |
 | User Long-term Memory | 保存用户背景和学习偏好 | 与学习业务状态分离 |
@@ -380,6 +380,9 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 - 教学方式以苏格拉底式引导为主，必要时直接讲解；
 - 第一阶段六个核心业务模块；
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling + 基础 RAG；
+- Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已确认作为第一阶段基础技术栈；
+- LangChain 负责模型与 RAG 组件，LangGraph 是唯一的 Agent 执行与状态编排框架；
+- 同时支持云端和本地模型，具体云端供应商按实际模型需求选择；
 - 后续结合学习内容和业务复杂度，评估专业 Agent 与 Multi-Agent 演进；
 - 业务模块和个人知识资产层保持清晰边界。
 
@@ -390,13 +393,13 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 - 文档解析、OCR 和代码资料解析组件；
 - Embedding 模型与 Reranker 模型；
 - 文件存储方式；
-- Session 和长期任务持久化方式；
-- Agent 运行时、任务编排及后续 Multi-Agent 协作方案；
+- LangGraph Checkpointer 的具体实现及 Session、长期任务的持久化策略；
+- 云端模型供应商及其 LangChain 集成包；
 - 用户数据备份、隐私和安全边界。
 
 ### 12.3 技术栈边界
 
-本项目拥有独立的项目目录、配置和实现状态。技术选型必须结合本项目需求独立评估，不预设框架、模型服务、数据库或向量存储；不直接复制 book 中的实验代码作为正式产品实现，也不将其他项目的实现状态视为本项目状态。
+本项目拥有独立的项目目录、配置和实现状态。Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已作为第一阶段基础技术栈确认；云端模型供应商、数据库、向量存储及其他基础设施仍需结合实际需求评估。不直接复制 book 中的实验代码作为正式产品实现，也不将其他项目的实现状态视为本项目状态。
 
 ## 13. 实施原则
 
