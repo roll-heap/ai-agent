@@ -48,10 +48,10 @@
 
 本仓库包含两个相互独立的项目：书籍学习项目和个人 AI 学习导师应用项目。它们共用 Git 仓库，但不因此构成同一个 Python 包或共享运行环境。
 
-| 项目 | 职责 | 项目根目录 | Conda 环境 |
+| 项目 | 职责 | 项目根目录 | 环境管理 |
 |---|---|---|---|
-| `book` | 书籍知识学习、书籍实验和独立学习实践 | `book/` | `ai-agent-book` |
-| `server` | 企业级 Agent 服务应用及其工程实现 | `server/` | `ai-agent-server` |
+| `book` | 书籍知识学习、书籍实验和独立学习实践 | `book/` | 独立维护 |
+| `learning_companion` | 个人 AI 学习导师产品及其企业级 Agent 工程实现 | `learning_companion/` | 独立维护，具体方式以项目配置为准 |
 
 执行任务时必须先识别所属项目：
 - 书籍主线学习、书籍实验和独立学习实践，默认在 `book/` 项目及其环境中进行。
@@ -79,10 +79,10 @@ book 与 learning_companion 项目分别维护自己的项目上下文、入口�
 | 根目录 readMe.md | 仓库入口和两个项目导航 |
 | 根目录 conda.md | 通用 Conda 命令说明 |
 | book/PROJECT_CONTEXT.md、book/README.md | book 项目背景、学习进度、书籍路线和项目入口 |
-| server/PROJECT_CONTEXT.md、server/README.md | server 项目背景、技术栈、模块职责、实现状态和项目入口 |\n| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | 个人学习导师项目背景、业务模块、架构决策、实现状态和项目入口 |\n| learning_companion/docs/ | 产品需求、总体架构和 Agent 演进设计 |
-| server/docs/ | server 项目的架构、设计决策、实现分析和风险 |
+| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 项目背景、业务模块、架构决策、实现状态和项目入口 |
+| learning_companion/docs/ | 产品需求、总体架构和 Agent 演进设计 |
 | book/chapterN/ | 对应章节的书籍知识、实验、独立实践和学习进度 |
-| 根目录 docs/ | 仅维护需要跨 book / server / learning_companion 项目引用的比较说明 |
+| 根目录 docs/ | 仅维护必要的跨 book / learning_companion 项目说明 |
 | 源码 | 对应项目当前实际代码实现 |
 
 book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品、架构设计和工程实现状态归入 learning_companion/ 对应文档。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
