@@ -7,9 +7,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from learning_companion.utils.utils import AgentUtils
 
 class Settings(BaseSettings):
-    # 获取当前文件（settings.py）所在目录的父目录（即项目根目录）
-
-
     """application settings"""
     model_config = SettingsConfigDict(
         env_file=str(AgentUtils.get_project_root() / ".env"),  # 指定 .env 文件
