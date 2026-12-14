@@ -9,6 +9,10 @@
 | 书籍学习与独立实践 | 《深入理解 AI Agent》知识学习、书籍实验和独立实践 | [book/](book/) | 独立维护 | [book/README.md](book/README.md) |
 | 个人 AI 学习导师 | 个人知识资产驱动的学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆 | [learning_companion/](learning_companion/) | 独立维护 | [learning_companion/README.md](learning_companion/README.md) |
 
+## 企业级落地工程约定
+
+`learning_companion/` 是本仓库唯一有效的企业级落地工程。根目录 `server/` 已作废并保留为历史遗留目录，不再继续开发或维护；其中的代码和文档不代表 `learning_companion/` 的架构与实现状态。
+
 ## 环境与依赖
 
 两个项目的依赖、配置和运行环境相互独立。执行命令前，先确认当前项目目录及其环境配置；不要跨项目混用依赖。
