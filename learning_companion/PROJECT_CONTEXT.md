@@ -28,15 +28,16 @@
 
 采用单个 AI 学习导师 Agent 作为统一入口，协调六个业务领域 Service。Agent 负责意图识别、任务规划、上下文管理和工具调度；领域 Service 承担具体业务规则，通过 Tool Calling 暴露能力。
 
-第一阶段技术方向：
-- 单 Agent；
-- 多领域 Service；
-- Tool Calling；
-- 单次请求内 Agent Loop；
-- 基础上下文管理；
-- 基础 RAG。
+第一阶段技术基线：
+- 单个 AI 学习导师 Agent；
+- 六个业务领域 Service；
+- 使用 LangChain 提供模型接入、Prompt、Tool、Retriever 和 RAG 等组件能力；
+- 使用 LangGraph 作为唯一的 Agent 执行与状态编排框架，负责工作流执行、状态流转和受控的工具调用循环；
+- 通过 Tool Calling 调用领域 Service；
+- 基础上下文管理与基础 RAG；
+- 同时支持云端模型和本地模型，本地模型服务首选 Ollama。
 
-第一阶段不预先引入 Multi-Agent 或自定义 LangGraph StateGraph。
+LangGraph 是第一阶段唯一的 Agent 工作流执行与状态编排框架，不另行实现一套平行的 Agent Loop。第一阶段仍然是单 Agent，不引入 Multi-Agent；六个业务领域继续以 Service 组织，不按业务模块拆分为六个 Agent。具体 State、节点、边、Checkpointer 和持久化策略在实现设计阶段结合业务流程确定。
 
 ### 后续演进
 
@@ -55,9 +56,17 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 ## 五、技术栈与待评估事项
 
-本项目拥有独立配置。数据库、向量索引、文档解析、Embedding、Reranker、文件存储和 Agent 运行时等尚需结合实际需求评估。
+已确认的基础技术栈：
+- Python：3.14；
+- API 接入层：FastAPI；
+- LLM 应用组件层：LangChain，负责模型接入、Prompt、Tool、Retriever 和 RAG 等组件；
+- Agent 执行与状态编排层：LangGraph，作为唯一的 Agent 工作流执行框架；
+- 本地模型服务：Ollama；
+- 模型接入：同时支持云端和本地模型，云端模型供应商及具体集成包按实际模型选择。
 
-本项目独立进行技术选型和工程实现，不预设必须采用某个 Agent 框架、模型服务、数据库或向量存储。书籍实验及独立实践可以作为知识参考，但不能直接视为本项目实现。
+尚待评估：关系型数据库、向量索引、文档解析、Embedding、Reranker、文件存储，以及 LangGraph Checkpointer 的具体持久化实现。
+
+本项目独立进行技术选型和工程实现。已确认上述基础框架，但不据此预设数据库、向量存储或具体模型供应商。书籍实验及独立实践可以作为知识参考，但不能直接视为本项目实现。
 
 ## 六、工程协作与质量约束
 
@@ -77,7 +86,10 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 - 产品定位与六模块业务划分：已确认。
 - 第一阶段单 Agent + 多领域 Service 方向：已确认。
+- Python 3.14、FastAPI、LangChain、LangGraph、Ollama，以及云端/本地模型双模式：已确认技术决策。
+- LangGraph 作为唯一 Agent 执行与状态编排框架：已确认；具体图结构和持久化实现待设计。
 - 后续专业 Agent 演进方向：已确认作为评估路线。
+- 以上属于技术与架构决策，不代表依赖安装、应用代码或模型调用已经实现。
 - 具体业务功能与基础设施实现：以本目录实际源码为准；当前不因设计文档存在而标记为已实现。
 
 ## 八、项目文档
