@@ -13,7 +13,6 @@ dependencies = [
     "langgraph>=1.0,<2.0",
     "langchain-ollama>=1.0,<2.0",
     "pydantic>=2.0,<3.0",
-    "pydantic-settings>=2.0,<3.0",
 ]
 # Python 安装工具才能正确识别 src/learning_companion 下的项目包
 [tool.setuptools.packages.find]
