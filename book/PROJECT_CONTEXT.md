@@ -30,7 +30,7 @@
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
 | 第二章：上下文工程 | 书籍实验 2-10 的配套技术资料已整理；实验要求和结果以书籍原文及实验记录为准 | [上下文管理.md](chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 用户记忆系统、RAG 基础检索、RAPTOR、GraphRAG、OpenViking 文件系统范式及文档导入知识库扩展专题均已完成；书籍主线“知识增量更新与定期整理”的理论学习、架构设计及文档级增量同步独立实践已完成，四种核心场景（首次新增、内容更新、未变化跳过、按文档标识删除）均由用户本地验证；Agentic RAG 理论学习及相关书籍实验讨论已完成；Contextual Retrieval 理论、配套源码和实验讨论及独立上下文增强实践已完成。下一步按书籍顺序进入“从数据集提取知识并形成结构化表示”。详细进度以专题文档为准 | [用户记忆和知识库.md](chapter3/用户记忆和知识库.md)，[文档导入实践.md](chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](chapter3/rag/structure_index/OpenViking总结.md) |
+| 第三章：用户记忆和知识库 | 已完成用户记忆系统主体内容（参数化记忆待学习）、RAG 基础检索（多模态信息提取待学习）、RAPTOR、GraphRAG、OpenViking、知识增量更新、Agentic RAG 理论与实验讨论、Contextual Retrieval；数据集知识提取专题已完成因子发现、结构化抽取、聚类与原型分析，Advisor Agent 阶段暂缓。按书籍原始目录顺序，下一步先学习参数化记忆，再学习多模态信息提取。详细进度以第三章入口文档及专题文档为准 | [用户记忆和知识库.md](chapter3/用户记忆和知识库.md)，[文档导入实践.md](chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](chapter3/rag/structure_index/OpenViking总结.md) |
 
 ## 五、主要文档索引
 
