@@ -2,4 +2,11 @@
 name = "learning_companion"
 version = "0.1.0"
 description = "让 AI 成为一个了解用户知识背景、能够围绕个人知识库开展教学，通过持续提问引导用户理解知识，并帮助用户将知识转化为实践能力的私人学习导师。"
-
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi>=0.118,<1.0",
+    "langchain>=1.0,<2.0",
+    "langgraph>=1.0,<2.0",
+    "langchain-ollama>=1.0,<2.0",
+    "pydantic>=2.0,<3.0",
+]
