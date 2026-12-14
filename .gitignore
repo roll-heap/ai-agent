@@ -16,3 +16,4 @@ __pycache__/
 # Logs
 /server/log/ai_agent.log
 **/*.log
+/learning_companion/learning_companion.egg-info/
