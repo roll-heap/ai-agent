@@ -3,6 +3,7 @@
 **/.venv/
 __pycache__/
 **/__pycache__/
+*.egg-info/
 
 # IDE
 .idea/
@@ -18,3 +19,4 @@ __pycache__/
 **/*.log
 /learning_companion/learning_companion.egg-info/
 /learning_companion/src/learning_companion.egg-info/
+/learning_companion/logs/
