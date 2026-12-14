@@ -1,0 +1,1 @@
+"""Teaching interaction domain service."""
