@@ -16,6 +16,7 @@ dependencies = [
     "fastapi>=0.118,<1.0",
     "langchain>=1.0,<2.0",
     "langgraph>=1.0,<2.0",
+    "langchain-openai>=1.8.0,<1.9",
     "langchain-ollama>=1.0,<2.0",
     "pydantic>=2.0,<3.0",
     "pydantic-settings>=2.0,<3.0",

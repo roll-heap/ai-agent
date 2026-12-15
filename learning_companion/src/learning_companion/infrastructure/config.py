@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, BaseModel
+from pydantic import Field, BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learning_companion.utils.utils import AgentUtils
@@ -30,6 +30,16 @@ class TraceSettings(BaseModel):
     service_name: str = Field(default="learning-companion", validation_alias="SERVICE_NAME",)
 
 
+class ModelSettings(BaseModel):
+    """主模型配置"""
+    model_name:str = Field(validation_alias="MODEL_NAME")
+    provider:str=Field(validation_alias="PROVIDER")
+    api_key:SecretStr=Field(validation_alias="API_KEY")
+    base_url:str=Field(validation_alias="BASE_URL")
+    temperature:float=Field(ge=0.0, le=2.0,validation_alias="TEMPERATURE")
+    timeout:int=Field(validation_alias="TIMEOUT")
+    max_retries:int=Field(validation_alias="MAX_RETRIES")
+
 class Settings(BaseSettings):
     """application settings"""
 
@@ -50,9 +60,13 @@ class Settings(BaseSettings):
     # =========日志相关==========
     logging: LoggingSettings = Field(default_factory=LoggingSettings, validation_alias="LOGGING")
     tracing: TraceSettings = Field(default_factory=TraceSettings, validation_alias="TRACING")
+    model: ModelSettings = Field(default_factory=ModelSettings, validation_alias="MODEL")
 
 @lru_cache
 def get_settings() -> Settings:
     """return the cached application settings"""
     return Settings()
+
+# settings = get_settings()
+# print(settings.model.model_dump())
 

@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from loguru import logger
 
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.logging import LogRotator
+from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 
 
