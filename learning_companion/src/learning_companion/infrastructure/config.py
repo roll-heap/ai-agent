@@ -1,10 +1,31 @@
 """Application configuration."""
+import json
+from datetime import time
 from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learning_companion.utils.utils import AgentUtils
+
+class LoggingSettings(BaseModel):
+    """日志配置。"""
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(default="INFO", validation_alias="LEVEL")
+    directory: Path = Field(default=Path("logs"), validation_alias="DIRECTORY")
+    file_name: str = Field(default="learning_companion.log", validation_alias="FILE_NAME")
+    rotation_size_bytes: int = Field(default=2 * 1024**3, validation_alias="ROTATION_SIZE_BYTES")
+    rotation_at: time = Field(default=time(0, 0, 0), validation_alias="ROTATION_AT")
+    retention_days: int = Field(default=30, validation_alias="RETENTION_DAYS")
+    compression: Literal["gz"] = Field(default="gz", validation_alias="COMPRESSION")
+    enqueue: bool = Field(default=True, validation_alias="ENQUEUE")
+    output_format: Literal["text", "json"] = Field(default="text", validation_alias="OUTPUT_FORMAT")
+
+class TraceSettings(BaseModel):
+    """分布式追踪配置。"""
+    enabled:bool = Field(default=True, validation_alias="ENABLED")
+    service_name: str = Field(default="learning-companion", validation_alias="SERVICE_NAME",)
 
 
 class Settings(BaseSettings):
@@ -20,12 +41,16 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",  # 使用 Pydantic Settings 的嵌套环境变量，需要确保配置了
     )
 
-    app_name: str = Field(default="Learning Companion", alias="APP_NAME")
-    app_env: str = Field(default="dev", alias="APP_ENV")
-    debug: bool = Field(default=False, alias="DEBUG")
+    app_name: str = Field(default="Learning Companion", validation_alias="APP_NAME")
+    app_env: str = Field(default="dev", validation_alias="APP_ENV")
+    debug: bool = Field(default=False, validation_alias="DEBUG")
 
+    # =========日志相关==========
+    logging: LoggingSettings = Field(default_factory=LoggingSettings, validation_alias="LOGGING")
+    tracing: TraceSettings = Field(default_factory=TraceSettings, validation_alias="TRACING")
 
 @lru_cache
 def get_settings() -> Settings:
     """return the cached application settings"""
     return Settings()
+
