@@ -73,6 +73,17 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 尚待评估：关系型数据库、向量索引、文档解析、Embedding、Reranker、文件存储，以及 LangGraph Checkpointer 的具体持久化实现。
 
+### 开发环境与依赖管理
+
+- 使用 Conda 管理本项目的 Python 版本和虚拟环境。
+- 使用 `pyproject.toml` 的 `[project].dependencies` 声明项目运行时依赖及版本范围。
+- 在激活的 Conda 环境中，使用 `python -m pip` 安装项目及其依赖。
+- 新增依赖时，必须先更新 `pyproject.toml`，再执行 `python -m pip install -e .`。
+- 不使用 uv 管理本项目的依赖或虚拟环境，不使用 `uv add`、`uv sync` 等命令。
+- 执行 Python 和 pip 命令时，使用 `python -m pip`，确保依赖安装到当前激活的 Conda 环境。
+
+
+
 本项目独立进行技术选型和工程实现。已确认上述基础框架，但不据此预设数据库、向量存储或具体模型供应商。书籍实验及独立实践可以作为知识参考，但不能直接视为本项目实现。
 
 ## 六、工程协作与质量约束
