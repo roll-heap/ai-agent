@@ -44,10 +44,10 @@ async def lifespan(app: FastAPI):
         # ==================== 应用关闭 ====================
         # 关闭OpenTelemetry,移除FastAPI自动埋点并释放追踪资源
         Tracing.shutdown_tracing(app, tracing_provider)
+        logger.info("application stopped")
         # 等待lonuru队列中的日志完成写入
         if settings.logging.enqueue:
             await logger.complete()
-        logger.info("application stopped")
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
 # 注册测试路由。
