@@ -21,8 +21,3 @@ def create_chat_model() -> BaseChatModel:
         timeout = model_config.timeout,
         max_retries = model_config.max_retries
     )
-
-llm = create_chat_model()
-print(type(llm))
-response = llm.invoke("你好，你是谁？")
-print(response.content)
