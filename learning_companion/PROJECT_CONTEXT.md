@@ -91,13 +91,28 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 ## 七、实现状态
 
-- 产品定位与六模块业务划分：已确认。
-- 第一阶段单 Agent + 多领域 Service 方向：已确认。
-- Python 3.14、FastAPI、LangChain、LangGraph、Ollama，以及云端/本地模型双模式：已确认技术决策。
-- LangGraph 作为唯一 Agent 执行与状态编排框架：已确认；具体图结构和持久化实现待设计。
-- 后续专业 Agent 演进方向：已确认作为评估路线。
-- 以上属于技术与架构决策，不代表依赖安装、应用代码或模型调用已经实现。
-- 具体业务功能与基础设施实现：以本目录实际源码为准；当前不因设计文档存在而标记为已实现。
+### 已实现并经用户手工验证
+
+- FastAPI 应用启动入口：已实现；支持通过 `main.py` 中的 `main` 入口启动。
+- Loguru 日志与 OpenTelemetry 请求追踪：已实现并完成验证。
+- LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
+- LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
+- LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`。
+- FastAPI 对话接口：`api/routes/chat.py` 中已实现 `POST /chat`，接收用户消息，调用图的 `ainvoke`，并返回最后一条消息内容。
+- 应用生命周期：在 FastAPI lifespan 中初始化 ChatModel 和 Tutor Graph，并通过 `app.state` 提供给路由使用。
+
+### 当前实现边界
+
+- 当前图只包含单个模型调用节点，用于验证 LangGraph 与 FastAPI、LangChain 模型的集成。
+- 当前接口每次请求只传入本次用户消息；尚未实现跨请求的多轮会话上下文。
+- 尚未配置 LangGraph Checkpointer，因此没有图状态持久化或会话恢复能力。
+- 尚未实现 Tool Calling、六个领域 Service、RAG、用户长期记忆和业务状态持久化。
+- 当前完成的是最小单轮对话链路，不代表第一阶段产品能力已完成。
+
+### 架构决策与实现状态的区别
+
+- 产品定位、六模块业务划分、单 Agent + 多领域 Service 方向，以及 Python 3.14、FastAPI、LangChain、LangGraph、Ollama 等技术栈属于已确认的设计或技术决策。
+- 上述已验证条目仅表示对应基础工程和最小对话流程已实现；其他业务功能与基础设施仍以目标分支源码为准，不因总体架构文档中的目标描述而标记为已实现。
 
 ## 八、项目文档
 
