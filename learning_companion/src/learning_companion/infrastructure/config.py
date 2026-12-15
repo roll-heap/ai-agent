@@ -1,5 +1,4 @@
 """Application configuration."""
-import json
 from datetime import time
 from functools import lru_cache
 from pathlib import Path
@@ -10,12 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learning_companion.utils.utils import AgentUtils
 
+
 class LoggingSettings(BaseModel):
     """日志配置。"""
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(default="INFO", validation_alias="LEVEL")
     directory: Path = Field(default=Path("logs"), validation_alias="DIRECTORY")
     file_name: str = Field(default="learning_companion.log", validation_alias="FILE_NAME")
+    # 日志文件最大容量，单位为字节
     rotation_size_bytes: int = Field(default=2 * 1024**3, validation_alias="ROTATION_SIZE_BYTES")
+    # 每天触发时间轮转的时间
     rotation_at: time = Field(default=time(0, 0, 0), validation_alias="ROTATION_AT")
     retention_days: int = Field(default=30, validation_alias="RETENTION_DAYS")
     compression: Literal["gz"] = Field(default="gz", validation_alias="COMPRESSION")
