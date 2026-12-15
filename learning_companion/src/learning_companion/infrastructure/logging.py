@@ -107,8 +107,8 @@ class LogRotator:
         log_format = (
             "{time:YYYY-MM-DD HH:mm:ss.SSS} | "
             "{level: <8} | "
-            "{extra[trace_id]} | "
-            "{extra[span_id]} | "
+            "TID: {extra[trace_id]} | "
+            "span_id: {extra[span_id]} | "
             "{name}:{function}:{line} - {message}"
         )
         # 创建自定义轮转器。

@@ -1,10 +1,17 @@
-"""FastAPI application entry point."""
-import datetime
+"""FastAPI application entry point.
+
+uv run uvicorn learning_companion.main:app --host 127.0.0.1 --port 8000 --reload
+
+"""
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from loguru import logger
 
+from learning_companion.api.routes import test_tracing
 from learning_companion.infrastructure.config import get_settings
+from learning_companion.infrastructure.logging import LogRotator
+from learning_companion.infrastructure.tracing import Tracing
 
 
 @asynccontextmanager
@@ -14,44 +21,34 @@ async def lifespan(app: FastAPI):
     :param app:
     :return:
     """
-    # 应用启动：加载配置
+    # ==================== 应用启动 ====================
+    # 加载配置
     settings = get_settings()
     # 将配置对象保存到FastApi应用状态中,后续业务代码就可以通过应用实例访问它，而不需要每个模块都重新初始化配置
     app.state.settings = settings
-    yield
-    # 应用关闭：后续在这里释放应用级资源
+    # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
+    log_rotator = LogRotator(
+        max_size_bytes=settings.logging.rotation_size_bytes,
+        rotation_at=settings.logging.rotation_at
+    )
+    log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
+    # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
+    tracing_provider = Tracing.setup_tracing(app, settings.tracing)
+    # 将TracerProvider保存到应用状态，便于后续访问和管理
+    app.state.tracer_provider = tracing_provider
+    logger.info("application started")
 
+    try:
+        yield
+    finally:
+        # ==================== 应用关闭 ====================
+        # 关闭OpenTelemetry,移除FastAPI自动埋点并释放追踪资源
+        Tracing.shutdown_tracing(app, tracing_provider)
+        # 等待lonuru队列中的日志完成写入
+        if settings.logging.enqueue:
+            await logger.complete()
+        logger.info("application stopped")
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
-
-
-from loguru import logger
-
-from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.logging import LogRotator
-
-settings = get_settings()
-logRouter = LogRotator(1024, datetime)
-logRouter.setup_logging(
-    settings.logging,
-    tracing_enabled=settings.tracing.enabled,
-)
-
-logger.debug("Debug log test")
-logger.info("Application started")
-logger.warning("Warning log test")
-logger.error("Error log test")
-
-
-from opentelemetry import trace
-from opentelemetry.sdk.trace import TracerProvider
-
-# 创建 TracerProvider，并设置为全局追踪提供者。
-trace.set_tracer_provider(TracerProvider())
-
-# 获取 Tracer。
-tracer = trace.get_tracer(__name__)
-
-# 创建 Span，在 Span 生命周期内输出日志。
-with tracer.start_as_current_span("logging-test"):
-    logger.info("OpenTelemetry trace test")
+# 注册测试路由。
+app.include_router(router=test_tracing.router)

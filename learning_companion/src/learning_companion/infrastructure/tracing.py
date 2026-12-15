@@ -45,9 +45,7 @@ class Tracing:
         # 未启用追踪时，无需执行清理。
         if tracer_provider is None:
             return
-
         # 移除 FastAPI 自动埋点，避免应用关闭后继续拦截请求。
         FastAPIInstrumentor.uninstrument_app(app)
-
         # 关闭 TracerProvider，释放其管理的资源。
         tracer_provider.shutdown()
