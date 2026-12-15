@@ -40,8 +40,8 @@ async def lifespan(app: FastAPI):
         tracing_provider = Tracing.setup_tracing(app, settings.tracing)
         # 将TracerProvider保存到应用状态，便于后续访问和管理
         app.state.tracer_provider = tracing_provider
-        logger.info("application started")
         app.state.chat_model=create_chat_model()
+        logger.info("application started")
 
         yield
     finally:
