@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from loguru import logger
 
-from learning_companion.api.routes import test_model
+from learning_companion.api.routes.test_model import test_model_route
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
@@ -27,20 +27,21 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     # 将配置对象保存到FastApi应用状态中,后续业务代码就可以通过应用实例访问它，而不需要每个模块都重新初始化配置
     app.state.settings = settings
-    # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
-    log_rotator = LogRotator(
-        max_size_bytes=settings.logging.rotation_size_bytes,
-        rotation_at=settings.logging.rotation_at
-    )
-    log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
-    # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
-    tracing_provider = Tracing.setup_tracing(app, settings.tracing)
-    # 将TracerProvider保存到应用状态，便于后续访问和管理
-    app.state.tracer_provider = tracing_provider
-    logger.info("application started")
-
     try:
+        # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
+        log_rotator = LogRotator(
+            max_size_bytes=settings.logging.rotation_size_bytes,
+            rotation_at=settings.logging.rotation_at
+        )
+        log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
+
+        # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
+        tracing_provider = Tracing.setup_tracing(app, settings.tracing)
+        # 将TracerProvider保存到应用状态，便于后续访问和管理
+        app.state.tracer_provider = tracing_provider
+        logger.info("application started")
         app.state.chat_model=create_chat_model()
+
         yield
     finally:
         # ==================== 应用关闭 ====================
@@ -52,4 +53,4 @@ async def lifespan(app: FastAPI):
             await logger.complete()
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
-app.include_router(router=test_model.route)
+app.include_router(router=test_model_route)
