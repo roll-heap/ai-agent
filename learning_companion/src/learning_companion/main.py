@@ -27,31 +27,29 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     # 将配置对象保存到FastApi应用状态中,后续业务代码就可以通过应用实例访问它，而不需要每个模块都重新初始化配置
     app.state.settings = settings
-    tracing_provider = None
-    try:
-        # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
-        log_rotator = LogRotator(
-            max_size_bytes=settings.logging.rotation_size_bytes,
-            rotation_at=settings.logging.rotation_at
-        )
-        log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
+    # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
+    log_rotator = LogRotator(
+        max_size_bytes=settings.logging.rotation_size_bytes,
+        rotation_at=settings.logging.rotation_at
+    )
+    log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
 
-        # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
-        tracing_provider = Tracing.setup_tracing(app, settings.tracing)
-        # 将TracerProvider保存到应用状态，便于后续访问和管理
-        app.state.tracer_provider = tracing_provider
-        app.state.chat_model=create_chat_model()
-        logger.info("application started")
+    # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
+    tracing_provider = Tracing.setup_tracing(app, settings.tracing)
+    # 将TracerProvider保存到应用状态，便于后续访问和管理
+    app.state.tracer_provider = tracing_provider
+    app.state.chat_model=create_chat_model()
+    logger.info("application started")
 
-        yield
-    finally:
-        # ==================== 应用关闭 ====================
-        # 关闭OpenTelemetry,移除FastAPI自动埋点并释放追踪资源
-        Tracing.shutdown_tracing(app, tracing_provider)
-        logger.info("application stopped")
-        # 等待lonuru队列中的日志完成写入
-        if settings.logging.enqueue:
-            await logger.complete()
+    yield
+
+    # ==================== 应用关闭 ====================
+    # 关闭OpenTelemetry,移除FastAPI自动埋点并释放追踪资源
+    Tracing.shutdown_tracing(app, tracing_provider)
+    logger.info("application stopped")
+    # 等待lonuru队列中的日志完成写入
+    if settings.logging.enqueue:
+        await logger.complete()
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
 app.include_router(router=test_model_route)
