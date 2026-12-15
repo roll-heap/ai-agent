@@ -5,10 +5,12 @@ uv run uvicorn learning_companion.main:app --host 127.0.0.1 --port 8000 --reload
 """
 from contextlib import asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI
 from loguru import logger
 
-from learning_companion.api.routes.test_model import test_model_route
+from learning_companion.agent.graph import build_tutor_graph
+from learning_companion.api.routes.chat import chat_route
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
@@ -39,6 +41,7 @@ async def lifespan(app: FastAPI):
     # 将TracerProvider保存到应用状态，便于后续访问和管理
     app.state.tracer_provider = tracing_provider
     app.state.chat_model=create_chat_model()
+    app.state.tutor_graph = build_tutor_graph(app.state.chat_model)
     logger.info("application started")
 
     yield
@@ -52,4 +55,8 @@ async def lifespan(app: FastAPI):
         await logger.complete()
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
-app.include_router(router=test_model_route)
+app.include_router(router=chat_route)
+
+if __name__=="__main__":
+    # 启动后 swagger地址：http://127.0.0.1:8000/docs
+    uvicorn.run("learning_companion.main:app", host="127.0.0.1", port=8000, reload=True)

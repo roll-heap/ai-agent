@@ -1,14 +1,21 @@
-# Server（已作废）
+# Server 项目
 
-> <strong>作废声明：</strong> 本目录已被标记为作废的历史遗留工程，不再是本仓库的企业级 Agent 服务项目，也不再继续开发、维护、测试或部署。
+本目录是独立的企业级 Agent 服务 Python 项目，负责 Agent 服务应用、架构设计和工程实现。
 
-本仓库唯一有效的企业级落地工程是 [`learning_companion/`](../learning_companion/README.md)。后续所有企业级产品设计、架构设计、业务实现和工程实践均在该工程中开展。
+## 项目资料
 
-## 历史资料说明
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)：项目背景、技术栈、模块职责和实现状态。
+- [Agent 整体架构](docs/agent架构.md)：模块职责、核心调用链和架构风险。
+- [上下文管理设计](docs/上下文管理.md)：上下文预算、历史选择、Token 统计和摘要管理。
+- [仓库全局规范](../AGENTS.md)：项目协作与工程约束。
 
-- 本目录下的源码、配置和文档仅作为历史记录保留，不代表当前有效架构或实现状态。
-- 不得将本目录的实现视为 `learning_companion/` 已实现的能力，也不得默认迁移或复用其中代码。
-- 如确需参考历史实现，必须结合 `learning_companion/` 当前业务需求、架构和技术决策重新评估。
-- 本目录不再提供有效的安装、运行或部署指引。
+## 环境
 
-项目全局约束见仓库根目录 [`AGENTS.md`](../AGENTS.md)。
+从仓库根目录创建并激活 server 环境：
+
+```bash
+conda env create -f server/environment.yml
+conda activate ai-agent-server
+```
+
+本项目的依赖和运行环境独立维护，不与 `book/` 项目共享。执行项目命令时，以 `server/` 为项目工作目录。
