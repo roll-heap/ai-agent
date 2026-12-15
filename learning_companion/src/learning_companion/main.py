@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     # 将配置对象保存到FastApi应用状态中,后续业务代码就可以通过应用实例访问它，而不需要每个模块都重新初始化配置
     app.state.settings = settings
+    tracing_provider = None
     try:
         # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
         log_rotator = LogRotator(
