@@ -11,6 +11,7 @@ from loguru import logger
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
+from learning_companion.llm.factory import create_chat_model
 
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
     logger.info("application started")
 
     try:
+        app.state.chat_model=create_chat_model()
         yield
     finally:
         # ==================== 应用关闭 ====================
