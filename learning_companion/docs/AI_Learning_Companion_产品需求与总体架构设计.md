@@ -4,7 +4,7 @@
 >
 > 所属项目：`learning_companion/`
 >
-> 当前阶段：产品与总体架构设计。本文描述目标业务模块和演进方向，不代表相关功能已经实现。
+> 当前阶段：产品与总体架构基线及阶段性实现记录。目标业务能力与当前已实现能力分别标注，具体实现状态以目标分支源码和用户验证反馈为准。
 
 ## 1. 产品定位
 
@@ -410,3 +410,59 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 5. 记忆、学习轨迹和业务状态分别建模，避免混淆。
 6. 任何实现状态都以目标分支源码和实际验证结果为依据。
 7. book 的学习实验与 learning_companion 的正式实现分别记录，不能混为一谈。
+
+
+## 14. 当前工程实现进度（截至 2026-12-15）
+
+本节记录 `learning_companion` 工程已经落地并经用户手工验证的基础能力。它不改变前文产品目标和总体架构，也不表示第一阶段业务闭环已经完成。
+
+### 14.1 已实现并验证的基础能力
+
+| 能力 | 实现位置 | 状态与说明 |
+|---|---|---|
+| FastAPI 应用及启动入口 | `src/learning_companion/main.py` | 已实现；应用可通过 main 入口启动，用户已确认启动成功 |
+| 日志与请求追踪 | `infrastructure/logging_config.py`、`infrastructure/tracing.py` | Loguru 与 OpenTelemetry 基础接入已完成并验证 |
+| 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
+| LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
+| LangGraph 最小对话图 | `agent/graph.py` | 已实现 `build_tutor_graph(chat_model)`；图包含异步 `chat` 节点，执行路径为 `START → chat → END` |
+| HTTP 对话接口 | `api/routes/chat.py` | 已实现 `POST /chat`；接收消息，调用图的 `ainvoke`，返回最后一条消息内容 |
+| 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
+
+### 14.2 当前最小对话流程
+
+当前已验证的调用链：
+
+```text
+HTTP POST /chat
+      │
+      ▼
+FastAPI chat route
+      │
+      ▼
+Tutor Graph.ainvoke()
+      │
+      ▼
+TutorState（messages）
+      │
+      ▼
+chat node
+      │
+      ▼
+ChatModel.ainvoke()
+      │
+      ▼
+模型响应并返回 HTTP response
+```
+
+该实现用于验证 FastAPI、LangGraph、LangChain ChatModel 之间的基本集成。当前图只有一个模型调用节点，没有条件分支或工具调用循环。
+
+### 14.3 当前未实现的能力与边界
+
+- 多轮会话上下文：当前每次请求仅提交本次用户消息，尚未实现跨请求的历史消息管理。
+- 状态持久化：当前没有配置 LangGraph Checkpointer，不能跨请求恢复图状态。
+- Tool Calling 与六个领域 Service：尚未实现。
+- RAG、文档导入与知识检索：尚未实现。
+- 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
+
+因此，当前状态应准确表述为“最小单轮 LangGraph 对话流程已实现并经手工验证”，不能据此认为单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
+
