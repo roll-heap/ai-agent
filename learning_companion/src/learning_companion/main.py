@@ -8,7 +8,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from loguru import logger
 
-from learning_companion.api.routes import test_tracing
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
@@ -50,5 +49,3 @@ async def lifespan(app: FastAPI):
             await logger.complete()
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
-# 注册测试路由。
-app.include_router(router=test_tracing.router)
