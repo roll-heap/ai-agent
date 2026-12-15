@@ -1,10 +1,9 @@
-from fastapi import Request
+from fastapi import Request, APIRouter
 from langchain_core.messages import HumanMessage
 
-from learning_companion.main import app
+route = APIRouter()
 
-
-@app.get("/test/model")
+@route.get("/test/model")
 async def test_model(request:Request):
     chat_model = request.app.state.chat_model
     response = await chat_model.ainvoke(
