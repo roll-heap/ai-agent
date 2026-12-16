@@ -381,7 +381,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 - 第一阶段六个核心业务模块；
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling + 基础 RAG；
 - Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已确认作为第一阶段基础技术栈；
-- PostgreSQL 已选定为关系型数据库，使用 psycopg 3 异步连接池作为基础连接管理方案；
+- PostgreSQL 已选定为关系型数据库；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池，通过 AsyncSession 管理会话与事务；
 - LangChain 负责模型与 RAG 组件，LangGraph 是唯一的 Agent 执行与状态编排框架；
 - 同时支持云端和本地模型，具体云端供应商按实际模型需求选择；
 - 后续结合学习内容和业务复杂度，评估专业 Agent 与 Multi-Agent 演进；
@@ -422,7 +422,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 |---|---|---|
 | FastAPI 应用及启动入口 | `src/learning_companion/main.py` | 已实现；应用可通过 main 入口启动，用户已确认启动成功 |
 | 日志与请求追踪 | `infrastructure/logging_config.py`、`infrastructure/tracing.py` | Loguru 与 OpenTelemetry 基础接入已完成并验证 |
-| PostgreSQL 基础连接设施 | `infrastructure/database.py`、`api/dependencies.py`、`api/routes/database.py`、`main.py` lifespan | 已接入 psycopg 3 `AsyncConnectionPool`；应用启动时打开、关闭时释放；通过依赖注入获取连接并在请求结束后归还；`/test/database` 连通性测试已验证；`/health/database` 正常场景 HTTP 200、SQL 执行异常场景 HTTP 503 已验证 |
+| PostgreSQL 基础连接设施（迁移前实现） | `infrastructure/datasource.py`、`api/dependencies.py`、`api/routes/database.py`、`main.py` lifespan | 当前源码已接入 psycopg 3 `AsyncConnectionPool`；应用启动时打开、关闭时释放；通过依赖注入获取连接并在请求结束后归还；`/test/database` 连通性测试已验证；`/health/database` 正常场景 HTTP 200、SQL 执行异常场景 HTTP 503 已验证。该实现待迁移，不代表 SQLAlchemy 已接入。 |
 | 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
 | LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
 | LangGraph 最小对话图 | `agent/graph.py` | 已实现 `build_tutor_graph(chat_model)`；图包含异步 `chat` 节点，执行路径为 `START → chat → END` |
@@ -464,7 +464,7 @@ ChatModel.ainvoke()
 - Tool Calling 与六个领域 Service：尚未实现。
 - RAG、文档导入与知识检索：尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
-- PostgreSQL 业务数据持久化：目前仅完成基础连接设施和健康检查，尚未设计和实现业务数据表、Repository、业务数据读写及事务管理。
+- PostgreSQL 数据访问层：当前仍是 psycopg 3 `AsyncConnectionPool` 基础连接设施；已确认迁移至 SQLAlchemy 2.0 Async ORM，使用 AsyncEngine / AsyncSession 管理连接池、会话和事务。SQLAlchemy 尚未接入，业务 ORM 模型、Repository、业务数据读写及事务管理均未实现。
 
 因此，当前状态应准确表述为“最小单轮 LangGraph 对话流程已实现并经手工验证”，不能据此认为单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
 
