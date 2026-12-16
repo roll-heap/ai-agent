@@ -3,12 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends,Request
 from psycopg import AsyncConnection, connection, cursor
 
-from learning_companion.api.dependencies import get_database_connection
+from learning_companion.api.dependencies import get_database_connection, get_database_pool
 
 database_route = APIRouter()
 
 @database_route.get("/test/database")
-async def test_database(request:Request):
+async def test_database(connection:Annotated[AsyncConnection, Depends(get_database_connection)]):
     """
     测试数据库连接
     重点关注以下字段：
@@ -20,13 +20,8 @@ async def test_database(request:Request):
     :param request:
     :return:
     """
-    datasource = request.app.state.datasource
-    print("获取连接前：", datasource.get_stats())
     # 获取连接
-    async with datasource.connection() as conn:
-        async with conn.cursor() as cursor:
-            print("获取连接后：", datasource.get_stats())
-            await cursor.execute("SELECT 1 AS value")
-            result = await cursor.fetchone()
-    print("归还连接后：", datasource.get_stats())
+    async with connection.cursor() as cursor:
+        await cursor.execute("SELECT * from table_not_exists")
+        result = await cursor.fetchone()
     return {"result": result["value"]}

@@ -1,6 +1,7 @@
 from typing import AsyncGenerator
 
 from fastapi import Request
+from loguru import logger
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
@@ -11,7 +12,7 @@ def get_database_pool(request: Request) -> AsyncConnectionPool:
     :param request:
     :return:
     """
-    return request.app.state.database
+    return request.app.state.datasource
 
 async def get_database_connection(request: Request) -> AsyncGenerator[AsyncConnection, None]:
     """
@@ -20,5 +21,10 @@ async def get_database_connection(request: Request) -> AsyncGenerator[AsyncConne
     :return:
     """
     pool = get_database_pool(request)
-    async with pool.connection() as connection:
-        yield connection
+    logger.info(f"获取连接前:{pool.get_stats()}")
+    try:
+        async with pool.connection() as connection:
+            logger.info(f"获取连接:{pool.get_stats()}")
+            yield connection
+    finally:
+        logger.info(f"获取连接后:{pool.get_stats()}")
