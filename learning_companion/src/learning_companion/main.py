@@ -11,6 +11,7 @@ from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.routes.chat import chat_route
+from learning_companion.api.routes.database import database_route
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.database import create_database_pool
 from learning_companion.infrastructure.logging_config import LogRotator
@@ -52,12 +53,12 @@ async def lifespan(app: FastAPI):
         app.state.tutor_graph = build_tutor_graph(app.state.chat_model)
 
         # ====== pgsql ======
-        database = create_database_pool(settings.pgsql)
+        datasource = create_database_pool(settings.pgsql)
         # AsyncConnectionPool 使用 open=False 创建时，不会立即打开连接。因此需要手动打开
-        await database.open()
+        await datasource.open()
         # 注册数据库连接池的关闭操作
-        stack.push_async_callback(database.close)
-        app.state.database = database
+        stack.push_async_callback(datasource.close)
+        app.state.datasource = datasource
 
 
         logger.info("application started")
@@ -76,6 +77,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
 app.include_router(router=chat_route)
+app.include_router(router=database_route)
 
 if __name__=="__main__":
     # 启动后 swagger地址：http://127.0.0.1:8000/docs
