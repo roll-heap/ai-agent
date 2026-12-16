@@ -69,10 +69,10 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - LLM 应用组件层：LangChain，负责模型接入、Prompt、Tool、Retriever 和 RAG 等组件；
 - Agent 执行与状态编排层：LangGraph，作为唯一的 Agent 工作流执行框架；
 - 本地模型服务：Ollama；
-- 关系型数据库：PostgreSQL，使用 psycopg 3 异步连接池管理数据库连接；
+- 关系型数据库：PostgreSQL；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池，通过 AsyncSession 管理会话与事务；
 - 模型接入：同时支持云端和本地模型，云端模型供应商及具体集成包按实际模型选择。
 
-尚待评估：向量索引、文档解析、Embedding、Reranker、文件存储，以及 LangGraph Checkpointer 的具体持久化实现。PostgreSQL 已完成基础连接设施接入；具体业务数据模型、Repository 和事务边界仍待设计。
+尚待评估：向量索引、文档解析、Embedding、Reranker、文件存储，以及 LangGraph Checkpointer 的具体持久化实现。数据库访问层已确认采用 SQLAlchemy 2.0 Async ORM；Alembic 作为数据库迁移工具纳入后续实施设计。具体 ORM 模型、Repository 和事务边界仍待设计。
 
 ### 开发环境与依赖管理
 
@@ -83,7 +83,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - 不使用 uv 管理本项目的依赖或虚拟环境，不使用 `uv add`、`uv sync` 等命令。
 - 执行 Python 和 pip 命令时，使用 `python -m pip`，确保依赖安装到当前激活的 Conda 环境。
 
-本项目独立进行技术选型和工程实现。已确认上述基础框架，但不据此预设数据库、向量存储或具体模型供应商。书籍实验及独立实践可以作为知识参考，但不能直接视为本项目实现。
+本项目独立进行技术选型和工程实现。已确认上述基础框架及 PostgreSQL + SQLAlchemy 2.0 Async ORM 数据访问方案；向量存储仍需结合实际需求评估，具体模型供应商按实际模型选择。书籍实验及独立实践可以作为知识参考，但不能直接视为本项目实现。
 
 ## 六、工程协作与质量约束
 
@@ -105,7 +105,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 - FastAPI 应用启动入口：已实现；支持通过 `main.py` 中的 `main` 入口启动。
 - Loguru 日志与 OpenTelemetry 请求追踪：已实现并完成验证。
-- PostgreSQL 基础连接设施：已实现并经用户手工验证。通过 psycopg 3 `AsyncConnectionPool` 创建异步连接池，在 FastAPI lifespan 中完成打开与关闭；通过 FastAPI 依赖注入获取连接，并在请求结束后归还连接；`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。
+- PostgreSQL 基础连接设施（迁移前实现）：已实现并经用户手工验证。当前源码通过 psycopg 3 `AsyncConnectionPool` 创建异步连接池，在 FastAPI lifespan 中完成打开与关闭；通过 FastAPI 依赖注入获取连接，并在请求结束后归还连接；`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。该实现属于待迁移的现状，不代表 SQLAlchemy 已接入。
 - LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
 - LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`。
@@ -118,7 +118,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - 当前接口每次请求只传入本次用户消息；尚未实现跨请求的多轮会话上下文。
 - 尚未配置 LangGraph Checkpointer，因此没有图状态持久化或会话恢复能力。
 - 尚未实现 Tool Calling、六个领域 Service、RAG、用户长期记忆和业务状态持久化。
-- PostgreSQL 目前仅完成连接池、应用生命周期、请求级连接管理和健康检查等基础设施接入；尚未实现业务数据表、Repository、业务数据读写及相关事务管理。
+- PostgreSQL 当前仍使用 psycopg 3 `AsyncConnectionPool` 完成连接池、应用生命周期、请求级连接管理和健康检查；该连接基础设施待迁移为 SQLAlchemy AsyncEngine / AsyncSession。SQLAlchemy 2.0 Async ORM 已完成技术选型确认，但尚未接入；业务 ORM 模型、Repository、业务数据读写及相关事务管理均未实现。
 - 当前完成的是最小单轮对话链路，不代表第一阶段产品能力已完成。
 
 ### 架构决策与实现状态的区别
