@@ -12,7 +12,7 @@ from loguru import logger
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.datasource import create_database_pool
+from learning_companion.infrastructure.datasource import create_database_engine, create_session_factory
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
@@ -48,16 +48,19 @@ async def lifespan(app: FastAPI):
         app.state.tracer_provider = tracing_provider
 
         # ====== 模型 ======
-        app.state.chat_model=create_chat_model()
+        app.state.chat_model = create_chat_model()
         app.state.tutor_graph = build_tutor_graph(app.state.chat_model)
 
-        # ====== pgsql ======
-        datasource = create_database_pool(settings.pgsql)
-        # AsyncConnectionPool 使用 open=False 创建时，不会立即打开连接。因此需要手动打开
-        await datasource.open()
-        # 注册数据库连接池的关闭操作
-        stack.push_async_callback(datasource.close)
-        app.state.datasource = datasource
+        # ====== pgsql/SQLAlchemy ======
+        # 创建应用级异步数据库引擎
+        engine = create_database_engine(settings.pgsql)
+        # 创建AsyncSession工厂
+        session_factory = create_session_factory(engine)
+        # 保存到应用状态，供请求依赖注入使用
+        app.state.engine = engine
+        app.state.session_factory = session_factory
+        # 注册数据库引擎的释放操作
+        stack.push_async_callback(engine.dispose)
 
 
         logger.info("application started")

@@ -24,7 +24,7 @@ def create_database_engine(settings: PgSqlSettings) -> AsyncEngine:
     )
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """创建一步Session工厂"""
+    """创建异步Session工厂"""
     return async_sessionmaker(
         bind=engine,
         class_=AsyncSession,
