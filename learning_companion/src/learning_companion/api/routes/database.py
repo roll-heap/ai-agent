@@ -22,6 +22,6 @@ async def test_database(connection:Annotated[AsyncConnection, Depends(get_databa
     """
     # 获取连接
     async with connection.cursor() as cursor:
-        await cursor.execute("SELECT * from table_not_exists")
+        await cursor.execute("select 1 as value")
         result = await cursor.fetchone()
     return {"result": result["value"]}
