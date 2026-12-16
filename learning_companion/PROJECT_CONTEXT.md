@@ -105,7 +105,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 - FastAPI 应用启动入口：已实现；支持通过 `main.py` 中的 `main` 入口启动。
 - Loguru 日志与 OpenTelemetry 请求追踪：已实现并完成验证。
-- PostgreSQL 基础连接设施（迁移前实现）：已实现并经用户手工验证。当前源码通过 psycopg 3 `AsyncConnectionPool` 创建异步连接池，在 FastAPI lifespan 中完成打开与关闭；通过 FastAPI 依赖注入获取连接，并在请求结束后归还连接；`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。该实现属于待迁移的现状，不代表 SQLAlchemy 已接入。
+- PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine；通过 `async_sessionmaker` 创建请求级 `AsyncSession`，由 FastAPI 依赖注入提供给路由，并在请求结束后关闭 Session。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。
 - LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
 - LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`。
@@ -118,7 +118,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - 当前接口每次请求只传入本次用户消息；尚未实现跨请求的多轮会话上下文。
 - 尚未配置 LangGraph Checkpointer，因此没有图状态持久化或会话恢复能力。
 - 尚未实现 Tool Calling、六个领域 Service、RAG、用户长期记忆和业务状态持久化。
-- PostgreSQL 当前仍使用 psycopg 3 `AsyncConnectionPool` 完成连接池、应用生命周期、请求级连接管理和健康检查；该连接基础设施待迁移为 SQLAlchemy AsyncEngine / AsyncSession。SQLAlchemy 2.0 Async ORM 已完成技术选型确认，但尚未接入；业务 ORM 模型、Repository、业务数据读写及相关事务管理均未实现。
+- PostgreSQL 基础连接设施已迁移至 SQLAlchemy 2.0 Async ORM：应用级 `AsyncEngine` 管理连接池，请求级 `AsyncSession` 由依赖注入创建并在请求结束后关闭。当前已验证数据库连通性测试、健康检查，以及数据库短暂不可用后恢复连接的行为。当前实现仅覆盖数据库连接基础设施；尚未定义业务 ORM 模型，尚未实现 Repository、业务数据读写和业务事务边界。Alembic 数据库迁移工具已纳入后续实施设计，尚未接入。
 - 当前完成的是最小单轮对话链路，不代表第一阶段产品能力已完成。
 
 ### 架构决策与实现状态的区别
