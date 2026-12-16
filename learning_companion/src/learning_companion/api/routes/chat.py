@@ -15,6 +15,11 @@ async def chat(request:Request, chat_vo: ChatRequest):
             "messages":[
                 HumanMessage(content=chat_vo.message)
             ]
+        },
+        config={
+            "configurable":{
+                "thread_id":"test-thread-001"
+            }
         }
     )
     return {"response": result["messages"][-1].content}
