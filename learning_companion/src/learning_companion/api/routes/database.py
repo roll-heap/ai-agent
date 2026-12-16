@@ -1,14 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, HTTPException, status
-from psycopg import AsyncConnection, connection, cursor
+from fastapi import APIRouter, Depends, HTTPException, status
+from psycopg import AsyncConnection
+from sqlalchemy import text
 
-from learning_companion.api.dependencies import get_database_connection, get_database_pool
+from learning_companion.api.dependencies import get_database_session
 
 database_route = APIRouter()
 
 @database_route.get("/test/database")
-async def test_database(connection:Annotated[AsyncConnection, Depends(get_database_connection)]):
+async def test_database(
+    session:Annotated[AsyncConnection, Depends(get_database_session)]
+):
     """
     测试数据库连接
     重点关注以下字段：
@@ -21,20 +24,17 @@ async def test_database(connection:Annotated[AsyncConnection, Depends(get_databa
     :return:
     """
     # 获取连接
-    async with connection.cursor() as cursor:
-        await cursor.execute("select 1 as value")
-        result = await cursor.fetchone()
-    return {"result": result["value"]}
+    result = await session.execute(text("select 1 as value"))
+    value = result.scalar_one() # 获取唯一一行的第一列。如果没有结果或结果不唯一，会抛出异常。
+    return {"result":value}
 
 @database_route.get("/health/database")
 async def database_health(
-        connection:Annotated[AsyncConnection, Depends(get_database_connection)]
+        session:Annotated[AsyncConnection, Depends(get_database_session)]
 ):
     """检查数据库健康状态"""
     try:
-        async with connection.cursor() as cursor:
-            await cursor.execute("select 1")
-            await cursor.fetchone()
+        await session.execute(text("select 1"))
         return {
             "status":"healthy",
             "database":"available"

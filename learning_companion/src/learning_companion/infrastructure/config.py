@@ -85,6 +85,6 @@ def get_settings() -> Settings:
     """return the cached application settings"""
     return Settings()
 
-settings = get_settings()
-print(settings.pgsql.model_dump())
+# settings = get_settings()
+# print(settings.pgsql.model_dump())
 

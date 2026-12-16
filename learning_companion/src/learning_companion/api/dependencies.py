@@ -1,30 +1,23 @@
 from typing import AsyncGenerator
 
 from fastapi import Request
-from loguru import logger
-from psycopg import AsyncConnection
-from psycopg_pool import AsyncConnectionPool
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def get_database_pool(request: Request) -> AsyncConnectionPool:
+def get_session_factory(request: Request):
     """
-    获取应用级PostgreSQL连接池
+    获取应用级AsyncSession工厂
     :param request:
     :return:
     """
-    return request.app.state.datasource
+    return request.app.state.session_factory
 
-async def get_database_connection(request: Request) -> AsyncGenerator[AsyncConnection, None]:
+async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """
-    获取数据库连接，并在请求结束后归还连接池
+    获取请求级数据库Session,并在请求结束后关闭
     :param request:
     :return:
     """
-    pool = get_database_pool(request)
-    # logger.info(f"获取连接前:{pool.get_stats()}")
-    # try:
-    async with pool.connection() as connection:
-        # logger.info(f"获取连接:{pool.get_stats()}")
-        yield connection
-    # finally:
-        # logger.info(f"获取连接后:{pool.get_stats()}")
+    session_factory = get_session_factory(request)
+    async with session_factory() as session:
+        yield session
