@@ -12,7 +12,7 @@ from loguru import logger
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.datasource import create_database_engine, create_session_factory
+from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model

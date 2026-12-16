@@ -5,7 +5,7 @@ from langgraph.graph import StateGraph, START, END
 from learning_companion.agent.state import TutorState
 
 
-def build_tutor_graph(chat_model: BaseChatModel):
+def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
     """
     概念	            职责
     StateGraph	定义工作流及其状态结构
@@ -20,4 +20,4 @@ def build_tutor_graph(chat_model: BaseChatModel):
     builder.add_node("chat", call_model)
     builder.add_edge(START, "chat")
     builder.add_edge("chat", END)
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
