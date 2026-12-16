@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends,Request
+from fastapi import APIRouter, Depends, Request, HTTPException, status
 from psycopg import AsyncConnection, connection, cursor
 
 from learning_companion.api.dependencies import get_database_connection, get_database_pool
@@ -25,3 +25,25 @@ async def test_database(connection:Annotated[AsyncConnection, Depends(get_databa
         await cursor.execute("select 1 as value")
         result = await cursor.fetchone()
     return {"result": result["value"]}
+
+@database_route.get("/health/database")
+async def database_health(
+        connection:Annotated[AsyncConnection, Depends(get_database_connection)]
+):
+    """检查数据库健康状态"""
+    try:
+        async with connection.cursor() as cursor:
+            await cursor.execute("select 1")
+            await cursor.fetchone()
+        return {
+            "status":"healthy",
+            "database":"available"
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "status": "unhealthy",
+                "database": "unavailable"
+            }
+        ) from e
