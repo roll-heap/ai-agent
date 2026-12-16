@@ -381,6 +381,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 - 第一阶段六个核心业务模块；
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling + 基础 RAG；
 - Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已确认作为第一阶段基础技术栈；
+- PostgreSQL 已选定为关系型数据库，使用 psycopg 3 异步连接池作为基础连接管理方案；
 - LangChain 负责模型与 RAG 组件，LangGraph 是唯一的 Agent 执行与状态编排框架；
 - 同时支持云端和本地模型，具体云端供应商按实际模型需求选择；
 - 后续结合学习内容和业务复杂度，评估专业 Agent 与 Multi-Agent 演进；
@@ -388,7 +389,6 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 
 ### 12.2 尚待评估
 
-- 关系型数据库及数据访问方案；
 - 向量数据库或向量索引方案；
 - 文档解析、OCR 和代码资料解析组件；
 - Embedding 模型与 Reranker 模型；
@@ -399,7 +399,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 
 ### 12.3 技术栈边界
 
-本项目拥有独立的项目目录、配置和实现状态。Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已作为第一阶段基础技术栈确认；云端模型供应商、数据库、向量存储及其他基础设施仍需结合实际需求评估。不直接复制 book 中的实验代码作为正式产品实现，也不将其他项目的实现状态视为本项目状态。
+本项目拥有独立的项目目录、配置和实现状态。Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已作为第一阶段基础技术栈确认；PostgreSQL 已选定为关系型数据库并完成基础连接设施接入；向量存储及其他基础设施仍需结合实际需求评估。不直接复制 book 中的实验代码作为正式产品实现，也不将其他项目的实现状态视为本项目状态。
 
 ## 13. 实施原则
 
@@ -412,7 +412,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 7. book 的学习实验与 learning_companion 的正式实现分别记录，不能混为一谈。
 
 
-## 14. 当前工程实现进度（截至 2026-12-15）
+## 14. 当前工程实现进度（截至 2026-12-16）
 
 本节记录 `learning_companion` 工程已经落地并经用户手工验证的基础能力。它不改变前文产品目标和总体架构，也不表示第一阶段业务闭环已经完成。
 
@@ -422,6 +422,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 |---|---|---|
 | FastAPI 应用及启动入口 | `src/learning_companion/main.py` | 已实现；应用可通过 main 入口启动，用户已确认启动成功 |
 | 日志与请求追踪 | `infrastructure/logging_config.py`、`infrastructure/tracing.py` | Loguru 与 OpenTelemetry 基础接入已完成并验证 |
+| PostgreSQL 基础连接设施 | `infrastructure/database.py`、`api/dependencies.py`、`api/routes/database.py`、`main.py` lifespan | 已接入 psycopg 3 `AsyncConnectionPool`；应用启动时打开、关闭时释放；通过依赖注入获取连接并在请求结束后归还；`/test/database` 连通性测试已验证；`/health/database` 正常场景 HTTP 200、SQL 执行异常场景 HTTP 503 已验证 |
 | 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
 | LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
 | LangGraph 最小对话图 | `agent/graph.py` | 已实现 `build_tutor_graph(chat_model)`；图包含异步 `chat` 节点，执行路径为 `START → chat → END` |
@@ -463,6 +464,7 @@ ChatModel.ainvoke()
 - Tool Calling 与六个领域 Service：尚未实现。
 - RAG、文档导入与知识检索：尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
+- PostgreSQL 业务数据持久化：目前仅完成基础连接设施和健康检查，尚未设计和实现业务数据表、Repository、业务数据读写及事务管理。
 
 因此，当前状态应准确表述为“最小单轮 LangGraph 对话流程已实现并经手工验证”，不能据此认为单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
 
