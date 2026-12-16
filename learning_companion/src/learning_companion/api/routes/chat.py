@@ -8,7 +8,7 @@ class ChatRequest(BaseModel):
     message: str
 
 @chat_route.post("/chat")
-async def test_model(request:Request, chat_vo: ChatRequest):
+async def chat(request:Request, chat_vo: ChatRequest):
     tutor_graph = request.app.state.tutor_graph
     result = await tutor_graph.ainvoke(
         {

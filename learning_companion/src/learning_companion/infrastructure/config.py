@@ -40,6 +40,23 @@ class ModelSettings(BaseModel):
     timeout:int=Field(validation_alias="TIMEOUT")
     max_retries:int=Field(validation_alias="MAX_RETRIES")
 
+class PgSqlSettings(BaseModel):
+    """PostgreSql数据库配置"""
+    host:str=Field(validation_alias="HOST")
+    port:int=Field(validation_alias="PORT")
+    database:str=Field(validation_alias="DATABASE")
+    user:SecretStr=Field(validation_alias="USER")
+    password:SecretStr=Field(validation_alias="PASSWORD")
+    #数据库连接池配置
+    pool_min_size:int=Field(default=1, ge=1, validation_alias="POOL_MIN_SIZE")
+    pool_max_size:int=Field(default=10, ge=1, validation_alias="POOL_MAX_SIZE")
+    pool_timeout:float=Field(default=30, gt=0, validation_alias="POOL_TIMEOUT")
+
+
+
+
+
+
 class Settings(BaseSettings):
     """application settings"""
 
@@ -61,12 +78,14 @@ class Settings(BaseSettings):
     logging: LoggingSettings = Field(default_factory=LoggingSettings, validation_alias="LOGGING")
     tracing: TraceSettings = Field(default_factory=TraceSettings, validation_alias="TRACING")
     model: ModelSettings = Field(default_factory=ModelSettings, validation_alias="MODEL")
+    pgsql:PgSqlSettings = Field(default_factory=PgSqlSettings, validation_alias="PGSQL")
+
 
 @lru_cache
 def get_settings() -> Settings:
     """return the cached application settings"""
     return Settings()
 
-# settings = get_settings()
-# print(settings.model.model_dump())
+settings = get_settings()
+print(settings.pgsql.model_dump())
 
