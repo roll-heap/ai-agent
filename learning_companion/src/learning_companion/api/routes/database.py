@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from psycopg import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
 from learning_companion.api.dependencies import get_database_session
@@ -10,7 +10,7 @@ database_route = APIRouter()
 
 @database_route.get("/test/database")
 async def test_database(
-    session:Annotated[AsyncConnection, Depends(get_database_session)]
+    session:Annotated[AsyncSession, Depends(get_database_session)]
 ):
     """
     测试数据库连接
@@ -30,7 +30,7 @@ async def test_database(
 
 @database_route.get("/health/database")
 async def database_health(
-        session:Annotated[AsyncConnection, Depends(get_database_session)]
+        session:Annotated[AsyncSession, Depends(get_database_session)]
 ):
     """检查数据库健康状态"""
     try:
