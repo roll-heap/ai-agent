@@ -4,7 +4,7 @@ import asyncio
 import pytest
 
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.database import create_database_pool
+from learning_companion.infrastructure.datasource import create_database_pool
 
 
 @pytest.mark.asyncio

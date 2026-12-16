@@ -10,10 +10,9 @@ from fastapi import FastAPI
 from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
-from learning_companion.api.routes.chat import chat_route
-from learning_companion.api.routes.database import database_route
+from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.database import create_database_pool
+from learning_companion.infrastructure.datasource import create_database_pool
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
@@ -76,8 +75,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
-app.include_router(router=chat_route)
-app.include_router(router=database_route)
+app.include_router(router=api_router, prefix="/api")
 
 if __name__=="__main__":
     # 启动后 swagger地址：http://127.0.0.1:8000/docs

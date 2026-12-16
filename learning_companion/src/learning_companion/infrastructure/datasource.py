@@ -20,6 +20,7 @@ def create_database_pool(settings: PgSqlSettings) -> AsyncConnectionPool:
         min_size=settings.pool_min_size,
         max_size=settings.pool_max_size,
         timeout=settings.pool_timeout,
+        check=AsyncConnectionPool.check_connection,
         kwargs={
             "autocommit":True,
             "row_factory":dict_row,
