@@ -25,7 +25,8 @@ dependencies = [
     "opentelemetry-sdk>=1.0,<2.0",
     "opentelemetry-instrumentation-fastapi>=0.1,<1.0",
     "uvicorn[standard]>=0.30,<1.0",
-    "psycopg[binary,pool]>=3.2,<4",
+    "sqlalchemy>=2.0,<3.0",
+    "psycopg[binary]>=3.2,<4",
     "pytest-asyncio>=1.5.0"
 ]
 
