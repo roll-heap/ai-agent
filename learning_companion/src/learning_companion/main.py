@@ -12,7 +12,8 @@ from loguru import logger
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
-from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory
+from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
+    create_checkpointer_pool, create_checkpointer
 from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
@@ -47,10 +48,6 @@ async def lifespan(app: FastAPI):
         # 将TracerProvider保存到应用状态，便于后续访问和管理
         app.state.tracer_provider = tracing_provider
 
-        # ====== 模型 ======
-        app.state.chat_model = create_chat_model()
-        app.state.tutor_graph = build_tutor_graph(app.state.chat_model)
-
         # ====== pgsql/SQLAlchemy ======
         # 创建应用级异步数据库引擎
         engine = create_database_engine(settings.pgsql)
@@ -62,6 +59,26 @@ async def lifespan(app: FastAPI):
         # 注册数据库引擎的释放操作
         stack.push_async_callback(engine.dispose)
 
+        # ====== LangGraph checkpointer ======
+        # 创建 checkpointer 专用连接池
+        checkpointer_pool = create_checkpointer_pool(settings=settings.pgsql)
+        # 打开连接池
+        await checkpointer_pool.open()
+        # 立即注册清理操作，确保后续初始化失败也能关闭连接池
+        stack.push_async_callback(checkpointer_pool.close)
+        # 等待连接池完成初始化
+        await checkpointer_pool.wait()
+        # 创建 checkpointer
+        checkpointer = create_checkpointer(checkpointer_pool)
+        # 初始化 checkpointer 自己管理的数据库表
+        await checkpointer.setup()
+        # 保存到应用状态
+        app.state.checkpointer_pool = checkpointer_pool
+        app.state.checkpointer = checkpointer
+
+        # ====== 模型 ======
+        app.state.chat_model = create_chat_model()
+        app.state.tutor_graph = build_tutor_graph(app.state.chat_model, checkpointer)
 
         logger.info("application started")
         yield

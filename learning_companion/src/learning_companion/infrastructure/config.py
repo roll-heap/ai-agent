@@ -48,8 +48,10 @@ class PgSqlSettings(BaseModel):
     user:SecretStr=Field(validation_alias="USER")
     password:SecretStr=Field(validation_alias="PASSWORD")
     #数据库连接池配置
-    pool_size:int=Field(default=10, ge=1, validation_alias="POOL_SIZE")
+    pool_min_size:int=Field(default=10, ge=1, validation_alias="POOL_MIN_SIZE")
+    pool_max_size:int=Field(default=10, ge=1, validation_alias="POOL_MAX_SIZE")
     pool_timeout:float=Field(default=30, gt=0, validation_alias="POOL_TIMEOUT")
+    pool_alchemy_size:int=Field(default=10, ge=1, validation_alias="POOL_ALCHEMY_SIZE")
 
 
 
