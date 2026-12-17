@@ -10,6 +10,7 @@ class ConversationService:
     """Conversation业务服务"""
 
     def __init__(self, session: AsyncSession):
+        self.session = session
         self.repository = ConversationRepository(session=session)
 
     async def create_conversation(self, user_id: str, title: str | None = None,) -> Conversation:
@@ -29,7 +30,10 @@ class ConversationService:
         conversation = await self.repository.select_by_id_and_user_id(conversation_id=conversation_id, user_id=user_id,)
         if conversation is None:
             return None
-        return await self.repository.update_title(conversation=conversation, title=title,)
+        conversation = await self.repository.update_title(conversation=conversation, title=title)
+        await self.session.refresh(conversation)
+        return conversation
+
 
     async def archive_conversation(self, conversation_id: UUID, user_id: str,) -> Conversation | None:
         """归档会话"""

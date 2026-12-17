@@ -23,4 +23,4 @@ class ConversationResponse(BaseModel):
     title: str|None
     status: str
     created_at: datetime
-    update_at: datetime
+    updated_at: datetime
