@@ -130,18 +130,19 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
 - LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model, checkpointer)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`，编译时绑定 PostgreSQL Checkpointer。
 - LangGraph Checkpointer：使用 `langgraph-checkpoint-postgres` 提供的 `AsyncPostgresSaver`；通过独立的 psycopg `AsyncConnectionPool` 连接 PostgreSQL，与 SQLAlchemy `AsyncEngine` 分开管理连接池。FastAPI lifespan 负责创建、打开和释放连接池，并在启动时调用 `checkpointer.setup()` 初始化 Checkpointer 自己管理的数据表。
-- FastAPI 对话接口：`api/routes/chat.py` 中已实现 `POST /chat`，接收用户消息，调用图的 `ainvoke`，并返回最后一条消息内容。
+- Conversation 会话管理 API：已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证。
+- FastAPI 对话接口：`api/routes/chat.py` 中的 `POST /chat` 已关联 Conversation；请求接收 `conversation_id` 和 `message`，服务端按当前用户校验会话归属，从数据库读取该会话的 `thread_id` 后调用 LangGraph，并返回模型响应。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409；请求拒绝额外字段。用户已完成手工验证。
 - 应用生命周期：在 FastAPI lifespan 中初始化 ChatModel、Checkpointer 连接池和 Tutor Graph，并通过 `app.state` 提供给路由使用。
-- 多轮对话状态持久化：`POST /chat` 调用 LangGraph 时传入固定开发验证用 `thread_id`；用户已手工验证同一 thread 的跨请求上下文恢复，以及 FastAPI 重启后的状态恢复。
+- 多轮对话状态持久化：`POST /chat` 使用 Conversation 数据库记录中的独立 `thread_id` 调用 LangGraph；用户已手工验证同一会话跨请求及 FastAPI 重启后的上下文恢复，以及不同会话之间的上下文隔离。
 
 ### 当前实现边界
 
 - 当前图只包含单个模型调用节点，用于验证 LangGraph 与 FastAPI、LangChain 模型的集成。
 - 当前接口每次请求只传入本次用户消息；跨请求的多轮上下文由 LangGraph Checkpointer 根据 `thread_id` 恢复。
-- 当前 `thread_id` 是写在路由中的固定开发验证值（`test-thread-001`），所有请求会共享同一条 LangGraph 线程；尚未实现 Conversation 业务模型、会话创建与查询、会话归属校验，以及由 Conversation 管理 `thread_id` 的机制。该固定值不能作为正式业务环境的会话标识方案。
+- Chat 接口已不再使用固定 `thread_id`：每次请求根据 `conversation_id + 当前 user_id` 查询 Conversation，并使用数据库记录中的 `thread_id`。会话归属校验、会话上下文隔离和归档会话禁止继续对话均已实现并经用户手工验证。
 - 尚未实现 Tool Calling、六个领域 Service、RAG、用户长期记忆和业务状态持久化。
 - PostgreSQL 业务数据访问已采用 SQLAlchemy 2.0 Async ORM：应用级 `AsyncEngine` 管理业务数据访问连接池，请求级 `AsyncSession` 由统一的 `DatabaseSession` 依赖创建。该依赖通过 `session.begin()` 管理整个 HTTP 请求的数据库事务，正常完成时提交，异常时回滚，并在响应发送前结束事务；Service 和 Repository 不开启、提交或回滚事务。同一请求中的多个 Service/Repository 操作共享该事务。非 HTTP 入口（例如独立后台任务）必须在其应用入口显式建立事务边界。Conversation ORM 模型、Repository 和 ConversationService 已实现。LangGraph Checkpointer 使用独立的 psycopg 异步连接池和 PostgreSQL 表持久化图状态，不经过 SQLAlchemy ORM，也不与业务数据库事务组成同一个原子事务。当前阶段不引入 Alembic。
-- 当前完成的是带 PostgreSQL Checkpointer 的最小对话链路及多轮状态恢复验证，不代表 Conversation 业务会话管理或第一阶段产品能力已完成。
+- 当前已完成 Conversation 基础会话管理 API，以及 Conversation 与 Chat / LangGraph Checkpointer 的关联；会话归属校验、会话间上下文隔离、同会话上下文恢复和归档限制均已实现并经用户手工验证。这仍不代表 Tool Calling、完整单 Agent 业务编排或第一阶段产品闭环已经完成。
 
 ### 架构决策与实现状态的区别
 
