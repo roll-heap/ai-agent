@@ -25,7 +25,7 @@ class LearningService:
         normalized_description = description.strip() if description and description.strip() else None
         return await self.repository.create(
             user_id=user_id,
-            title=title,
+            title=normalized_title,
             description=normalized_description,
             target_date=target_date
         )
