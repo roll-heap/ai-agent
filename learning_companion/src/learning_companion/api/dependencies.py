@@ -27,7 +27,4 @@ async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession,
 
 
 # 在响应发送前结束事务，确保提交失败时不会向客户端返回成功响应。
-DatabaseSession = Annotated[
-    AsyncSession,
-    Depends(get_database_session, scope="function"),
-]
+DatabaseSession = Annotated[AsyncSession, Depends(get_database_session, scope="function")]
