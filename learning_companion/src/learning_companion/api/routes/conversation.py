@@ -7,7 +7,7 @@ from learning_companion.api.dependencies import CurrentUserId, ConversationServi
 from learning_companion.api.schemas.conversation import ConversationCreateRequest, ConversationResponse, \
     ConversationUpdateRequest
 
-conversation_route = APIRouter(prefix="/conversations", tags=["Conversation"],)
+conversation_route = APIRouter(prefix="/conversations", tags=["Conversation"])
 
 @conversation_route.post("", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
 async def create_conversation(request: ConversationCreateRequest, user_id: CurrentUserId, service: ConversationServiceDep):
@@ -27,6 +27,8 @@ async def get_conversation(conversation_id:UUID, user_id:CurrentUserId, service:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     return conversation
 
+# put: 整体更新资源
+# patch：局部更新资源
 @conversation_route.patch("/{conversation_id}", response_model=ConversationResponse)
 async def update_conversation(conversation_id: UUID, request: ConversationUpdateRequest, user_id: CurrentUserId, service: ConversationServiceDep):
     """修改会话标题"""
