@@ -26,6 +26,6 @@ class LearningService:
         return await self.repository.create(
             user_id=user_id,
             title=title,
-            description=description,
+            description=normalized_description,
             target_date=target_date
         )
