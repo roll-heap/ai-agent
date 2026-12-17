@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 class ConversationCreateRequest(BaseModel):
     """创建会话请求"""
+    model_config = ConfigDict(extra="forbid")
     title: str|None=Field(default=None, max_length=200)
 
 class ConversationUpdateRequest(BaseModel):
