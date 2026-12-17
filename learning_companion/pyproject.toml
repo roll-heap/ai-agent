@@ -13,7 +13,7 @@ description = "让 AI 成为一个了解用户知识背景、能够围绕个人�
 requires-python = ">=3.14,<3.15"
 # 通过命令python -m pip install -e . 安装
 dependencies = [
-    "fastapi>=0.118,<1.0",
+    "fastapi>=0.121,<1.0",
     "langchain>=1.0,<2.0",
     "langgraph>=1.0,<2.0",
     "langchain-openai>=1.8.0,<1.9",

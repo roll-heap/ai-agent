@@ -1,17 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import text
 
-from learning_companion.api.dependencies import get_database_session
+from learning_companion.api.dependencies import DatabaseSession
 
 database_route = APIRouter()
 
+
 @database_route.get("/test/database")
-async def test_database(
-    session:Annotated[AsyncSession, Depends(get_database_session)]
-):
+async def test_database(session: DatabaseSession):
     """
     测试数据库连接
     重点关注以下字段：
@@ -23,27 +21,25 @@ async def test_database(
     :param request:
     :return:
     """
-    # 获取连接
     result = await session.execute(text("select 1 as value"))
-    value = result.scalar_one() # 获取唯一一行的第一列。如果没有结果或结果不唯一，会抛出异常。
-    return {"result":value}
+    value = result.scalar_one()
+    return {"result": value}
+
 
 @database_route.get("/health/database")
-async def database_health(
-        session:Annotated[AsyncSession, Depends(get_database_session)]
-):
+async def database_health(session: DatabaseSession):
     """检查数据库健康状态"""
     try:
         await session.execute(text("select 1"))
         return {
-            "status":"healthy",
-            "database":"available"
+            "status": "healthy",
+            "database": "available",
         }
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "status": "unhealthy",
-                "database": "unavailable"
-            }
+                "database": "unavailable",
+            },
         ) from e

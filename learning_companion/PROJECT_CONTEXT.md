@@ -69,10 +69,10 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - LLM 应用组件层：LangChain，负责模型接入、Prompt、Tool、Retriever 和 RAG 等组件；
 - Agent 执行与状态编排层：LangGraph，作为唯一的 Agent 工作流执行框架；
 - 本地模型服务：Ollama；
-- 关系型数据库：PostgreSQL；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池，通过 AsyncSession 管理会话与事务；
+- 关系型数据库：PostgreSQL；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池；FastAPI 数据库依赖创建请求级 AsyncSession，并统一管理请求级事务；
 - 模型接入：同时支持云端和本地模型，云端模型供应商及具体集成包按实际模型选择。
 
-尚待评估：向量索引、文档解析、Embedding、Reranker 和文件存储。LangGraph Checkpointer 已采用 PostgreSQL 持久化实现并完成验证。数据库访问层已确认采用 SQLAlchemy 2.0 Async ORM；具体业务 ORM 模型、Repository 和事务边界仍待设计。当前阶段不引入 Alembic。
+尚待评估：向量索引、文档解析、Embedding、Reranker 和文件存储。LangGraph Checkpointer 已采用 PostgreSQL 持久化实现并完成验证。数据库访问层采用 SQLAlchemy 2.0 Async ORM；Conversation ORM 模型、Repository 和 ConversationService 已实现。HTTP 请求级事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不负责事务开启、提交或回滚。当前阶段不引入 Alembic。
 
 ### 开发环境与依赖管理
 
@@ -105,7 +105,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 - FastAPI 应用启动入口：已实现；支持通过 `main.py` 中的 `main` 入口启动。
 - Loguru 日志与 OpenTelemetry 请求追踪：已实现并完成验证。
-- PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine；通过 `async_sessionmaker` 创建请求级 `AsyncSession`，由 FastAPI 依赖注入提供给路由，并在请求结束后关闭 Session。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。
+- PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine。FastAPI 数据库依赖通过 `async_sessionmaker` 创建请求级 `AsyncSession`，并使用 `session.begin()` 统一管理请求事务：请求正常完成时提交，异常时回滚，事务在 HTTP 响应发送前结束，随后关闭 Session。路由通过统一的 `DatabaseSession` 类型别名注入 Session，Service 和 Repository 不自行管理事务。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。
 - LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
 - LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model, checkpointer)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`，编译时绑定 PostgreSQL Checkpointer。
@@ -120,7 +120,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - 当前接口每次请求只传入本次用户消息；跨请求的多轮上下文由 LangGraph Checkpointer 根据 `thread_id` 恢复。
 - 当前 `thread_id` 是写在路由中的固定开发验证值（`test-thread-001`），所有请求会共享同一条 LangGraph 线程；尚未实现 Conversation 业务模型、会话创建与查询、会话归属校验，以及由 Conversation 管理 `thread_id` 的机制。该固定值不能作为正式业务环境的会话标识方案。
 - 尚未实现 Tool Calling、六个领域 Service、RAG、用户长期记忆和业务状态持久化。
-- PostgreSQL 基础连接设施已迁移至 SQLAlchemy 2.0 Async ORM：应用级 `AsyncEngine` 管理业务数据访问连接池，请求级 `AsyncSession` 由依赖注入创建并在请求结束后关闭。当前已验证数据库连通性测试、健康检查，以及数据库短暂不可用后恢复连接的行为。该部分当前仅覆盖基础连接设施；尚未定义业务 ORM 模型，尚未实现 Repository、业务数据读写和业务事务边界。LangGraph Checkpointer 使用独立的 psycopg 异步连接池和 PostgreSQL 表持久化图状态，不经过 SQLAlchemy ORM。当前阶段不引入 Alembic。
+- PostgreSQL 业务数据访问已采用 SQLAlchemy 2.0 Async ORM：应用级 `AsyncEngine` 管理业务数据访问连接池，请求级 `AsyncSession` 由统一的 `DatabaseSession` 依赖创建。该依赖通过 `session.begin()` 管理整个 HTTP 请求的数据库事务，正常完成时提交，异常时回滚，并在响应发送前结束事务；Service 和 Repository 不开启、提交或回滚事务。同一请求中的多个 Service/Repository 操作共享该事务。非 HTTP 入口（例如独立后台任务）必须在其应用入口显式建立事务边界。Conversation ORM 模型、Repository 和 ConversationService 已实现。LangGraph Checkpointer 使用独立的 psycopg 异步连接池和 PostgreSQL 表持久化图状态，不经过 SQLAlchemy ORM，也不与业务数据库事务组成同一个原子事务。当前阶段不引入 Alembic。
 - 当前完成的是带 PostgreSQL Checkpointer 的最小对话链路及多轮状态恢复验证，不代表 Conversation 业务会话管理或第一阶段产品能力已完成。
 
 ### 架构决策与实现状态的区别
