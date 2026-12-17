@@ -28,21 +28,21 @@ async def chat(
     if conversation is None:
         raise HTTPException(status_code=404, detail="会话不存在")
     # 3、已归档会话禁止继续对话
-    if conversation.status == "archived":
+    if conversation.status == "a    rchived":
         raise HTTPException(status_code=409, detail="会话已归档，禁止继续对话")
     # 4、从数据库读取thread_id，不能使用客户端传入的值
     config = {
         "configurable": {
-            "thread_id": conversation.thread_id
+            "thread_id": str(conversation.thread_id)
         }
+    }
+    # 5、组装HumanMessage
+    human_message = {
+        "messages": [HumanMessage(content=chat_vo.message)]
     }
     tutor_graph = request.app.state.tutor_graph
     result = await tutor_graph.ainvoke(
-        {
-            "messages":[
-                HumanMessage(content=chat_vo.message)
-            ]
-        },
+        input=human_message,
         config=config,
         context={
             "user_id":user_id,

@@ -1,19 +1,27 @@
-import json
-from dataclasses import dataclass
 from datetime import date
-from typing import Annotated, cast
+from typing import Annotated, cast, Generic, TypeVar
+from uuid import UUID
 
 from langchain_core.tools import tool
 from langgraph.prebuilt import ToolRuntime
-from pydantic import Field
+from pydantic import Field, BaseModel
 
 from learning_companion.agent.context import ToolContext
 from learning_companion.services.learning.learning_service import LearningService
 
-@dataclass
-class ToolResult:
+T = TypeVar("T")
+
+class ToolResponse(BaseModel, Generic[T]):
     success:bool
-    error:str|None=None
+    data: T | None = None
+    error:str | None=None
+
+class LearningGoalData(BaseModel):
+    id:UUID
+    title:str
+    description: str | None = None
+    target_date: date | None = None
+    status:str
 
 @tool("create_learning_goal")
 async def create_learning_goal(
@@ -43,28 +51,16 @@ async def create_learning_goal(
             target_date=target_date
         )
     except ValueError as e:
-        return json.dumps(
-            {
-                "success": False,
-                "error": str(e),
-            },
-            ensure_ascii=False,
-        )
+        # exclude_none序列化时是否拍出None值到json中
+        return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
-    return json.dumps(
-        {
-            "success": True,
-            "goal": {
-                "id": str(goal.id),
-                "title": goal.title,
-                "description": goal.description,
-                "target_date": (
-                    goal.target_date.isoformat()
-                    if goal.target_date
-                    else None
-                ),
-                "status": goal.status,
-            },
-        },
-        ensure_ascii=False,
-    )
+    return ToolResponse[LearningGoalData](
+        success=True,
+        data=LearningGoalData(
+            id=goal.id,
+            title=goal.title,
+            description=goal.description,
+            target_date=goal.target_date,
+            status=goal.status
+        )
+    ).model_dump_json(exclude_none=True)
