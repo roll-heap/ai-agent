@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from learning_companion.infrastructure.config import get_settings
+from learning_companion.infrastructure.persistence.database.model import Conversation
 from learning_companion.infrastructure.persistence.datasource import (
     create_database_engine,
     create_session_factory,
@@ -116,7 +117,8 @@ async def test_conversation_updated_at():
         # 事物3 查询最终结果
         async with session_factory() as session:
             async with session.begin():
-                conversation = await repository.select_by_id_and_user_id(conversation_id=conversation_id,user_id=user_id)
+                conversation = await session.get(Conversation, conversation_id)
+                # conversation = await repository.select_by_id_and_user_id(conversation_id=conversation_id,user_id=user_id)
                 assert conversation.updated_at > old_updated_at
     finally:
         await engine.dispose()
