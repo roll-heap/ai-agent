@@ -3,14 +3,7 @@ from typing import Annotated, AsyncGenerator
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-
-def get_session_factory(request: Request):
-    """
-    获取应用级AsyncSession工厂
-    :param request:
-    :return:
-    """
-    return request.app.state.session_factory
+from learning_companion.services.conversation.conversation_service import ConversationService
 
 
 async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
@@ -20,11 +13,26 @@ async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession,
     :param request:
     :return:
     """
-    session_factory = get_session_factory(request)
+    session_factory = request.app.state.session_factory
     async with session_factory() as session:
         async with session.begin():
             yield session
 
-
 # 在响应发送前结束事务，确保提交失败时不会向客户端返回成功响应。
 DatabaseSession = Annotated[AsyncSession, Depends(get_database_session, scope="function")]
+
+def get_current_user_id() -> str:
+    """
+    mock用户身份
+    :return:
+    """
+    return "mock-user-001"
+
+CurrentUserId = Annotated[str, Depends(get_current_user_id)]
+
+def get_conversation_service(session: DatabaseSession) -> ConversationService:
+    """获取ConversationService"""
+    return ConversationService(session=session)
+
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+
