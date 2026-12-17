@@ -412,7 +412,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 7. book 的学习实验与 learning_companion 的正式实现分别记录，不能混为一谈。
 
 
-## 14. 当前工程实现进度（截至 2026-12-16）
+## 14. 当前工程实现进度（截至 2026-12-17）
 
 本节记录 `learning_companion` 工程已经落地并经用户手工验证的基础能力。它不改变前文产品目标和总体架构，也不表示第一阶段业务闭环已经完成。
 
@@ -426,46 +426,53 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 | 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
 | LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
 | LangGraph 最小对话图 | `agent/graph.py` | 已实现 `build_tutor_graph(chat_model)`；图包含异步 `chat` 节点，执行路径为 `START → chat → END` |
-| HTTP 对话接口 | `api/routes/chat.py` | 已实现 `POST /chat`；接收消息，调用图的 `ainvoke`，返回最后一条消息内容 |
-| 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
+| Conversation 会话管理 API | `api/routes/conversation.py`、`api/schemas/conversation.py`、ConversationService / Repository | 已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证 |
+| HTTP 对话接口与会话关联 | `api/routes/chat.py`、`api/dependencies.py` | `POST /chat` 接收 `conversation_id` 和 `message`；服务端按当前用户校验会话归属，从数据库读取会话对应的 `thread_id` 后调用 LangGraph。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409，并拒绝额外请求字段；用户已完成手工验证 |
+| 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel、Checkpointer 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
 
-### 14.2 当前最小对话流程
+### 14.2 当前对话流程
 
-当前已验证的调用链：
+当前已实现并经用户手工验证的调用链：
 
 ```text
-HTTP POST /chat
+HTTP POST /chat（conversation_id、message）
       │
       ▼
 FastAPI chat route
+      │
+      ├── 获取当前用户身份
+      │
+      ├── ConversationService 按 conversation_id + user_id 查询
+      │       ├── 不存在或不属于当前用户：HTTP 404
+      │       └── 已归档：HTTP 409
+      │
+      ▼
+读取 Conversation.thread_id
       │
       ▼
 Tutor Graph.ainvoke()
       │
       ▼
-TutorState（messages）
+PostgreSQL Checkpointer 按 thread_id 恢复并持久化状态
       │
       ▼
-chat node
-      │
-      ▼
-ChatModel.ainvoke()
+TutorState（messages）→ chat node → ChatModel.ainvoke()
       │
       ▼
 模型响应并返回 HTTP response
 ```
 
-该实现用于验证 FastAPI、LangGraph、LangChain ChatModel 之间的基本集成。当前图只有一个模型调用节点，没有条件分支或工具调用循环。
+每个 Conversation 使用数据库中独立的 `thread_id`，从而隔离不同会话的 LangGraph 上下文；同一会话可跨请求恢复上下文。当前图仍只有一个模型调用节点，没有条件分支或工具调用循环。
 
 ### 14.3 当前未实现的能力与边界
 
-- 多轮会话上下文：当前每次请求仅提交本次用户消息，尚未实现跨请求的历史消息管理。
-- 状态持久化：当前没有配置 LangGraph Checkpointer，不能跨请求恢复图状态。
+- Conversation 会话管理和 Chat 关联：基础会话管理 API、会话归属校验、Conversation 与 LangGraph `thread_id` 关联、不同会话上下文隔离、同一会话跨请求上下文恢复，以及归档会话禁止继续对话均已实现并经用户手工验证。
+- 多轮会话上下文与状态持久化：由 PostgreSQL LangGraph Checkpointer 按 Conversation 对应的 `thread_id` 恢复和持久化；不再使用所有请求共用的固定开发 `thread_id`。
 - Tool Calling 与六个领域 Service：尚未实现。
 - RAG、文档导入与知识检索：尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
 - PostgreSQL 数据访问与事务管理：采用 SQLAlchemy 2.0 Async ORM 和 psycopg 3；应用级 `AsyncEngine` 管理连接池。FastAPI 通过统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并在请求边界开启事务，正常完成时提交、异常时回滚，事务在响应发送前结束；Service 和 Repository 不负责事务管理。连接池启用 `pool_pre_ping`，数据库恢复后应用可在后续请求中重新建立连接，无需重启服务（该恢复行为已由用户验证）。
 - PostgreSQL 业务数据访问层：Conversation ORM 模型、ConversationRepository 和 ConversationService 已实现。HTTP 请求事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不开启、提交或回滚事务；同一请求中的多个 Service/Repository 操作共享事务。非 HTTP 入口需要在应用入口显式管理事务。当前阶段不引入 Alembic。
 
-因此，当前状态应准确表述为“最小单轮 LangGraph 对话流程已实现并经手工验证”，不能据此认为单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
+因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证”。当前图仍是最小模型调用流程，不能据此认为 Tool Calling、单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
 
