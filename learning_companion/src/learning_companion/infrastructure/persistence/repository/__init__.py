@@ -1,3 +1,4 @@
-__all__=["ConversationRepository"]
+__all__=["ConversationRepository","LearningGoalRepository"]
 
+from learning_companion.infrastructure.persistence.repository.learning_goal_repository import LearningGoalRepository
 from learning_companion.infrastructure.persistence.repository.conversation_repository import ConversationRepository

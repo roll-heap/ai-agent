@@ -4,7 +4,7 @@ from fastapi import Request, APIRouter, HTTPException
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, ConfigDict
 
-from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep
+from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep, DatabaseSession
 
 chat_route = APIRouter()
 
@@ -15,12 +15,15 @@ class ChatRequest(BaseModel):
     conversation_id:UUID
 
 @chat_route.post("/chat")
-async def chat(request:Request, chat_vo: ChatRequest, user_id: CurrentUserId, conversation_service:ConversationServiceDep):
+async def chat(
+        request:Request,
+        chat_vo: ChatRequest,
+        user_id: CurrentUserId,
+        session: DatabaseSession,
+        conversation_service:ConversationServiceDep
+):
     # 1、根据会话ID和当前用户ID查询会话，校验会话归属
-    conversation = await conversation_service.get_conversation(
-        conversation_id=chat_vo.conversation_id,
-        user_id=user_id
-    )
+    conversation = await conversation_service.get_conversation(conversation_id=chat_vo.conversation_id, user_id=user_id)
     # 2、会话不存在或不属于当前用户，统一返回404
     if conversation is None:
         raise HTTPException(status_code=404, detail="会话不存在")
@@ -40,6 +43,10 @@ async def chat(request:Request, chat_vo: ChatRequest, user_id: CurrentUserId, co
                 HumanMessage(content=chat_vo.message)
             ]
         },
-        config=config
+        config=config,
+        context={
+            "user_id":user_id,
+            "session":session
+        }
     )
-    return {"response": result["messages"][-1].content}
+    return {"response": result["messages"][-1].text}

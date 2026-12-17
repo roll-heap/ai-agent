@@ -1,0 +1,13 @@
+from typing import TypedDict
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class ToolContext(TypedDict):
+    """
+    可信的运行时上下文，不暴露给模型作为工具参数
+    这里将用户身份和数据库 Session 作为 Graph 的运行时上下文。
+    模型只能生成工具业务参数，例如 title、description、target_date，不能指定 user_id
+    """
+    user_id:str
+    session:AsyncSession
