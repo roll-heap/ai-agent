@@ -1,7 +1,6 @@
 from uuid import UUID
 
-from fastapi import HTTPException
-from fastapi.routing import APIRouter, status
+from fastapi import HTTPException, APIRouter, status
 
 from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep
 from learning_companion.api.schemas.conversation import ConversationCreateRequest, ConversationResponse, \
