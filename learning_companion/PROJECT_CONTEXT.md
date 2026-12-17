@@ -105,7 +105,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 - FastAPI 应用启动入口：已实现；支持通过 `main.py` 中的 `main` 入口启动。
 - Loguru 日志与 OpenTelemetry 请求追踪：已实现并完成验证。
-- PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine。FastAPI 数据库依赖通过 `async_sessionmaker` 创建请求级 `AsyncSession`，并使用 `session.begin()` 统一管理请求事务：请求正常完成时提交，异常时回滚，事务在 HTTP 响应发送前结束，随后关闭 Session。路由通过统一的 `DatabaseSession` 类型别名注入 Session，Service 和 Repository 不自行管理事务。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。
+- PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine。FastAPI 数据库依赖通过 `async_sessionmaker` 创建请求级 `AsyncSession`，并使用 `session.begin()` 统一管理请求事务：请求正常完成时提交，异常时回滚，事务在 HTTP 响应发送前结束，随后关闭 Session。路由通过统一的 `DatabaseSession` 类型别名注入 Session，Service 和 Repository 不自行管理事务。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。 请求级事务的自动提交与回滚机制已实现，尚待用户本地验证。
 - LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
 - LangGraph 最小对话图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model, checkpointer)`，包含一个异步 `chat` 节点，执行路径为 `START → chat → END`，编译时绑定 PostgreSQL Checkpointer。
