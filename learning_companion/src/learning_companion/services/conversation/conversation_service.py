@@ -40,4 +40,6 @@ class ConversationService:
         conversation = await self.repository.select_by_id_and_user_id(conversation_id=conversation_id, user_id=user_id,)
         if conversation is None:
             return None
-        return await self.repository.update_status(conversation=conversation, status="archived",)
+        conversation = await self.repository.update_status(conversation=conversation, status="archived",)
+        await self.session.refresh(conversation)
+        return conversation
