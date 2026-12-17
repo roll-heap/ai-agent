@@ -1,7 +1,7 @@
-import time
 from uuid import UUID
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.persistence.datasource import (
@@ -72,15 +72,51 @@ async def test_conversation_repository():
     finally:
         await engine.dispose()
 
+
 @pytest.mark.asyncio
 async def test_conversation_invalid_status():
-    settings = get_settings()
-    engine = create_database_engine(settings.pgsql)
+    engine = create_database_engine(get_settings().pgsql)
     session_factory = create_session_factory(engine)
-    async with session_factory() as session:
-        async with session.begin():
-            repository = ConversationRepository(session)
-            conversation = await repository.select_by_id_and_user_id(conversation_id="015873a4-0f96-460f-b007-10b755d9abbf", user_id="test-user-001")
-            await repository.update_title(conversation = conversation, title = "更新时间测试222")
-            await session.refresh(conversation)
+    try:
+        async with session_factory() as session:
+            async with session.begin():
+                repository = ConversationRepository(session)
+                conversation = await repository.create(user_id="test-user-001", title="非法状态测试",)
+                # 验证数据库拒绝非法状态
+                with pytest.raises(IntegrityError):
+                    # 创建嵌套事务（SAVEPOINT）
+                    async with session.begin_nested():
+                        await repository.update_status(conversation, "deleted",)
+                        await session.flush()
+                print("非法状态约束验证成功")
+    finally:
+        await engine.dispose()
 
+@pytest.mark.asyncio
+async def test_conversation_updated_at():
+    engine = create_database_engine(get_settings().pgsql)
+    session_factory = create_session_factory(engine)
+    user_id = "test-user-001"
+    conversation_id = None
+    old_updated_at = None
+    try:
+        # 事物1 创建会话
+        async with session_factory() as session:
+            async with session.begin():
+                repository = ConversationRepository(session)
+                conversation = await repository.create(user_id=user_id, title="更新时间测试",)
+                conversation_id = conversation.id
+                old_updated_at = conversation.updated_at
+        # 事物2 更新会话标题
+        async with session_factory() as session:
+            async with session.begin():
+                repository = ConversationRepository(session)
+                conversation = await repository.select_by_id_and_user_id(conversation_id=conversation_id, user_id=user_id)
+                await repository.update_title(conversation=conversation, title="ssss")
+        # 事物3 查询最终结果
+        async with session_factory() as session:
+            async with session.begin():
+                conversation = await repository.select_by_id_and_user_id(conversation_id=conversation_id,user_id=user_id)
+                assert conversation.updated_at > old_updated_at
+    finally:
+        await engine.dispose()
