@@ -33,13 +33,13 @@ async def test_conversation_repository():
                 print("创建会话成功:", conversation.id)
 
                 # 2. 根据会话 ID 和用户 ID 查询
-                result = await repository.get_by_id_and_user_id(conversation.id, "test-user-001",)
+                result = await repository.select_by_id_and_user_id(conversation.id, "test-user-001",)
                 assert result is not None
                 assert result.id == conversation.id
                 print("查询会话成功")
 
                 # 3. 验证用户隔离
-                result = await repository.get_by_id_and_user_id(conversation.id, "other-user",)
+                result = await repository.select_by_id_and_user_id(conversation.id, "other-user",)
                 assert result is None
                 print("用户隔离验证成功")
 
