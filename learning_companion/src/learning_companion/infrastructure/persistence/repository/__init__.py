@@ -1,0 +1,3 @@
+__all__=["ConversationRepository"]
+
+from learning_companion.infrastructure.persistence.repository.conversation_repository import ConversationRepository
