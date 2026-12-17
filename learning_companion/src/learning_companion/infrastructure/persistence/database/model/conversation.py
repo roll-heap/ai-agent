@@ -22,7 +22,7 @@ class Conversation(Base):
     thread_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, unique=True, default=uuid4)
     # 会话标题
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # 会话状态
+    # 会话状态 active  archived(归档)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
     # 创建时间
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
