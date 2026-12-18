@@ -79,6 +79,8 @@
 - Context Builder 在每次 LLM 调用前构建模型输入；重建输入不代表每轮重复全部检索，应复用有效检索结果并按需补充。
 - 上下文检索区分历史摘要/决策记忆/用户长期记忆、知识库 RAG 和业务数据查询；业务事实通过领域 Service 查询权威数据源，不以向量检索替代。
 - 检索结果注入模型前必须执行来源与权限校验；不得将大量检索正文无差别写入原始 `state["messages"]`。
+- 上下文工程按单 Agent 阶段实施，但必须保留 Multi-Agent 扩展兼容性：共享数据服务、会话级隔离、Agent 工作上下文独立管理，以及任务上下文的受控传递。
+- 不默认共享 Agent 内部状态；跨 Agent 传递上下文时必须保留来源信息并执行权限校验。当前不引入多 Agent 协作框架，具体协作协议和编排机制留待后续专题设计。
 - 摘要和决策正文保存在 PostgreSQL，Qdrant 保存向量和必要 Payload；检索结果必须回查并执行权限校验。
 - 详细设计见 [上下文管理](docs/architecture/context-management.md) 和 [ADR-009](docs/adr/ADR-009-context-management.md)。
 
