@@ -218,7 +218,7 @@ LearningTutorAgent
 
 | 领域服务 | 主要职责 | 候选工具示例 |
 |---|---|---|
-| Learning Service | 目标、计划、进度、评估 | create_learning_goal、list_learning_goals、update_learning_goal、prepare_learning_plan、confirm_create_learning_plan、get_learning_progress |
+| Learning Service | 目标、计划、进度、评估 | create_learning_goal、list_learning_goals、update_learning_goal、prepare_learning_plan、confirm_create_learning_plan、cancel_pending_learning_plan、get_learning_progress |
 | Knowledge Service | 资产管理、检索、知识关联 | import_document、search_knowledge、get_knowledge_asset |
 | Reading Service | 目录、章节、原文阅读和笔记 | get_document_outline、read_document_section、search_document |
 | Teaching Service | 教学互动和理解分析 | analyze_answer、explain_concept、ask_guiding_question |
