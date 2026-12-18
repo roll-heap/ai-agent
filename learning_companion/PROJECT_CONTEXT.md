@@ -72,19 +72,19 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - 关系型数据库：PostgreSQL；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池；FastAPI 数据库依赖创建请求级 AsyncSession，并统一管理请求级事务；
 - 模型接入：同时支持云端和本地模型，云端模型供应商及具体集成包按实际模型选择。
 
-### 数据关联与级联操作约束
+### 数据关联与完整性校验约束
 
-本项目统一采用显式数据关联策略，禁止依赖数据库或 ORM 的自动级联行为。
+本项目统一采用显式数据关联策略。关联关系及其完整性由业务代码负责管理和校验，不依赖数据库外键约束或 ORM 自动级联行为。
 
-1. **新增**：由业务代码显式创建关联记录，并明确设置外键，不依赖 ORM 自动级联保存。
-2. **查询**：需要关联数据时，通过明确的 SQL JOIN 或分步查询获取，不依赖 ORM 隐式加载关联数据。
-3. **修改**：由业务代码明确查询和更新关联记录，不依赖 ORM 自动级联更新。
-4. **删除**：由业务代码明确控制删除顺序，逐条删除需要处理的关联记录，不使用数据库或 ORM 自动级联删除。
-5. **数据库约束**：保留必要的外键约束，使用 RESTRICT 或等效的限制策略阻止存在关联数据时误删主记录；禁止 ON DELETE CASCADE 和 ON UPDATE CASCADE。
-6. **ORM 配置**：不使用 cascade、delete-orphan、passive_deletes 等级联或隐式删除配置，不依赖 relationship 的自动持久化和关联加载行为。
-7. **事务管理**：涉及多个关联记录的操作必须处于同一业务事务中，事务由统一的数据库依赖管理，Service 和 Repository 不自行提交或回滚。
+1. **关联字段**：关联 ID 使用普通数据库字段保存，例如 `goal_id`、`plan_id`；数据库表结构和 ORM 模型均不声明外键约束，不使用 SQLAlchemy `ForeignKey`。
+2. **新增**：由 Service / Repository 显式检查被关联记录是否存在、是否属于当前用户，再创建关联记录并写入关联 ID。
+3. **查询**：需要关联数据时，通过明确的 SQL JOIN 条件或分步查询获取，不依赖 ORM `relationship` 隐式加载。
+4. **修改**：由业务代码明确查询和更新关联记录；修改关联 ID 前，必须校验目标记录存在且满足用户归属及业务规则。
+5. **删除**：删除主记录前，由业务代码显式检查是否存在引用该记录的关联数据；根据业务规则决定拒绝删除，或按明确顺序处理关联记录。不得依赖数据库外键报错进行业务校验。
+6. **ORM 配置**：不使用 `ForeignKey`、`relationship`、`cascade`、`delete-orphan`、`passive_deletes` 等外键或自动级联、隐式关联配置。
+7. **事务管理**：涉及多个关联记录的操作必须处于同一业务事务中，事务由统一的数据库依赖管理，Service 和 Repository 不自行提交或回滚事务。
 
-核心原则：所有关联数据操作必须显式、可追踪、可控制。数据库外键负责数据完整性，SQL 和业务代码负责关联操作。
+核心原则：关联关系由普通 ID 字段表达，关联存在性、用户归属和删除限制均由业务代码显式校验与控制；数据库不通过外键约束替代业务校验，也不执行自动级联操作。
 
 尚待评估：向量索引、文档解析、Embedding、Reranker 和文件存储。LangGraph Checkpointer 已采用 PostgreSQL 持久化实现并完成验证。数据库访问层采用 SQLAlchemy 2.0 Async ORM；Conversation ORM 模型、Repository 和 ConversationService 已实现。HTTP 请求级事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不负责事务开启、提交或回滚。当前阶段不引入 Alembic。
 
