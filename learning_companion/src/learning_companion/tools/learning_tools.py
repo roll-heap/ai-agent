@@ -280,6 +280,26 @@ async def prepare_learning_plan(
         response=response,
     )
 
+@tool(
+    "cancel_pending_learning_plan",
+    description="取消当前等待用户确认的学习计划草案，不会删除已经创建的学习计划。"
+)
+async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
+    draft = runtime.state.get("pending_learning_plan")
+    if draft is None:
+        message = "当前没有待确认的学习计划，请先生成计划草案。"
+    else:
+        message = "已取消当前待确认的学习计划。"
+    return Command(
+        update={
+            "pending_learning_plan":None,
+            "messages":[
+                ToolMessage(content=message, tool_call_id=runtime.tool_call_id)
+            ]
+        }
+    )
+
+
 @tool("confirm_create_learning_plan")
 async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     """

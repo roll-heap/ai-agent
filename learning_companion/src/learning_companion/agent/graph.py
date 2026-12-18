@@ -7,7 +7,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from learning_companion.agent.context import ToolContext
 from learning_companion.agent.state import TutorState
 from learning_companion.tools.learning_tools import create_learning_goal, list_learning_goals, update_learning_goal, \
-    prepare_learning_plan, confirm_create_learning_plan
+    prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan
 
 SYSTEM_PROMPT = """
 你是 AI Learning Companion，一个专业的 AI 学习导师。
@@ -116,7 +116,19 @@ SYSTEM_PROMPT = """
 9. 不得重复创建已经成功确认的同一份草案。
 
 ==================================================
-六、通用规则
+六、待确认学习计划草案生命周期管理
+==================================================
+
+1. 用户明确要求取消当前待确认的学习计划草案时，调用 cancel_pending_learning_plan。
+2. 用户明确要求制定新的学习计划时，调用 prepare_learning_plan。新草案成功生成后，替换当前待确认的旧草案。
+3. 用户只是查询学习目标、学习计划或其他信息时，不得主动取消当前待确认的学习计划草案。
+4. 用户明确确认创建当前待确认的学习计划时，调用 confirm_create_learning_plan。
+5. 当前没有待确认的学习计划草案时，不得调用 confirm_create_learning_plan。
+6. 取消待确认的学习计划草案，仅代表放弃当前尚未创建的草案，不代表删除已经创建并保存到数据库的学习计划。
+7. 同一轮对话中，不得同时调用 cancel_pending_learning_plan 和 confirm_create_learning_plan。
+
+==================================================
+七、通用规则
 ==================================================
 
 1. 不要要求用户提供 user_id，用户身份由系统提供。
@@ -143,7 +155,7 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
     Edge	    定义节点之间的执行关系
     """
     tools = [create_learning_goal,list_learning_goals,update_learning_goal,
-             prepare_learning_plan, confirm_create_learning_plan]
+             prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan]
     model_with_tools = chat_model.bind_tools(tools, parallel_tool_calls=False)
 
     async def call_model(state: TutorState):
