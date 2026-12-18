@@ -425,10 +425,11 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 | PostgreSQL / SQLAlchemy 数据访问与事务管理 | `infrastructure/datasource.py`、`api/dependencies.py`、`api/routes/database.py`、Conversation model / Repository / Service、`main.py` lifespan | 已接入 SQLAlchemy 2.0 `AsyncEngine` 与 psycopg 3 异步驱动，由 Engine 统一管理连接池；FastAPI lifespan 负责创建和释放 Engine。统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并通过 `session.begin()` 管理请求事务：正常完成时提交，异常时回滚，使用 `Depends(scope="function")` 确保事务在响应发送前结束。Service 和 Repository 不负责事务生命周期。同一 HTTP 请求中的多个 Service/Repository 操作共享事务。`/test/database` 连通性测试、`/health/database` 正常场景 HTTP 200 和异常场景 HTTP 503 已验证；`pool_pre_ping` 已启用。用户已验证数据库恢复后应用无需重启即可重新建立连接。Conversation ORM 模型、Repository 和 ConversationService 已实现；新事务边界尚待用户本地验证。 |
 | 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
 | LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
-| LangGraph 最小对话图 | `agent/graph.py` | 已实现 `build_tutor_graph(chat_model)`；图包含异步 `chat` 节点，执行路径为 `START → chat → END` |
+| LangGraph Agent 工具调用图 | `agent/graph.py`、`agent/context.py` | 已实现 `build_tutor_graph(chat_model, checkpointer)`；包含 `agent` 与 `tools` 节点，通过 `tools_condition` 控制工具调用循环，并绑定 PostgreSQL Checkpointer；当前仅接入学习目标创建工具 |
 | Conversation 会话管理 API | `api/routes/conversation.py`、`api/schemas/conversation.py`、ConversationService / Repository | 已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证 |
 | HTTP 对话接口与会话关联 | `api/routes/chat.py`、`api/dependencies.py` | `POST /chat` 接收 `conversation_id` 和 `message`；服务端按当前用户校验会话归属，从数据库读取会话对应的 `thread_id` 后调用 LangGraph。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409，并拒绝额外请求字段；用户已完成手工验证 |
 | 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel、Checkpointer 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
+| 学习目标创建 Tool Calling | `tools/learning_tools.py`、`services/learning/learning_service.py`、`infrastructure/persistence/repository/learning_goal_repository.py`、`agent/context.py`、`agent/graph.py`、`api/routes/chat.py` | 已实现 `create_learning_goal` 工具；`ToolContext` 注入可信 `user_id` 与请求级 `AsyncSession`，工具调用 LearningService，经 LearningGoalRepository 写入 PostgreSQL。工具参数校验、用户身份隔离和请求级事务复用已接入；用户已完成手工验证 |
 
 ### 14.2 当前对话流程
 
@@ -450,29 +451,47 @@ FastAPI chat route
 读取 Conversation.thread_id
       │
       ▼
-Tutor Graph.ainvoke()
+Tutor Graph.ainvoke(input, config, context)
+      │
+      ├── PostgreSQL Checkpointer 按 thread_id 恢复状态
       │
       ▼
-PostgreSQL Checkpointer 按 thread_id 恢复并持久化状态
+agent node：System Prompt + messages → 绑定工具的 ChatModel
       │
-      ▼
-TutorState（messages）→ chat node → ChatModel.ainvoke()
+      ├── 无 tool_calls → END，返回模型回答
       │
-      ▼
-模型响应并返回 HTTP response
+      └── 有 tool_calls → tools node（ToolNode）
+                              │
+                              ▼
+                    create_learning_goal
+                              │
+                              ▼
+                    ToolContext（user_id、AsyncSession）
+                              │
+                              ▼
+                    LearningService
+                              │
+                              ▼
+                    LearningGoalRepository
+                              │
+                              ▼
+                    PostgreSQL learning_goals
+                              │
+                              ▼
+                    返回工具结果 → agent node → 最终回答
 ```
 
-每个 Conversation 使用数据库中独立的 `thread_id`，从而隔离不同会话的 LangGraph 上下文；同一会话可跨请求恢复上下文。当前图仍只有一个模型调用节点，没有条件分支或工具调用循环。
+每个 Conversation 使用数据库中独立的 `thread_id`，从而隔离不同会话的 LangGraph 上下文；同一会话可跨请求恢复上下文。当前图通过条件边实现 Agent → Tools → Agent 的工具调用循环，但目前仅接入 `create_learning_goal` 一个工具。工具复用 Chat 请求注入的可信用户身份和请求级 `AsyncSession`；业务数据写入遵循 FastAPI 请求事务边界。
 
 ### 14.3 当前未实现的能力与边界
 
 - Conversation 会话管理和 Chat 关联：基础会话管理 API、会话归属校验、Conversation 与 LangGraph `thread_id` 关联、不同会话上下文隔离、同一会话跨请求上下文恢复，以及归档会话禁止继续对话均已实现并经用户手工验证。
 - 多轮会话上下文与状态持久化：由 PostgreSQL LangGraph Checkpointer 按 Conversation 对应的 `thread_id` 恢复和持久化；不再使用所有请求共用的固定开发 `thread_id`。
-- Tool Calling 与六个领域 Service：尚未实现。
+- Tool Calling：基础工具调用链路已实现并经用户手工验证，目前仅有学习管理领域的 `create_learning_goal` 工具；知识管理、深度阅读、教学互动、实践指导和学习记忆等领域工具尚未实现，六个领域 Service 体系也尚未完整落地。
 - RAG、文档导入与知识检索：尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
 - PostgreSQL 数据访问与事务管理：采用 SQLAlchemy 2.0 Async ORM 和 psycopg 3；应用级 `AsyncEngine` 管理连接池。FastAPI 通过统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并在请求边界开启事务，正常完成时提交、异常时回滚，事务在响应发送前结束；Service 和 Repository 不负责事务管理。连接池启用 `pool_pre_ping`，数据库恢复后应用可在后续请求中重新建立连接，无需重启服务（该恢复行为已由用户验证）。
 - PostgreSQL 业务数据访问层：Conversation ORM 模型、ConversationRepository 和 ConversationService 已实现。HTTP 请求事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不开启、提交或回滚事务；同一请求中的多个 Service/Repository 操作共享事务。非 HTTP 入口需要在应用入口显式管理事务。当前阶段不引入 Alembic。
 
-因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证”。当前图仍是最小模型调用流程，不能据此认为 Tool Calling、单 Agent 的完整业务编排或第一阶段产品闭环已经完成。
+因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证；学习目标创建 Tool Calling 基础链路已实现并经用户手工验证”。当前仅有一个学习目标创建工具，不能据此认为六个领域 Service、完整单 Agent 业务编排或第一阶段产品闭环已经完成。
 
