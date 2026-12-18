@@ -6,7 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "book"
 version = "0.1.0"
 description = "AI Agent book learning and practice"
+readme = "README.md"
 requires-python = ">=3.10"
+keywords = ["AI Agent", "LLM", "RAG"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
     # LLM 与 LangChain
     "openai",
