@@ -1,5 +1,36 @@
 # 向量检索与索引同步架构
 
+> Qdrant、Embedding、Collection 和 Outbox Worker 专题设计。决策见 [ADR-008](../adr/ADR-008-transactional-outbox.md) 与 [ADR-010](../adr/ADR-010-qdrant.md)。
+
+### 7.7 PostgreSQL 与 Qdrant 的数据职责
+
+上下文摘要、重要决策和知识切片采用 PostgreSQL + Qdrant 的分层存储：
+
+- PostgreSQL 保存摘要正文、决策正文、知识切片正文及业务元数据，是业务事实和内容正文的权威来源。
+- Qdrant 保存向量和必要检索 Payload，负责语义召回，不重复保存完整正文作为唯一数据源。
+- 向量检索返回业务标识后，应用回查 PostgreSQL 获取正文，并执行用户归属和业务权限校验。
+- Qdrant Payload 过滤用于缩小检索范围，不是唯一权限边界。
+- 向量索引可以从 PostgreSQL 权威数据重建；索引缺失或损坏不能导致业务正文丢失。
+
+Qdrant 使用独立 Collection 隔离不同数据类型：
+1. `conversation_summaries`：对话摘要向量；
+2. `decision_memories`：重要决策向量；
+3. `knowledge_chunks`：知识库文档切片向量。
+
+三个 Collection 共享 Embedding 模型配置，但分别管理数据结构、生命周期、Payload 过滤字段和检索策略。当前确定采用 Dense Vector、2560 维、Cosine 距离；Embedding 模型为本地 Ollama 的 `qwen3-embedding:4b`。更换 Embedding 模型时，即使向量维度相同，也必须评估向量空间兼容性，必要时重建索引。
+
+### 7.8 向量索引同步与 Outbox Worker
+
+PostgreSQL 与 Qdrant 不组成分布式事务。业务数据写入和索引事件必须通过 Transactional Outbox 协调：
+
+1. Service 在同一个 PostgreSQL 事务中写入摘要、决策或知识切片正文及对应 Outbox 事件。
+2. 独立 Worker 消费 Outbox 事件，读取 PostgreSQL 当前正文，调用 Embedding Provider 并更新 Qdrant。
+3. 成功后更新事件状态；失败时按重试策略再次执行，必要时进入人工处理。
+4. 使用稳定 Point ID、业务对象版本和索引对账/重建机制保证最终收敛。
+5. API 与 Worker 使用同一项目代码和 Docker Image，但作为独立进程启动和管理资源。
+
+具体事件领取、租约、重试、并发顺序及竞态约束见 ADR-008 和项目上下文文档。
+
 ## 8. 知识检索与阅读资料处理
 
 知识管理和深度阅读共享文档解析及来源定位能力，但使用目的不同：
@@ -36,7 +67,7 @@ Chunk 切分 + 元数据 + 原文定位
 
 上述链路是目标能力设计。第一阶段先实现满足当前资料类型和规模的基础导入、切分、索引、检索和来源追踪，不要求一次性实现所有高级检索能力。Agentic RAG、RAPTOR、GraphRAG 等不作为第一阶段前置条件。
 
-## Outbox 工程约束
+## Transactional Outbox 与 Worker 工程约束
 
 ### 4.5 Transactional Outbox 与 Worker
 
