@@ -34,6 +34,11 @@ class LearningGoalRepository:
         result = await self.session.execute(statement=statement)
         return list(result.scalars().all())
 
+    async def get_by_id_and_user_id(self, goal_id:UUID, user_id:str) -> LearningGoal|None:
+        statement = select(LearningGoal).where(LearningGoal.id==goal_id,LearningGoal.user_id==user_id)
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none()
+
 
     async def update(self, goal_id:UUID, user_id:str, **fields) -> LearningGoal | None:
         """更新置顶用户的学习目标"""

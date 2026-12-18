@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import TypedDict, NotRequired
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,3 +11,5 @@ class ToolContext(TypedDict):
     """
     user_id:str
     session:AsyncSession
+    # 当前用户原始消息，可选，兼容其他 Graph 调用入口
+    user_message: NotRequired[str]

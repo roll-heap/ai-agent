@@ -43,7 +43,8 @@ async def chat(
     # 6、langGraph运行时上下文，在tool中可以通过此上下文获取对应的信息
     context = {
         "user_id":user_id,
-        "session":session
+        "session":session,
+        "user_message":chat_vo.message
     }
     result = await request.app.state.tutor_graph.ainvoke(
         input=human_message,

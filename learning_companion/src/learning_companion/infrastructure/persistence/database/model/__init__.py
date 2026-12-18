@@ -1,5 +1,14 @@
 
-__all__=['Conversation',"LearningGoal"]
+__all__ = [
+    "Conversation",
+    "LearningGoal",
+    "LearningPlan",
+    "LearningPlanStage",
+]
 
-from learning_companion.infrastructure.persistence.database.model.learning_goal import LearningGoal
 from learning_companion.infrastructure.persistence.database.model.conversation import Conversation
+from learning_companion.infrastructure.persistence.database.model.learning_goal import LearningGoal
+from learning_companion.infrastructure.persistence.database.model.learning_plan import (
+    LearningPlan,
+    LearningPlanStage,
+)
