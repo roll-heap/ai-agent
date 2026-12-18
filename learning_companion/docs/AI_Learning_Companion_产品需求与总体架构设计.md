@@ -381,7 +381,8 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 - 第一阶段六个核心业务模块；
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling + 基础 RAG；
 - Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已确认作为第一阶段基础技术栈；
-- PostgreSQL 已选定为关系型数据库；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池；FastAPI 数据库依赖统一管理请求级 AsyncSession 和事务，正常完成时提交、异常时回滚；
+- PostgreSQL 已选定为关系型数据库；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池；FastAPI 数据库依赖统一管理请求级 AsyncSession 和事务，正常完成时提交、异常时回滚；- 数据关联采用显式处理策略：新增、查询、修改和删除关联数据均由明确的 SQL 或业务代码控制，不依赖数据库或 ORM 自动级联；保留必要的外键完整性约束，禁止 ON DELETE CASCADE、ON UPDATE CASCADE 及 ORM 级联配置。具体规范见 `PROJECT_CONTEXT.md`；
+
 - LangChain 负责模型与 RAG 组件，LangGraph 是唯一的 Agent 执行与状态编排框架；
 - 同时支持云端和本地模型，具体云端供应商按实际模型需求选择；
 - 后续结合学习内容和业务复杂度，评估专业 Agent 与 Multi-Agent 演进；
