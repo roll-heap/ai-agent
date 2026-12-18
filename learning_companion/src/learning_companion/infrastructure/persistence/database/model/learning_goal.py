@@ -13,7 +13,7 @@ class LearningGoal(Base):
     __tablename__ = "learning_goals"
     __table_args__ = (
         CheckConstraint(
-            "status In ('active'，'completed', 'paused)",
+            "status In ('active', 'completed', 'paused)",
             name = "status_valid"
         ),
     )
