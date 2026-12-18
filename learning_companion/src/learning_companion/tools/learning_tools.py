@@ -244,6 +244,7 @@ async def prepare_learning_plan(
     :param description:
     :return:
     """
+    logger.info(f"[prepare_learning_plan] 开始执行学习计划草案:goal_id={goal_id},title={title},stages={stages},description={description}")
     context = _get_runtime_context(runtime=runtime)
     learning_service = LearningService(session=context["session"])
     stage_data = [stage.model_dump() for stage in stages]
@@ -257,12 +258,14 @@ async def prepare_learning_plan(
             stages=stage_data
         )
     except ValueError as exec:
+        logger.exception(f"[prepare_learning_plan] 执行学习计划草案异常:{str(exec)}")
         return _build_state_command(
             runtime=runtime, state_update={},
             response=ToolResponse(success=False, error=str(exec)).model_dump_json(exclude_none=True)
         )
 
     draft_json = json.dumps(draft, ensure_ascii=False)
+    logger.info(f"[prepare_learning_plan] 执行学习计划草案:{draft_json}")
     response = (
         "学习计划草案已生成，尚未写入数据库。\n"
         "请向用户展示以下草案，并等待用户明确确认。\n"

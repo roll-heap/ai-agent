@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import Request, APIRouter, HTTPException
 from langchain_core.messages import HumanMessage
+from loguru import logger
 from pydantic import BaseModel, ConfigDict
 
 from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep, DatabaseSession
@@ -46,9 +47,12 @@ async def chat(
         "session":session,
         "user_message":chat_vo.message
     }
-    result = await request.app.state.tutor_graph.ainvoke(
+    graph = request.app.state.tutor_graph
+    result = await graph.ainvoke(
         input=human_message,
         config=config,
         context=context
     )
+    agent_state = await graph.aget_state(config)
+    logger.info(f"当前 pending_learning_plan: {agent_state.values.get("pending_learning_plan")}", )
     return {"response": result["messages"][-1].text}
