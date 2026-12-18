@@ -2,12 +2,49 @@
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-# Python 安装工具才能正确识别 src/book 下的项目包
-[tool.setuptools.packages.find]
-where = ["src"]
-
-
 [project]
 name = "book"
 version = "0.1.0"
 description = "AI Agent book learning and practice"
+requires-python = ">=3.10"
+dependencies = [
+    # LLM 与 LangChain
+    "openai",
+    "langchain",
+    "langchain-core",
+    "langchain-openai",
+
+    # LlamaIndex 与文档解析
+    "llama-index-core",
+    "llama-index-readers-docling",
+    "llama-index-embeddings-ollama",
+    "llama-index-node-parser-docling",
+    "llama-index-vector-stores-chroma",
+    "docling-core",
+
+    # 向量检索与 Embedding
+    "chromadb",
+    "ollama",
+    "rank-bm25",
+    "numpy",
+    "torch",
+    "transformers",
+    "huggingface-hub",
+    "sentence-transformers",
+
+    # RAPTOR 聚类与降维
+    "scikit-learn",
+    "umap-learn",
+
+    # 用户记忆
+    "mem0ai",
+    "memobase",
+
+    # 数据校验与网络请求
+    "pydantic",
+    "PyYAML",
+    "httpx",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
