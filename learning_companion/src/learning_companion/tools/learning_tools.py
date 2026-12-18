@@ -93,6 +93,6 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
         ).model_dump_json(exclude_none=True)
     except Exception as e:
         # exclude_none序列化时是否排除None值到json中
-        return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
+        return ToolResponse[list[LearningGoalData]](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
 
