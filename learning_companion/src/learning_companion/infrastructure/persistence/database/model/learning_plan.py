@@ -9,7 +9,7 @@ from learning_companion.infrastructure.persistence.database.base import Base
 
 class LearningPlan(Base):
     """学习计划"""
-    __tablename__ = "learning_plans"
+    __tablename__ = "lc_learning_plans"
     id:Mapped[UUID]=mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     goal_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True,)
     user_id:Mapped[UUID] = mapped_column(String(128), nullable=False, index=True)
@@ -21,7 +21,7 @@ class LearningPlan(Base):
 
 class LearningPlanStage(Base):
     """学习计划阶段"""
-    __tablename__ = "learning_plan_stages"
+    __tablename__ = "lc_learning_plan_stages"
     __table_args__ = (
         UniqueConstraint("plan_id", "stage_order", name="uq_learning_plan_stages_plan_order"),
         CheckConstraint("stage_order>0", name="order_positive")

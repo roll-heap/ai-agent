@@ -2,7 +2,7 @@
 -- 1. 创建 conversations 表
 -- =============================================
 
-CREATE TABLE conversations (
+CREATE TABLE lc_conversations (
     id UUID NOT NULL,
     user_id VARCHAR(128) NOT NULL,
     thread_id UUID NOT NULL,

@@ -9,7 +9,7 @@ from learning_companion.infrastructure.persistence.database.base import Base
 
 class Conversation(Base):
     """用户对话会话"""
-    __tablename__ = "conversations"
+    __tablename__ = "lc_conversations"
     __table_args__ = (CheckConstraint(
         "status IN ('active','archived')",
         name="status_valid"

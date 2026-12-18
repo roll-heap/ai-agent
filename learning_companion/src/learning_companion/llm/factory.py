@@ -23,10 +23,7 @@ def create_chat_model() -> BaseChatModel:
         "max_retries": model_config.max_retries,
     }
 
-    if (
-            model_config.provider == "openai"
-            and model_config.model_name == "gpt-6.3-astra"
-    ):
+    if model_config.provider == "openai" and model_config.model_name == "gpt-6.3-astra":
         # GPT-6.3 Astra 的工具调用要求使用 Responses API。
         model_kwargs["use_responses_api"] = True
     else:

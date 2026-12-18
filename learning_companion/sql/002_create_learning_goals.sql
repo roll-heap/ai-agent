@@ -2,7 +2,7 @@
 -- 1. 创建 learning_goals 表
 -- =============================================
 
-CREATE TABLE learning_goals (
+CREATE TABLE lc_learning_goals (
     id UUID NOT NULL,
     user_id VARCHAR(128) NOT NULL,
     title VARCHAR(200) NOT NULL,

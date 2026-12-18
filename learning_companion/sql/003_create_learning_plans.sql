@@ -3,7 +3,7 @@
 -- 1. 学习计划表
 -- =============================================
 
-CREATE TABLE learning_plans (
+CREATE TABLE lc_learning_plans (
     id UUID NOT NULL,
     goal_id UUID NOT NULL,
     user_id VARCHAR(128) NOT NULL,
@@ -34,7 +34,7 @@ EXECUTE FUNCTION update_updated_at();
 -- 2. 学习计划阶段表
 -- =============================================
 
-CREATE TABLE learning_plan_stages (
+CREATE TABLE lc_learning_plan_stages (
     id UUID NOT NULL,
     plan_id UUID NOT NULL,
     stage_name VARCHAR(200) NOT NULL,

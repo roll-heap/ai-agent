@@ -10,7 +10,7 @@ from learning_companion.infrastructure.persistence.database.base import Base
 
 class LearningGoal(Base):
     """用户学习目标"""
-    __tablename__ = "learning_goals"
+    __tablename__ = "lc_learning_goals"
     __table_args__ = (
         CheckConstraint(
             "status In ('active', 'completed', 'paused')",
