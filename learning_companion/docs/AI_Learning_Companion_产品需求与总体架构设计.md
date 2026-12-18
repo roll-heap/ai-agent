@@ -1,12 +1,12 @@
 # AI Learning Companion 产品需求与总体架构设计
 
-> 文档状态：已确认的产品方向与阶段性架构基线；具体实现状态以本项目源码为准。
+> **文档定位：** 本文档维护产品需求、业务设计、目标架构和长期演进方向。
 >
-> 所属项目：`learning_companion/`
+> **所属工程：** `learning_companion/`
 >
-> 当前阶段：产品与总体架构基线及阶段性实现记录。目标业务能力与当前已实现能力分别标注，具体实现状态以目标分支源码和用户验证反馈为准。
+> **实现状态：** 本文描述的能力属于产品目标或架构设计，不代表已经落地。当前代码实现与用户验证状态统一以 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 为准。
 
-## 1. 产品定位
+## 1. 产品定位与核心原则
 
 AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资产为基础，帮助用户制定学习目标、理解知识、深入阅读资料、完成实践，并持续记录学习过程和知识掌握情况。
 
@@ -17,13 +17,27 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 3. 教学以苏格拉底式提问为主要方式，通过问题引导用户思考；用户遇到困难时应适时讲解，不能为了只提问而隐藏答案。
 4. 区分原始资料、用户自己的理解与 AI 生成内容，不能把 AI 总结自动视为用户认可的知识。
 5. 区分学习过程、长期记忆和业务学习状态；一次答对不等于已经长期掌握。
-6. 业务模块先保持清晰边界，Agent 形态根据学习进度和实际复杂度逐步演进。
+6. 业务模块保持清晰边界，Agent 形态根据技术掌握程度和真实业务复杂度逐步演进。
 
-## 2. 第一阶段核心业务模块
+## 2. 用户需求与核心场景
 
-第一阶段按六个业务模块组织。六个模块是产品业务划分，不等于六个独立 Agent；第一阶段由统一的 AI 学习导师 Agent 协调。
+产品围绕个人持续学习过程提供支持，核心场景包括：
 
-### 2.1 学习管理（Learning Management）
+- **目标与计划管理**：用户设定学习目标，导师协助拆分学习计划和阶段，并根据用户明确提供的约束给出建议。
+- **知识理解**：用户学习新概念时，导师结合已有知识背景进行解释、提问和引导。
+- **深度阅读**：用户围绕书籍、技术文档或源码开展章节级阅读、分析和问答，并保留原文定位。
+- **实践指导**：用户进行实验或工程实践时，导师提供任务指导、代码分析和问题调试建议。
+- **学习复盘**：学习活动结束后，系统记录过程、结果和待解决问题，为后续学习提供依据。
+- **知识检索**：用户从个人资料中查找知识，回答应尽可能返回原文来源。
+- **长期个性化**：系统逐步沉淀用户明确表达且有依据的学习背景、偏好和知识掌握信息，辅助后续教学。
+
+用户始终拥有学习目标、学习节奏、学习方式和业务状态的最终决定权。模型不得将推断当作用户明确事实，也不得擅自修改用户的业务状态。
+
+## 3. 业务架构与领域职责
+
+第一阶段按六个业务模块组织。六个模块是产品业务边界，不等于六个独立 Agent；第一阶段由统一的 AI 学习导师 Agent 协调。
+
+### 3.1 学习管理（Learning Management）
 
 **职责：** 管理用户的学习目标、计划、进度和学习评估。
 
@@ -35,7 +49,7 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 - 阶段性学习评估；
 - 学习计划与实际进度之间的偏差识别。
 
-### 2.2 知识管理（Knowledge Management）
+### 3.2 知识管理（Knowledge Management）
 
 **职责：** 管理个人学习资料和结构化知识，并为其他业务模块提供知识检索与关联能力。
 
@@ -50,9 +64,9 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 - 知识点关联和跨文档关联；
 - 文档增量更新与索引同步。
 
-检索流程是目标能力设计，具体检索组件、存储和索引方案仍需结合实际资料规模与技术学习进度评估。
+检索流程属于目标能力设计，具体检索组件、存储和索引方案应结合实际资料规模与检索效果评估。
 
-### 2.3 深度阅读（Deep Reading）
+### 3.3 深度阅读（Deep Reading）
 
 **职责：** 帮助用户围绕原始资料开展有上下文、有出处的深入阅读。
 
@@ -66,9 +80,9 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 - 阅读笔记整理；
 - 章节与其他知识点之间的关联。
 
-深度阅读必须尽可能保留原始文档、章节定位、原文上下文和引用来源，不能只保存 AI 总结而丢失原文依据。
+深度阅读应尽可能保留原始文档、章节定位、原文上下文和引用来源，不能只保存 AI 总结而丢失原文依据。
 
-### 2.4 教学互动（Teaching Interaction）
+### 3.4 教学互动（Teaching Interaction）
 
 **职责：** 承担用户与 AI 学习导师之间的教学对话，促进理解和主动思考。
 
@@ -83,7 +97,7 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 
 教学互动不应退化为连续提问。用户明确要求答案或持续无法推进时，应给出必要解释，再通过问题确认理解。
 
-### 2.5 实践指导（Practice Guidance）
+### 3.5 实践指导（Practice Guidance）
 
 **职责：** 帮助用户把知识转化为可执行的实验和工程实践。
 
@@ -96,9 +110,9 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 - 实践结果分析；
 - 实践成果与相关知识点关联。
 
-代码是否运行成功、测试是否通过等状态必须以用户实际反馈或可核验的执行结果为准，不能仅凭生成代码推断。
+代码是否运行成功、测试是否通过等状态必须以用户实际反馈或可核验执行结果为准，不能仅凭生成代码推断。
 
-### 2.6 学习记忆（Learning Memory）
+### 3.6 学习记忆（Learning Memory）
 
 **职责：** 记录学习过程、用户长期学习特征和知识掌握状态，为后续教学和复习提供依据。
 
@@ -113,7 +127,7 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 
 读过资料不等于掌握；一次正确回答不应直接将知识点永久标记为已掌握。掌握状态应结合多次表现、实践结果和时间维度逐步更新。
 
-## 3. 总体业务架构
+## 4. 总体业务架构
 
 六个业务模块由 AI 学习导师 Agent 统一协调，共同使用个人知识资产层。
 
@@ -141,7 +155,7 @@ AI Learning Companion
     └── 知识关系
 ```
 
-### 3.1 AI 学习导师 Agent
+### 4.1 AI 学习导师 Agent
 
 AI 学习导师 Agent 是系统统一交互入口，负责理解用户意图、判断任务所属领域、组织上下文、选择工具并协调业务服务。
 
@@ -153,7 +167,7 @@ AI 学习导师 Agent 是系统统一交互入口，负责理解用户意图、�
 - 不直接承担所有领域数据的持久化和复杂业务规则；
 - 不将领域服务中的每个内部操作都设计成 Agent。
 
-### 3.2 个人知识资产层（Personal Knowledge Assets）
+### 4.2 个人知识资产层（Personal Knowledge Assets）
 
 个人知识资产层是六个业务模块共享的基础能力，管理：
 - 原始文档：书籍、技术文档、源码和其他资料；
@@ -164,15 +178,11 @@ AI 学习导师 Agent 是系统统一交互入口，负责理解用户意图、�
 
 知识资产层应保留来源信息和内容类型。原始资料、用户笔记、AI 生成内容及用户确认内容需要能够区分。
 
-## 4. 技术架构与分阶段 Agent 演进
+## 5. Agent 架构与领域服务设计
 
-业务模块划分相对稳定，Agent 架构根据技术掌握程度和真实业务复杂度演进。
-
-### 4.1 第一阶段：单 Agent + 多领域 Service
+### 5.1 第一阶段：单 Agent + 多领域 Service
 
 第一阶段采用一个 AI 学习导师 Agent 作为统一入口，六个业务模块以领域 Service 形式提供能力。
-
-建议结构：
 
 ```text
 用户
@@ -196,7 +206,7 @@ LearningTutorAgent
 - 单个 AI 学习导师 Agent；
 - 六个业务领域 Service；
 - LangChain 负责模型接入、Prompt、Tool、Retriever 和 RAG 等组件能力；
-- LangGraph 作为唯一的 Agent 执行与状态编排框架，负责工作流执行、状态流转和受控的工具调用循环；
+- LangGraph 作为唯一的 Agent 执行与状态编排框架，负责工作流执行、状态流转和受控工具调用循环；
 - Agent 通过 Tool Calling 调用领域 Service；
 - 基础上下文管理与基础 RAG；
 - 用户结构化长期记忆、学习记录和阅读笔记；
@@ -204,11 +214,22 @@ LearningTutorAgent
 
 第一阶段不引入 Multi-Agent，也不另行实现平行的自定义 Agent Loop。LangGraph 的图结构、State 定义、节点与边、Checkpointer 和持久化策略在具体功能设计阶段确定。六个业务领域仍然是 Service 边界，不拆分为六个 Agent。
 
-### 4.2 后续阶段：逐步演进为专业 Agent
+### 5.2 领域 Service 与候选工具
 
-随着学习深入，结合 Agent 协作、任务规划、状态管理等知识，并根据模块职责独立性、协作复杂度和实际收益，逐步评估将部分领域 Service 升级为专业 Agent。
+| 领域服务 | 主要职责 | 候选工具示例 |
+|---|---|---|
+| Learning Service | 目标、计划、进度、评估 | create_learning_goal、list_learning_goals、update_learning_goal、prepare_learning_plan、confirm_create_learning_plan、get_learning_progress |
+| Knowledge Service | 资产管理、检索、知识关联 | import_document、search_knowledge、get_knowledge_asset |
+| Reading Service | 目录、章节、原文阅读和笔记 | get_document_outline、read_document_section、search_document |
+| Teaching Service | 教学互动和理解分析 | analyze_answer、explain_concept、ask_guiding_question |
+| Practice Service | 实验任务、代码分析和调试 | create_practice_task、analyze_code、diagnose_error |
+| Memory Service | 长期记忆、学习记录和复习 | get_user_memory、update_user_memory、save_learning_record、get_weak_knowledge_points |
 
-未来候选映射：
+以上是职责和工具命名示例，不代表接口已经实现或参数契约已经确定。工具应保持职责单一、输入输出明确，并由 Service 执行必要的参数校验、权限检查和异常处理。
+
+### 5.3 后续阶段：逐步演进为专业 Agent
+
+随着学习深入，结合 Agent 协作、任务规划和状态管理等知识，并根据模块职责独立性、协作复杂度和实际收益，逐步评估将部分领域 Service 升级为专业 Agent。
 
 | 业务模块 | 未来候选专业 Agent |
 |---|---|
@@ -223,30 +244,35 @@ LearningTutorAgent
 
 这是一条演进方向，不是当前已确认必须实施的六 Agent 固定方案。是否拆分、拆分顺序、Agent 间通信方式和状态共享机制，均应在掌握相关技术并验证收益后再确定。业务模块不因 Agent 拆分而改变其职责边界。
 
-## 5. 领域服务与候选工具
+## 6. 核心领域模型
 
-第一阶段以领域 Service 承载业务规则，Agent 通过 Tool Calling 使用经过封装的能力。
+以下对象描述领域概念，不等于最终数据库表结构。具体字段、生命周期、索引和持久化方式应在对应业务专题中设计。
 
-| 领域服务 | 主要职责 | 候选工具示例 |
-|---|---|---|
-| Learning Service | 目标、计划、进度、评估 | create_learning_goal、list_learning_goals、update_learning_goal；update_learning_plan、get_learning_progress |
-| Knowledge Service | 资产管理、检索、知识关联 | import_document、search_knowledge、get_knowledge_asset |
-| Reading Service | 目录、章节、原文阅读和笔记 | get_document_outline、read_document_section、search_document |
-| Teaching Service | 教学互动和理解分析 | analyze_answer、explain_concept、ask_guiding_question |
-| Practice Service | 实验任务、代码分析和调试 | create_practice_task、analyze_code、diagnose_error |
-| Memory Service | 长期记忆、学习记录和复习 | get_user_memory、update_user_memory、save_learning_record、get_weak_knowledge_points |
+| 对象 | 职责 |
+|---|---|
+| UserProfile | 用户基本学习背景、偏好和长期目标 |
+| KnowledgeAsset | 原始文档、源码、笔记等知识资产的统一描述 |
+| MemoryItem | 用户长期记忆条目及其来源、类型和可信状态 |
+| LearningGoal | 用户希望达成的学习目标 |
+| LearningPlan | 围绕学习目标制定的学习计划 |
+| LearningPlanStage | 学习计划中的阶段、学习内容、预期成果和顺序 |
+| LearningSession | 一次有边界的学习活动及其上下文 |
+| LearningRecord | 学习过程、学习结果、评估和复习信息 |
+| ReadingNote | 与文档及章节定位关联的阅读笔记 |
 
-以上是职责和工具命名示例，不代表接口已经实现或参数契约已经确定。工具应保持职责单一、输入输出明确，并由 Service 执行必要的参数校验、权限检查和异常处理。
+领域关系应遵循用户数据隔离和明确的业务完整性校验。数据库关联约束的具体工程规则见架构决策记录及项目上下文文档。
 
-## 6. 上下文、记忆与学习状态
+## 7. 上下文、记忆与学习状态架构
 
-系统需要区分三类不同信息，避免将所有信息混入 Session 对话历史。
+系统需要区分不同用途的信息，避免将所有信息混入 Session 对话历史。
 
 | 信息类型 | 含义 | 示例 |
 |---|---|---|
-| Trajectory（学习轨迹） | 记录一次或多次学习活动中的过程与交互 | 提问、回答、工具调用、阅读行为、实践过程 |
+| Session History | 当前会话的消息历史 | 用户提问、Agent 回答、工具消息 |
+| Trajectory（学习轨迹） | 一次或多次学习活动中的过程与交互 | 提问、回答、工具调用、阅读行为、实践过程 |
 | User Long-term Memory（用户长期记忆） | 跨会话保留相对稳定的用户背景与偏好 | 已有知识背景、学习偏好、长期目标 |
-| Business State（业务状态） | 记录可持续更新的业务进度和状态 | 学习计划状态、章节进度、知识掌握程度、待复习列表 |
+| Business State（业务状态） | 可持续更新的业务进度和状态 | 学习计划状态、章节进度、知识掌握程度、待复习列表 |
+| Knowledge Context | 为当前任务检索的知识资料 | 文档片段、源码、引用定位 |
 
 上下文组装时按用途选择：
 - Session 对话历史用于当前会话连续性；
@@ -257,25 +283,11 @@ LearningTutorAgent
 
 记忆更新需要考虑信息来源、置信程度、更新时间和用户确认情况。模型推断出的用户特征不能无条件覆盖用户明确表达的信息。
 
-## 7. 核心数据对象
-
-第一阶段建议围绕以下核心对象建模：
-
-| 对象 | 职责 |
-|---|---|
-| UserProfile | 用户基本学习背景、偏好和长期目标 |
-| KnowledgeAsset | 原始文档、源码、笔记等知识资产的统一描述 |
-| MemoryItem | 用户长期记忆条目及其来源、类型和可信状态 |
-| LearningSession | 一次有边界的学习活动及其上下文 |
-| LearningRecord | 学习过程、学习结果、评估和复习信息 |
-| ReadingNote | 与文档及章节定位关联的阅读笔记 |
-
-这些是领域概念层面的核心对象，不等于最终数据库表结构。后续需要结合业务关系、生命周期、查询方式和持久化技术进一步细化。
+上下文管理目标能力包括对话历史管理、Token 数量控制、历史消息裁剪、上下文摘要与压缩，以及将压缩后的上下文正确注入 Agent。具体策略应结合模型上下文窗口、消息结构和任务需求设计，不把 Checkpointer 的状态持久化等同于上下文压缩。
 
 ## 8. 知识检索与阅读资料处理
 
 知识管理和深度阅读共享文档解析及来源定位能力，但使用目的不同：
-
 - 知识管理关注跨资料的知识发现、检索和关联；
 - 深度阅读关注特定文档或章节的连续阅读、理解和分析。
 
@@ -337,30 +349,55 @@ Chunk 切分 + 元数据 + 原文定位
 - 用户进行实验或代码实践时，能够获得任务指导和问题分析；
 - 系统能够记录薄弱知识点，并据此辅助安排复习。
 
-以上为建议验收场景，具体优先级和范围可在实施前结合实际使用情况再确认。
+以上为产品目标和建议验收场景，具体优先级及交付范围在实施专题中结合实际情况确认。当前已实现能力不在本文重复记录，统一以 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 为准。
 
-## 10. 已学技术映射与实现边界
+## 10. 技术架构与技术映射
 
-本项目以逐步学习和实践为前提，不将设计目标误写成现有实现。
+### 10.1 已确认的技术职责
 
-| 已学习或已接触的技术主题 | 在本项目中的应用方向 | 当前边界 |
-|---|---|---|
-| LLM 与 Prompt | 导师角色、教学策略和回答约束 | 需要结合实际对话迭代 |
-| Agent 与 Tool Calling | 统一入口调用领域 Service | 第一阶段采用单 Agent |
-| LangGraph 工作流与 Agent Loop | 管理单 Agent 的执行流程、状态流转和受控工具调用循环 | 使用 LangGraph 统一编排；具体图结构按业务流程设计 |
-| Context Engineering | 组装 Session、记忆、状态和知识上下文 | 先实现必要上下文 |
-| Token 统计与摘要 | 控制上下文长度、处理历史信息 | 依据模型和场景验证 |
-| User Long-term Memory | 保存用户背景和学习偏好 | 与学习业务状态分离 |
-| Simple Notes / JSON Cards | 结构化保存记忆和学习信息 | 需要定义来源与更新规则 |
-| Chunking | 文档切分和原文定位 | 结合文档结构设计 |
-| Dense Embedding | 语义向量检索 | 需要选择模型和存储方案 |
-| BM25 / Sparse Retrieval | 关键词检索 | 作为混合检索候选能力 |
-| Hybrid Retrieval / RRF | 多路召回与融合 | 按检索效果逐步引入 |
-| Cross-Encoder | 候选结果重排序 | 根据效果和资源成本评估 |
+| 技术 | 在本项目中的职责 |
+|---|---|
+| Python 3.14 | 项目开发语言与运行环境 |
+| FastAPI | HTTP API 与应用生命周期管理 |
+| LangChain | 模型接入、Prompt、Tool、Retriever 和 RAG 组件 |
+| LangGraph | Agent 工作流执行、状态流转和工具调用编排 |
+| Ollama | 本地模型服务首选方案 |
+| PostgreSQL | 关系型业务数据与图状态持久化基础设施 |
+| SQLAlchemy 2.0 Async ORM | 业务数据访问与异步 ORM |
+| psycopg 3 | PostgreSQL 异步驱动 |
 
-Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因此第一阶段不把自主多轮检索循环作为必要能力。RAPTOR、GraphRAG 和 Multi-Agent 等作为后续学习与演进方向，不提前视为当前实现。
+LangGraph Checkpointer 与业务 ORM 数据访问采用各自的连接管理方式。HTTP 请求级业务事务由 FastAPI 数据库依赖统一管理；Service / Repository 不自行提交或回滚事务。
 
-## 11. 版本演进建议
+### 10.2 已学习或待应用的技术主题
+
+| 技术主题 | 在本项目中的应用方向 |
+|---|---|
+| LLM 与 Prompt | 导师角色、教学策略和回答约束 |
+| Agent 与 Tool Calling | 统一入口调用领域 Service |
+| LangGraph 工作流与 Agent Loop | 管理 Agent 执行流程、状态流转和受控工具调用循环 |
+| Context Engineering | 组装 Session、记忆、状态和知识上下文 |
+| Token 统计与摘要 | 控制上下文长度、处理历史信息 |
+| User Long-term Memory | 保存用户背景和学习偏好 |
+| Simple Notes / JSON Cards | 结构化保存记忆和学习信息 |
+| Chunking | 文档切分和原文定位 |
+| Dense Embedding | 语义向量检索 |
+| BM25 / Sparse Retrieval | 关键词检索 |
+| Hybrid Retrieval / RRF | 多路召回与融合 |
+| Cross-Encoder | 候选结果重排序 |
+
+Agentic RAG、RAPTOR、GraphRAG 和 Multi-Agent 属于后续学习与演进方向，不提前视为当前实现。
+
+### 10.3 尚待评估
+
+- 向量数据库或向量索引方案；
+- 文档解析、OCR 和代码资料解析组件；
+- Embedding 模型与 Reranker 模型；
+- 文件存储方式；
+- 云端模型供应商及其 LangChain 集成包；
+- 用户数据备份、隐私和安全边界；
+- 超出当前 Checkpointer 基础能力的长期任务持久化策略。
+
+## 11. 分阶段建设与版本演进
 
 | 阶段 | 目标方向 |
 |---|---|
@@ -371,129 +408,40 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 
 版本划分是演进建议，不是刚性承诺。每次升级应由已掌握的技术、实际使用问题和验证结果驱动。
 
-## 12. 技术选型原则与待决事项
+## 12. 架构决策记录（ADR）
 
-### 12.1 已确认的架构方向
+本节记录已经确认、对产品和工程设计有持续影响的决策。具体实现细节和工程执行约束以 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 为准。
 
-- 产品定位为个人专属 AI 学习助手；
-- 个人知识资产覆盖技术书籍/文档、个人笔记/学习记录和源码资料；
-- 教学方式以苏格拉底式引导为主，必要时直接讲解；
-- 第一阶段六个核心业务模块；
-- 第一阶段采用单 Agent + 多领域 Service + Tool Calling + 基础 RAG；
-- Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已确认作为第一阶段基础技术栈；
-- PostgreSQL 已选定为关系型数据库；数据库访问层采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 作为 PostgreSQL 异步驱动，由 SQLAlchemy AsyncEngine 统一管理连接池；FastAPI 数据库依赖统一管理请求级 AsyncSession 和事务，正常完成时提交、异常时回滚；
-- 数据关联采用显式处理策略：关联 ID 使用普通字段保存，不声明数据库外键约束或 ORM `ForeignKey`；新增、查询、修改和删除时，由 Service / Repository 通过明确查询和业务代码校验关联记录存在性、用户归属及删除限制，不依赖数据库外键报错进行业务校验，也不依赖数据库或 ORM 自动级联。具体规范见 `PROJECT_CONTEXT.md`；
+### ADR-001：第一阶段采用单 Agent + 多领域 Service
 
-- LangChain 负责模型与 RAG 组件，LangGraph 是唯一的 Agent 执行与状态编排框架；
-- 同时支持云端和本地模型，具体云端供应商按实际模型需求选择；
-- 后续结合学习内容和业务复杂度，评估专业 Agent 与 Multi-Agent 演进；
-- 业务模块和个人知识资产层保持清晰边界。
+- **决策：** 一个 AI 学习导师 Agent 作为统一入口，六个领域以 Service 提供业务能力。
+- **原因：** 当前优先验证统一入口和业务闭环，避免过早引入多 Agent 协作复杂度。
+- **边界：** 六个专业 Agent 仅为后续候选演进方向。
 
-### 12.2 尚待评估
+### ADR-002：LangGraph 是唯一 Agent 执行与状态编排框架
 
-- 向量数据库或向量索引方案；
-- 文档解析、OCR 和代码资料解析组件；
-- Embedding 模型与 Reranker 模型；
-- 文件存储方式；
-- LangGraph Checkpointer 的具体实现及 Session、长期任务的持久化策略；
-- 云端模型供应商及其 LangChain 集成包；
-- 用户数据备份、隐私和安全边界。
+- **决策：** 使用 LangGraph 管理 Agent 工作流、状态流转和受控工具调用循环；LangChain 提供模型及应用组件。
+- **原因：** 避免维护第二套平行 Agent Loop，保持执行与状态编排方式统一。
 
-### 12.3 技术栈边界
+### ADR-003：采用 PostgreSQL + SQLAlchemy 2.0 Async ORM
 
-本项目拥有独立的项目目录、配置和实现状态。Python 3.14、FastAPI、LangChain、LangGraph 和 Ollama 已作为第一阶段基础技术栈确认；PostgreSQL 已选定为关系型数据库并完成基础连接设施接入；向量存储及其他基础设施仍需结合实际需求评估。不直接复制 book 中的实验代码作为正式产品实现，也不将其他项目的实现状态视为本项目状态。
+- **决策：** PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 异步驱动。
+- **事务边界：** FastAPI 数据库依赖统一管理请求级 AsyncSession 和事务；正常完成提交、异常回滚。Service / Repository 不自行管理事务。
+- **边界：** LangGraph Checkpointer 使用独立 psycopg 异步连接池，不与业务 ORM 事务组成同一个原子事务。
 
-## 13. 实施原则
+### ADR-004：关联完整性由业务代码显式管理
 
-1. 先保持六个业务模块的职责边界清晰，再决定内部实现方式。
-2. 先完成单 Agent 和领域 Service 的闭环，不为提前实现 Multi-Agent 增加复杂度。
-3. 每项能力先说明业务目的、技术原理和验收方式，再进入编码。
-4. 先实现可用的基础 RAG 和来源追踪，再根据检索问题引入高级策略。
-5. 记忆、学习轨迹和业务状态分别建模，避免混淆。
-6. 任何实现状态都以目标分支源码和实际验证结果为依据。
-7. book 的学习实验与 learning_companion 的正式实现分别记录，不能混为一谈。
+- **决策：** 关联 ID 使用普通字段保存，不声明数据库外键约束，不使用 SQLAlchemy ForeignKey，也不依赖 ORM relationship 或自动级联。
+- **执行方式：** 新增、修改、查询和删除关联数据时，由 Service / Repository 显式校验关联记录存在性、用户归属和业务规则；删除前由业务代码检查引用关系。
+- **原因：** 关联完整性与用户权限、业务规则共同由应用层控制，不以数据库约束异常替代业务校验。
+- **工程细则：** 见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“数据关联与完整性校验”章节。
 
+### ADR-005：项目与书籍实验严格隔离
 
-## 14. 当前工程实现进度（截至 2026-12-18）
+- **决策：** `book/` 承担书籍学习和独立实验；`learning_companion/` 是唯一有效的企业级落地工程；`server/` 已作废。
+- **原因：** 避免将书籍实验或历史工程实现误认为当前产品实现。
 
-本节记录 `learning_companion` 工程已经落地并经用户手工验证的基础能力。它不改变前文产品目标和总体架构，也不表示第一阶段业务闭环已经完成。
+### ADR-006：实现状态与产品目标分开维护
 
-### 14.1 已实现并验证的基础能力
-
-| 能力 | 实现位置 | 状态与说明 |
-|---|---|---|
-| FastAPI 应用及启动入口 | `src/learning_companion/main.py` | 已实现；应用可通过 main 入口启动，用户已确认启动成功 |
-| 日志与请求追踪 | `infrastructure/logging_config.py`、`infrastructure/tracing.py` | Loguru 与 OpenTelemetry 基础接入已完成并验证 |
-| PostgreSQL / SQLAlchemy 数据访问与事务管理 | `infrastructure/datasource.py`、`api/dependencies.py`、`api/routes/database.py`、Conversation model / Repository / Service、`main.py` lifespan | 已接入 SQLAlchemy 2.0 `AsyncEngine` 与 psycopg 3 异步驱动，由 Engine 统一管理连接池；FastAPI lifespan 负责创建和释放 Engine。统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并通过 `session.begin()` 管理请求事务：正常完成时提交，异常时回滚，使用 `Depends(scope="function")` 确保事务在响应发送前结束。Service 和 Repository 不负责事务生命周期。同一 HTTP 请求中的多个 Service/Repository 操作共享事务。`/test/database` 连通性测试、`/health/database` 正常场景 HTTP 200 和异常场景 HTTP 503 已验证；`pool_pre_ping` 已启用。用户已验证数据库恢复后应用无需重启即可重新建立连接。Conversation ORM 模型、Repository 和 ConversationService 已实现；新事务边界尚待用户本地验证。 |
-| 模型接入 | `llm/factory.py` 及配置模块 | 通过 LangChain 统一模型接口接入 Ollama，模型调用已验证 |
-| LangGraph 状态定义 | `agent/state.py` | 已定义 `TutorState`，包含 `messages` 字段，并通过 `add_messages` 合并消息 |
-| LangGraph Agent 工具调用图 | `agent/graph.py`、`agent/context.py` | 已实现 `build_tutor_graph(chat_model, checkpointer)`；包含 `agent` 与 `tools` 节点，通过 `tools_condition` 控制工具调用循环，并绑定 PostgreSQL Checkpointer；已接入学习目标创建、列表查询和更新三个工具 |
-| Conversation 会话管理 API | `api/routes/conversation.py`、`api/schemas/conversation.py`、ConversationService / Repository | 已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证 |
-| HTTP 对话接口与会话关联 | `api/routes/chat.py`、`api/dependencies.py` | `POST /chat` 接收 `conversation_id` 和 `message`；服务端按当前用户校验会话归属，从数据库读取会话对应的 `thread_id` 后调用 LangGraph。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409，并拒绝额外请求字段；用户已完成手工验证 |
-| 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel、Checkpointer 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
-| 学习目标 Tool Calling | `tools/learning_tools.py`、`services/learning/learning_service.py`、`infrastructure/persistence/repository/learning_goal_repository.py`、`agent/context.py`、`agent/graph.py`、`api/routes/chat.py` | 已实现 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；`ToolContext` 注入可信 `user_id` 与请求级 `AsyncSession`，工具经 LearningService 和 LearningGoalRepository 访问 PostgreSQL。查询按当前用户过滤、按创建时间倒序，空结果返回空列表。更新通过 `goal_id + user_id` 定位目标，只修改用户明确指定的 `title`、`description`、`target_date`、`status` 字段；状态值为 `active`（进行中）、`completed`（已完成）和 `paused`（已暂停），仅在用户明确表达状态变更意图时修改，Agent 不得根据日期或上下文自行推断状态。目标不明确时先查询或澄清，不得猜测；更新失败时必须明确报告，不得声称成功。创建、查询和更新均已由用户手工验证；`LearningGoal` ORM 的 `status` CHECK 约束已修正。 |
-
-### 14.2 当前对话流程
-
-当前已实现并经用户手工验证的调用链：
-
-```text
-HTTP POST /chat（conversation_id、message）
-      │
-      ▼
-FastAPI chat route
-      │
-      ├── 获取当前用户身份
-      │
-      ├── ConversationService 按 conversation_id + user_id 查询
-      │       ├── 不存在或不属于当前用户：HTTP 404
-      │       └── 已归档：HTTP 409
-      │
-      ▼
-读取 Conversation.thread_id
-      │
-      ▼
-Tutor Graph.ainvoke(input, config, context)
-      │
-      ├── PostgreSQL Checkpointer 按 thread_id 恢复状态
-      │
-      ▼
-agent node：System Prompt + messages → 绑定工具的 ChatModel
-      │
-      ├── 无 tool_calls → END，返回模型回答
-      │
-      └── 有 tool_calls → tools node（ToolNode）
-                              │
-                              ▼
-                    create_learning_goal / list_learning_goals / update_learning_goal
-                              │
-                              ▼
-                    ToolContext（user_id、AsyncSession）
-                              │
-                              ▼
-                    LearningService
-                              │
-                              ▼
-                    LearningGoalRepository
-                              │
-                              ▼
-                    PostgreSQL learning_goals
-                              │
-                              ▼
-                    返回工具结果 → agent node → 最终回答
-```
-
-每个 Conversation 使用数据库中独立的 `thread_id`，从而隔离不同会话的 LangGraph 上下文；同一会话可跨请求恢复上下文。当前图通过条件边实现 Agent → Tools → Agent 的工具调用循环，已接入 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal` 三个学习目标工具。创建工具将目标写入 PostgreSQL；查询工具按可信 `user_id` 查询该用户的全部目标，并按 `created_at` 倒序返回；更新工具通过 `goal_id + user_id` 定位目标，只更新用户明确指定的字段。三个工具均复用 Chat 请求注入的可信用户身份和请求级 `AsyncSession`；业务数据访问遵循 FastAPI 请求事务边界。学习目标属于用户，不与创建它的 Conversation 或 LangGraph `thread_id` 建立关联。更新状态仅允许 `active`（进行中）、`completed`（已完成）和 `paused`（已暂停）；Agent 只有在用户明确表达状态变更意图时才修改状态，不得自行推断。目标不明确时先查询或澄清，不得猜测。
-
-### 14.3 当前未实现的能力与边界
-
-- Conversation 会话管理和 Chat 关联：基础会话管理 API、会话归属校验、Conversation 与 LangGraph `thread_id` 关联、不同会话上下文隔离、同一会话跨请求上下文恢复，以及归档会话禁止继续对话均已实现并经用户手工验证。
-- 多轮会话上下文与状态持久化：由 PostgreSQL LangGraph Checkpointer 按 Conversation 对应的 `thread_id` 恢复和持久化；不再使用所有请求共用的固定开发 `thread_id`。
-- Tool Calling：学习管理领域已实现并经用户手工验证 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；其他学习管理能力，以及知识管理、深度阅读、教学互动、实践指导和学习记忆等领域工具尚未实现，六个领域 Service 体系也尚未完整落地。`LearningGoal` ORM 的 `status` CHECK 约束已修正。
-- RAG、文档导入与知识检索：尚未实现。
-- 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
-- PostgreSQL 数据访问与事务管理：采用 SQLAlchemy 2.0 Async ORM 和 psycopg 3；应用级 `AsyncEngine` 管理连接池。FastAPI 通过统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并在请求边界开启事务，正常完成时提交、异常时回滚，事务在响应发送前结束；Service 和 Repository 不负责事务管理。连接池启用 `pool_pre_ping`，数据库恢复后应用可在后续请求中重新建立连接，无需重启服务（该恢复行为已由用户验证）。
-- PostgreSQL 业务数据访问层：Conversation ORM 模型、ConversationRepository 和 ConversationService 已实现。HTTP 请求事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不开启、提交或回滚事务；同一请求中的多个 Service/Repository 操作共享事务。非 HTTP 入口需要在应用入口显式管理事务。当前阶段不引入 Alembic。
-
-因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证；学习目标创建、列表查询与更新 Tool Calling 基础链路已实现并经用户手工验证”。当前实现学习目标创建、列表查询和更新三个工具，不能据此认为六个领域 Service、完整单 Agent 业务编排或第一阶段产品闭环已经完成。`LearningGoal` ORM 中 `status` CHECK 约束字符串已修正。
-
+- **决策：** 本文只维护产品需求、目标架构和演进规划；当前实现、提交和验证状态统一维护在 `learning_companion/PROJECT_CONTEXT.md`。
+- **原因：** 避免两份文档重复记录实现进度，导致状态不一致。
