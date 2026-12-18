@@ -1,6 +1,6 @@
 import json
 from datetime import date
-from typing import Annotated, cast, Generic, TypeVar, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from langchain_core.messages import ToolMessage
@@ -8,98 +8,15 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import ToolRuntime
 from langgraph.types import Command
 from loguru import logger
-from pydantic import Field, BaseModel
+from pydantic import Field
 
-from learning_companion.agent.context import ToolContext
 from learning_companion.services.learning.learning_service import LearningService
+from learning_companion.tools.model.learning_model import ToolResponse, LearningGoalData, LearningPlanStageInput, \
+    LearningPlanData, LearningPlanStageData
+from learning_companion.tools.utils.tool_utils import get_runtime_context, is_explicit_plan_confirmation, \
+    build_state_command
 
 LearningGoalStatus = Literal["active", "completed", "paused"]
-
-T = TypeVar("T")
-
-class ToolResponse(BaseModel, Generic[T]):
-    success:bool
-    data: T | None = None
-    error:str | None=None
-
-class LearningGoalData(BaseModel):
-    id:UUID
-    title:str
-    description: str | None = None
-    target_date: date | None = None
-    status:str
-
-
-class LearningPlanStageInput(BaseModel):
-    """学习计划阶段输入"""
-    stage_name: str = Field(description="阶段名称", min_length=1, max_length=200,)
-    learning_content: str = Field(description="本阶段具体学习内容", min_length=1,)
-    expected_outcome: str = Field(description="本阶段预期达到的学习成果", min_length=1,)
-    stage_order: int = Field(description="阶段顺序，从1开始连续递增", ge=1,)
-
-
-class LearningPlanStageData(BaseModel):
-    stage_name: str
-    learning_content: str
-    expected_outcome: str
-    stage_order: int
-
-
-class LearningPlanDraftData(BaseModel):
-    goal_id: UUID
-    goal_title: str
-    title: str
-    description: str | None = None
-    stages: list[LearningPlanStageData]
-
-
-class LearningPlanData(BaseModel):
-    id: UUID
-    goal_id: UUID
-    title: str
-    description: str | None = None
-    stages: list[LearningPlanStageData]
-
-
-def _get_runtime_context(runtime: ToolRuntime) -> ToolContext:
-    """获取可信运行时上下文"""
-    return cast(ToolContext, runtime.context)
-
-
-def _build_state_command(runtime: ToolRuntime, state_update: dict, response: str,) -> Command:
-    """
-    更新 LangGraph State，并返回当前工具调用对应的 ToolMessage。
-    ToolMessage 必须携带当前 tool_call_id。
-    """
-    return Command(
-        update={
-            **state_update,
-            "messages": [
-                ToolMessage(
-                    content=response,
-                    tool_call_id=runtime.tool_call_id,
-                )
-            ]
-        }
-    )
-
-
-def _is_explicit_plan_confirmation(user_message: str) -> bool:
-    """
-    严格校验用户当前消息是否为明确确认。
-    不根据模型判断、历史消息或模糊表达推断用户已经授权。
-    """
-    confirmation_phrases = {
-        "确认",
-        "确认创建",
-        "确认保存",
-        "确认执行",
-        "同意",
-        "同意创建",
-        "按这个方案创建",
-        "就按这个计划创建",
-    }
-    return user_message.strip() in confirmation_phrases
 
 @tool("create_learning_goal")
 async def create_learning_goal(
@@ -117,7 +34,7 @@ async def create_learning_goal(
     :return:
     """
     # 获取Graph注入的可信运行时上下文
-    context = _get_runtime_context(runtime=runtime)
+    context = get_runtime_context(runtime=runtime)
     user_id = context["user_id"]
     session = context["session"]
     learning_service = LearningService(session=session)
@@ -151,7 +68,7 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
     :return:
     """
     # runtime.context 是 LangGraph 运行时注入的上下文，身份来源仍然是 Chat API 的可信身份依赖
-    context = _get_runtime_context(runtime=runtime)
+    context = get_runtime_context(runtime=runtime)
     user_id = context["user_id"]
     session = context["session"]
     learn_service = LearningService(session)
@@ -189,7 +106,7 @@ async def update_learning_goal(
     """
     logger.info(f"调用update_learning_goal，开始修改学习计划："
                 f"goal_id={goal_id},title={title},description={description},target_date={target_date},status={status}")
-    context = _get_runtime_context(runtime=runtime)
+    context = get_runtime_context(runtime=runtime)
     user_id = context["user_id"]
     session = context["session"]
     learning_service = LearningService(session=session)
@@ -245,7 +162,7 @@ async def prepare_learning_plan(
     :return:
     """
     logger.info(f"[prepare_learning_plan] 开始执行学习计划草案:goal_id={goal_id},title={title},stages={stages},description={description}")
-    context = _get_runtime_context(runtime=runtime)
+    context = get_runtime_context(runtime=runtime)
     learning_service = LearningService(session=context["session"])
     stage_data = [stage.model_dump() for stage in stages]
 
@@ -259,7 +176,7 @@ async def prepare_learning_plan(
         )
     except ValueError as exec:
         logger.exception(f"[prepare_learning_plan] 执行学习计划草案异常:{str(exec)}")
-        return _build_state_command(
+        return build_state_command(
             runtime=runtime, state_update={},
             response=ToolResponse(success=False, error=str(exec)).model_dump_json(exclude_none=True)
         )
@@ -272,7 +189,7 @@ async def prepare_learning_plan(
         "用户确认之前，不得调用正式创建逻辑。\n\n"
         f"{draft_json}"
     )
-    return _build_state_command(
+    return build_state_command(
         runtime=runtime,
         state_update={
             "pending_learning_plan": draft,
@@ -308,9 +225,9 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     不接受模型重新传入计划内容。
     始终使用 State 中保存的原始草案。
     """
-    context = _get_runtime_context(runtime)
+    context = get_runtime_context(runtime)
     user_message = context.get("user_message", "")
-    if not _is_explicit_plan_confirmation(user_message):
+    if not is_explicit_plan_confirmation(user_message):
         return ToolResponse(success=False, error="当前消息不是明确的计划创建确认，请等待用户明确确认。",).model_dump_json(exclude_none=True)
     # 从 LangGraph State 获取之前准备的草案
     pending_plan = runtime.state.get("pending_learning_plan")
@@ -339,7 +256,7 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     )
     response = ToolResponse[LearningPlanData](success=True, data=result,).model_dump_json(exclude_none=True)
     # 创建成功后清除待确认草案，防止重复确认创建
-    return _build_state_command(
+    return build_state_command(
         runtime=runtime,
         state_update={
             "pending_learning_plan": None,
