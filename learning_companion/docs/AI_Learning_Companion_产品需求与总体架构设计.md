@@ -429,7 +429,7 @@ Agentic RAG 虽已接触相关理论，但独立代码实践尚未完成，因�
 | Conversation 会话管理 API | `api/routes/conversation.py`、`api/schemas/conversation.py`、ConversationService / Repository | 已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证 |
 | HTTP 对话接口与会话关联 | `api/routes/chat.py`、`api/dependencies.py` | `POST /chat` 接收 `conversation_id` 和 `message`；服务端按当前用户校验会话归属，从数据库读取会话对应的 `thread_id` 后调用 LangGraph。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409，并拒绝额外请求字段；用户已完成手工验证 |
 | 应用启动时组装图 | `main.py` lifespan | 初始化 ChatModel、Checkpointer 和 Tutor Graph，并保存到 `app.state` 供路由访问 |
-| 学习目标 Tool Calling | `tools/learning_tools.py`、`services/learning/learning_service.py`、`infrastructure/persistence/repository/learning_goal_repository.py`、`agent/context.py`、`agent/graph.py`、`api/routes/chat.py` | 已实现 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；`ToolContext` 注入可信 `user_id` 与请求级 `AsyncSession`，工具经 LearningService 和 LearningGoalRepository 访问 PostgreSQL。查询按当前用户过滤、按创建时间倒序，空结果返回空列表。更新通过 `goal_id + user_id` 定位目标，只修改用户明确指定的 `title`、`description`、`target_date`、`status` 字段；状态值为 `active`（进行中）、`completed`（已完成）和 `paused`（已暂停），仅在用户明确表达状态变更意图时修改，Agent 不得根据日期或上下文自行推断状态。目标不明确时先查询或澄清，不得猜测；更新失败时必须明确报告，不得声称成功。创建、查询和更新均已由用户手工验证。当前源码中的 `LearningGoal` ORM `status` CHECK 约束仍缺少结束单引号，待修正 |
+| 学习目标 Tool Calling | `tools/learning_tools.py`、`services/learning/learning_service.py`、`infrastructure/persistence/repository/learning_goal_repository.py`、`agent/context.py`、`agent/graph.py`、`api/routes/chat.py` | 已实现 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；`ToolContext` 注入可信 `user_id` 与请求级 `AsyncSession`，工具经 LearningService 和 LearningGoalRepository 访问 PostgreSQL。查询按当前用户过滤、按创建时间倒序，空结果返回空列表。更新通过 `goal_id + user_id` 定位目标，只修改用户明确指定的 `title`、`description`、`target_date`、`status` 字段；状态值为 `active`（进行中）、`completed`（已完成）和 `paused`（已暂停），仅在用户明确表达状态变更意图时修改，Agent 不得根据日期或上下文自行推断状态。目标不明确时先查询或澄清，不得猜测；更新失败时必须明确报告，不得声称成功。创建、查询和更新均已由用户手工验证；`LearningGoal` ORM 的 `status` CHECK 约束已修正。 |
 
 ### 14.2 当前对话流程
 
@@ -487,11 +487,11 @@ agent node：System Prompt + messages → 绑定工具的 ChatModel
 
 - Conversation 会话管理和 Chat 关联：基础会话管理 API、会话归属校验、Conversation 与 LangGraph `thread_id` 关联、不同会话上下文隔离、同一会话跨请求上下文恢复，以及归档会话禁止继续对话均已实现并经用户手工验证。
 - 多轮会话上下文与状态持久化：由 PostgreSQL LangGraph Checkpointer 按 Conversation 对应的 `thread_id` 恢复和持久化；不再使用所有请求共用的固定开发 `thread_id`。
-- Tool Calling：学习管理领域已实现并经用户手工验证 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；其他学习管理能力，以及知识管理、深度阅读、教学互动、实践指导和学习记忆等领域工具尚未实现，六个领域 Service 体系也尚未完整落地。当前分支的 `LearningGoal` ORM `status` CHECK 约束字符串仍缺少结束单引号，待修正。
+- Tool Calling：学习管理领域已实现并经用户手工验证 `create_learning_goal` 创建工具、`list_learning_goals` 列表查询工具和 `update_learning_goal` 更新工具；其他学习管理能力，以及知识管理、深度阅读、教学互动、实践指导和学习记忆等领域工具尚未实现，六个领域 Service 体系也尚未完整落地。`LearningGoal` ORM 的 `status` CHECK 约束已修正。
 - RAG、文档导入与知识检索：尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化：尚未实现。
 - PostgreSQL 数据访问与事务管理：采用 SQLAlchemy 2.0 Async ORM 和 psycopg 3；应用级 `AsyncEngine` 管理连接池。FastAPI 通过统一的 `DatabaseSession` 依赖创建请求级 `AsyncSession`，并在请求边界开启事务，正常完成时提交、异常时回滚，事务在响应发送前结束；Service 和 Repository 不负责事务管理。连接池启用 `pool_pre_ping`，数据库恢复后应用可在后续请求中重新建立连接，无需重启服务（该恢复行为已由用户验证）。
 - PostgreSQL 业务数据访问层：Conversation ORM 模型、ConversationRepository 和 ConversationService 已实现。HTTP 请求事务由 FastAPI 数据库依赖统一管理，Service 和 Repository 不开启、提交或回滚事务；同一请求中的多个 Service/Repository 操作共享事务。非 HTTP 入口需要在应用入口显式管理事务。当前阶段不引入 Alembic。
 
-因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证；学习目标创建、列表查询与更新 Tool Calling 基础链路已实现并经用户手工验证”。当前实现学习目标创建、列表查询和更新三个工具，不能据此认为六个领域 Service、完整单 Agent 业务编排或第一阶段产品闭环已经完成。另需修正当前分支 `LearningGoal` ORM 中 `status` CHECK 约束字符串缺少结束单引号的问题。
+因此，当前状态应准确表述为“Conversation 基础会话管理及其与 LangGraph 多轮对话状态的关联已实现并经用户手工验证；学习目标创建、列表查询与更新 Tool Calling 基础链路已实现并经用户手工验证”。当前实现学习目标创建、列表查询和更新三个工具，不能据此认为六个领域 Service、完整单 Agent 业务编排或第一阶段产品闭环已经完成。`LearningGoal` ORM 中 `status` CHECK 约束字符串已修正。
 
