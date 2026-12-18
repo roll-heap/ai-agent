@@ -87,6 +87,8 @@ LearningTutorAgent
 
 第一阶段不引入 Multi-Agent，也不另行实现平行的自定义 Agent Loop。LangGraph 的图结构、State 定义、节点与边、Checkpointer 和持久化策略在具体功能设计阶段确定。六个业务领域仍然是 Service 边界，不拆分为六个 Agent。
 
+**上下文准备与检索增强：** Context Builder 属于 Agent Runtime 的上下文准备能力，在每次 LLM 调用前构建模型输入。首次调用前按当前请求加载必要的历史记忆、用户长期记忆和知识上下文；工具执行后结合最新工具结果重建模型输入，优先复用有效检索结果，仅在出现信息缺口时补充检索。知识资料通过 Knowledge Service / Retriever 检索；学习目标、计划等业务事实通过对应领域 Service 查询，不以向量检索代替权威业务查询。检索结果须执行来源和权限校验，并受 Token 预算约束。Context Builder 不修改 Checkpointer 保存的原始消息历史。具体节点形态和检索结果缓存机制在实现专题中确定。
+
 ### 5.2 领域 Service 与候选工具
 
 | 领域服务 | 主要职责 | 候选工具示例 |
