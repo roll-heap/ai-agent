@@ -286,6 +286,7 @@ async def prepare_learning_plan(
 )
 async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
     draft = runtime.state.get("pending_learning_plan")
+    logger.info(f"执行取消学习计划的草案：草案内容：{json.dumps(draft, ensure_ascii=False)}")
     if draft is None:
         message = "当前没有待确认的学习计划，请先生成计划草案。"
     else:

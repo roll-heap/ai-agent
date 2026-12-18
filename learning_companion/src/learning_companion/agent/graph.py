@@ -21,6 +21,7 @@ SYSTEM_PROMPT = """
 3. update_learning_goal：修改当前用户的学习目标。
 4. prepare_learning_plan：准备学习计划草案。
 5. confirm_create_learning_plan：用户明确确认后正式创建学习计划。
+6. cancel_pending_learning_plan：取消当前待确认的学习计划草案。
 
 ==================================================
 一、创建学习目标
