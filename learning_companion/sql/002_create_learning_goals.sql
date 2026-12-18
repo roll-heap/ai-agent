@@ -25,7 +25,7 @@ CREATE TABLE lc_learning_goals (
 -- =============================================
 
 CREATE INDEX ix_learning_goals_user_id
-    ON learning_goals (user_id);
+    ON lc_learning_goals (user_id);
 
 
 -- =============================================
@@ -35,7 +35,7 @@ CREATE INDEX ix_learning_goals_user_id
 -- update_updated_at() 函数，不重复创建函数。
 
 CREATE TRIGGER trg_learning_goals_updated_at
-BEFORE UPDATE ON learning_goals
+BEFORE UPDATE ON lc_learning_goals
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
 
@@ -45,9 +45,9 @@ EXECUTE FUNCTION update_updated_at();
 -- 扩展学习目标状态约束
 -- =============================================
 
-ALTER TABLE learning_goals
+ALTER TABLE lc_learning_goals
     DROP CONSTRAINT ck_learning_goals_status_valid;
 
-ALTER TABLE learning_goals
+ALTER TABLE lc_learning_goals
     ADD CONSTRAINT ck_learning_goals_status_valid
     CHECK (status IN ('active', 'completed', 'paused'));

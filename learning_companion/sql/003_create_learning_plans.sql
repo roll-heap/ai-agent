@@ -18,14 +18,14 @@ CREATE TABLE lc_learning_plans (
 
 -- 普通索引，不声明外键
 CREATE INDEX ix_learning_plans_goal_id
-    ON learning_plans (goal_id);
+    ON lc_learning_plans (goal_id);
 
 CREATE INDEX ix_learning_plans_user_id
-    ON learning_plans (user_id);
+    ON lc_learning_plans (user_id);
 
 -- 更新时间触发器复用 001 中的 update_updated_at()
 CREATE TRIGGER trg_learning_plans_updated_at
-BEFORE UPDATE ON learning_plans
+BEFORE UPDATE ON lc_learning_plans
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
 
@@ -55,4 +55,4 @@ CREATE TABLE lc_learning_plan_stages (
 
 -- 普通索引，不声明外键
 CREATE INDEX ix_learning_plan_stages_plan_id
-    ON learning_plan_stages (plan_id);
+    ON lc_learning_plan_stages (plan_id);

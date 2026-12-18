@@ -27,7 +27,7 @@ CREATE TABLE lc_conversations (
 -- =============================================
 
 CREATE INDEX ix_conversations_user_id
-    ON conversations (user_id);
+    ON lc_conversations (user_id);
 
 
 -- =============================================
@@ -48,6 +48,6 @@ $$ LANGUAGE plpgsql;
 -- =============================================
 
 CREATE TRIGGER trg_conversations_updated_at
-BEFORE UPDATE ON conversations
+BEFORE UPDATE ON lc_conversations
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
