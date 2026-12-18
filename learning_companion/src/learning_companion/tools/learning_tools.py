@@ -1,13 +1,16 @@
 from datetime import date
-from typing import Annotated, cast, Generic, TypeVar
+from typing import Annotated, cast, Generic, TypeVar, Literal
 from uuid import UUID
 
 from langchain_core.tools import tool
 from langgraph.prebuilt import ToolRuntime
+from loguru import logger
 from pydantic import Field, BaseModel
 
 from learning_companion.agent.context import ToolContext
 from learning_companion.services.learning.learning_service import LearningService
+
+LearningGoalStatus = Literal["active", "completed", "paused"]
 
 T = TypeVar("T")
 
@@ -95,4 +98,55 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
         # exclude_none序列化时是否排除None值到json中
         return ToolResponse[list[LearningGoalData]](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
+@tool("update_learning_goal")
+async def update_learning_goal(
+runtime: ToolRuntime,
+    goal_id: Annotated[UUID, Field(description="需要修改的学习目标 UUID"),],
+    title: Annotated[str | None, Field(description="新的学习目标名称，最多200个字符；不修改时不传"),] = None,
+    description: Annotated[str | None, Field(description="新的学习目标描述；不修改时不传，传空字符串可清空描述"),] = None,
+    target_date: Annotated[date | None, Field(description="新的计划完成日期，格式 YYYY-MM-DD；不修改时不传"),] = None,
+    status: Annotated[LearningGoalStatus | None, Field(description="目标状态：active=进行中，completed=已完成，paused=已暂停；不修改时不传"),] = None,
+) -> str:
+    """
+    更新当前用户指定的学习目标。
+    必须获得明确的目标 UUID 和用户希望修改的字段。
+    不允许修改其他用户的学习目标。
+    """
+    logger.info(f"调用update_learning_goal，开始修改学习计划："
+                f"goal_id={goal_id},title={title},description={description},target_date={target_date},status={status}")
+    context = cast(ToolContext, runtime.context)
+    user_id = context["user_id"]
+    session = context["session"]
+    learning_service = LearningService(session=session)
 
+    try:
+        goal = await learning_service.update_learning_goal(
+            goal_id=goal_id,
+            user_id=user_id,
+            title=title,
+            description=description,
+            target_date=target_date,
+            status=status,
+        )
+        logger.info(f"调用update_learning_goal，修改学习计划：goal_id={goal_id},goal是否存在：{goal is not None}")
+
+        if goal is not None:
+            return ToolResponse[LearningGoalData](
+                success=True,
+                data=LearningGoalData(
+                    id=goal.id,
+                    title=goal.title,
+                    description=goal.description,
+                    target_date=goal.target_date,
+                    status=goal.status,
+                ),
+            ).model_dump_json(exclude_none=True)
+        else:
+            logger.info("调用update_learning_goal，修改学习计划时未找到对应的学习计划")
+            return ToolResponse[LearningGoalData](success=False, error="未找到对应的学习计划").model_dump_json(exclude_none=True)
+    except ValueError as e:
+        logger.exception("调用update_learning_goal，修改学习计划时报ValueError错")
+        return ToolResponse[LearningGoalData](success=False, error=str(e),).model_dump_json(exclude_none=True)
+    except Exception as ex:
+        logger.exception("调用update_learning_goal，修改学习计划时报Exception错")
+        return ToolResponse[LearningGoalData](success=False, error=f"更新学习目标时发生异常{str(ex)}",).model_dump_json(exclude_none=True)

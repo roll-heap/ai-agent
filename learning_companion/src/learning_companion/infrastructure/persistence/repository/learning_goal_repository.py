@@ -1,4 +1,5 @@
 from datetime import date
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,3 +33,17 @@ class LearningGoalRepository:
                      .order_by(LearningGoal.created_at.desc()))
         result = await self.session.execute(statement=statement)
         return list(result.scalars().all())
+
+
+    async def update(self, goal_id:UUID, user_id:str, **fields) -> LearningGoal | None:
+        """更新置顶用户的学习目标"""
+        statement = select(LearningGoal).where(LearningGoal.id == goal_id, LearningGoal.user_id==user_id)
+        result  = await self.session.execute(statement)
+        goal = result.scalar_one_or_none()
+        if goal is None:
+            return None
+        for field, value in fields.items():
+            setattr(goal, field, value)
+        await self.session.flush()
+        await self.session.refresh(goal)
+        return goal

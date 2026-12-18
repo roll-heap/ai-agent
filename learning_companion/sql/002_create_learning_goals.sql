@@ -38,3 +38,16 @@ CREATE TRIGGER trg_learning_goals_updated_at
 BEFORE UPDATE ON learning_goals
 FOR EACH ROW
 EXECUTE FUNCTION update_updated_at();
+
+
+
+-- =============================================
+-- 扩展学习目标状态约束
+-- =============================================
+
+ALTER TABLE learning_goals
+    DROP CONSTRAINT ck_learning_goals_status_valid;
+
+ALTER TABLE learning_goals
+    ADD CONSTRAINT ck_learning_goals_status_valid
+    CHECK (status IN ('active', 'completed', 'paused'));
