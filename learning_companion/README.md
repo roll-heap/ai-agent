@@ -4,12 +4,18 @@ AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资
 
 ## 工程定位与边界
 
-本项目是本仓库**唯一有效的企业级落地工程**。仓库根目录的 `server/` 已作废，仅作为历史遗留代码和文档保留，不再继续开发或维护。不得默认复用 `server/` 的架构、代码或实现状态；如需参考其中的历史实现，必须结合本项目当前业务需求重新评估。
+本项目是本仓库**唯一有效的企业级落地工程**。根目录 `server/` 已作废，不再开发或维护；`book/` 用于书籍学习、源码分析和独立实验，不代表本项目的实现状态。
 
 ## 项目文档
 
-- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)：项目定位、架构基线、技术决策和实现状态。
-- [产品需求与总体架构设计](docs/AI_Learning_Companion_产品需求与总体架构设计.md)：六个核心业务模块、个人知识资产层、第一阶段单 Agent 架构及后续专业 Agent 演进方向。
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)：工程约束、技术基线、协作规范和文档导航。
+- [产品需求](docs/product/product-requirements.md)：产品定位、用户需求和业务领域。
+- [系统架构](docs/architecture/system-architecture.md)：总体业务架构、Agent 架构和领域模型。
+- [上下文管理](docs/architecture/context-management.md)：原始历史、Context Builder、摘要、决策记忆和 Token 预算。
+- [向量索引](docs/architecture/vector-indexing.md)：Qdrant、Embedding、Collection、Transactional Outbox 和 Worker。
+- [架构决策记录](docs/adr/README.md)：已确认的 ADR-001～ADR-010。
+- [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)：实际实现范围与用户验证结果。
+- 仓库根目录 [AGENTS.md](../AGENTS.md)：全仓库协作规范。
 
 ## 核心业务模块
 
@@ -20,20 +26,12 @@ AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资
 5. 实践指导
 6. 学习记忆
 
-六个模块是业务领域划分。第一阶段由单个 AI 学习导师 Agent 统一协调；后续结合学习进度和业务复杂度，评估逐步演进为专业 Agent。
+第一阶段由单个 AI 学习导师 Agent 统一协调；后续是否演进为专业 Agent，依据职责独立性、协作复杂度和实际收益评估。
 
-## 项目边界
+## 工程边界
 
-本项目与仓库中的 `book/` 独立管理，拥有自己的依赖、配置、运行入口和项目文档。book 中的书籍实验与独立实践可作为知识来源，但不代表本项目已经实现相同能力。
+本项目与仓库中的 `book/` 独立管理，拥有自己的依赖、配置和运行入口。书籍实验与独立实践可作为知识来源，但不代表本项目已实现相同能力。
 
-## 工程协作约束
+## 工程协作
 
-本项目遵循仓库根目录 [AGENTS.md](../AGENTS.md) 中的项目协作、技术选型、代码质量、安全、测试验证和 GitHub 变更规范。核心要求包括：
-
-- 以本项目目标分支的最新文档和实际源码作为架构与实现事实依据；
-- 未经确认，不修改已确认的业务模块、架构决策和技术方案；
-- 技术选型以实际需求为依据，不预设框架、模型、数据库或向量存储；
-- Agent 工具必须考虑权限、参数校验、执行边界、异常处理和副作用控制；
-- 关注 Prompt Injection、用户数据保护、上下文隔离、凭证管理和外部服务安全；
-- 区分设计完成、代码实现、运行成功、测试通过和业务效果达标；
-- 项目文档与代码状态保持同步，未经用户确认不扩大修改范围。
+以目标分支最新文档和实际源码作为事实依据；未经确认不修改已确认的业务模块、架构决策和技术方案；严格区分设计、实现、提交和验证状态。

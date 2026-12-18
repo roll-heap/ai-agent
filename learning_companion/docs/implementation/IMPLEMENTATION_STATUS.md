@@ -1,0 +1,48 @@
+# 实施状态
+
+> 本文集中记录实际实现、提交和用户验证情况。目标架构不代表功能已经落地。
+
+## 7. 当前实现状态
+
+> 本节是当前工程实现与验证状态的唯一集中记录。产品目标和长期规划见产品架构文档；不得根据目标架构反推实现状态。
+
+### 7.1 已实现并经用户手工验证
+
+- **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
+- **数据库基础设施**：PostgreSQL / SQLAlchemy 2.0 Async ORM 基础设施已实现。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
+- **请求级事务**：统一数据库依赖通过 `session.begin()` 管理 HTTP 请求事务，正常完成提交、异常回滚；Service / Repository 不管理事务生命周期。用户已完成数据库迁移及相关手工验证。
+- **模型接入**：通过 LangChain 统一模型工厂接入 Ollama，模型调用已验证。
+- **LangGraph 状态与执行图**：已定义 `TutorState`，使用 `messages` 和 `add_messages`；已实现包含 `agent` 与 `tools` 节点的 Tool Calling 图，通过条件边执行受控工具调用循环。
+- **Checkpointer**：使用 `langgraph-checkpoint-postgres` 的 `AsyncPostgresSaver`，通过独立 psycopg AsyncConnectionPool 管理连接；FastAPI lifespan 管理连接池生命周期，并调用 `checkpointer.setup()` 初始化其数据表。
+- **Conversation 会话管理**：会话创建、列表、详情、标题修改和归档 API 已实现；查询按 `conversation_id + user_id` 校验归属，已完成手工验证。
+- **Chat 与 Conversation 关联**：`POST /chat` 接收 `conversation_id` 和 `message`，服务端校验会话归属并读取会话对应的 `thread_id` 后调用 LangGraph；不存在或不属于当前用户返回 HTTP 404，归档会话返回 HTTP 409，拒绝额外请求字段。已完成手工验证。
+- **多轮上下文持久化与隔离**：每个 Conversation 使用独立 `thread_id`；同一会话跨请求及 FastAPI 重启后可恢复上下文，不同会话之间相互隔离，已由用户手工验证。
+- **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。工具通过 ToolContext 注入可信 `user_id` 和请求级 AsyncSession，经 LearningService / LearningGoalRepository 访问 PostgreSQL。
+- **学习目标业务规则**：列表查询按当前用户过滤并按创建时间倒序；更新按 `goal_id + user_id` 定位，只修改用户明确指定的 `title`、`description`、`target_date`、`status`。状态值为 `active`、`completed`、`paused`；仅在用户明确表达状态变更意图时修改，Agent 不得自行推断。目标不明确时先查询或澄清，不得猜测。创建、查询和更新能力（包括状态修改）已由用户手工验证。
+- **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
+- **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
+- **待确认草案生命周期管理**：已实现并注册 `cancel_pending_learning_plan`。取消时将 State 中的 `pending_learning_plan` 置为 `None`，并通过当前 `tool_call_id` 返回工具消息；没有待确认草案时返回明确提示。该工具不访问业务数据库，不会删除已创建的学习计划。用户已通过实际对话验证取消草案后无法继续确认保存，且学习目标仍保留。
+
+### 7.2 当前实现边界与未实现能力
+
+- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，已接入学习目标创建、列表查询、更新，以及学习计划草案准备、确认创建和取消草案工具。
+- Conversation 与 Chat 的基础会话管理、归属校验、会话隔离和 Checkpointer 状态恢复已实现；这不代表上下文裁剪、Token 控制和摘要压缩已实现。
+- 学习目标创建、查询和更新已实现；学习计划创建与阶段拆分、两阶段确认及待确认草案取消已实现并完成用户手工验证。
+- 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动、实践指导和学习记忆领域工具尚未实现。
+- RAG、文档导入、解析、切分、索引、知识检索和原文来源追踪尚未实现。
+- 用户长期记忆、学习轨迹和业务状态持久化尚未实现。
+- 上下文管理与压缩的核心架构设计已确认；摘要、重要决策及向量索引的持久化模型尚未设计完成，Context Builder、Token 预算管理、历史消息裁剪、摘要生成与注入 Agent 等代码尚未实现或验证。
+- 完整单 Agent 业务编排和第一阶段产品闭环尚未完成。
+
+- **向量索引基础设施与 Outbox Worker**：Qdrant 部署、Embedding Provider 抽象、Transactional Outbox 表与事件生产、独立 Worker 进程、事件领取/租约/重试/并发控制均为设计已确认，尚未实现或验证。
+
+### 7.3 当前后续专题
+
+下一专题为**上下文管理持久化模型设计**，在已确认的上下文管理架构基础上确定摘要、重要决策、知识切片及向量索引 Outbox 的数据模型。后续实现范围包括：
+- 对话历史管理；
+- Token 数量控制；
+- 历史消息裁剪；
+- 上下文摘要与压缩；
+- 将压缩后的上下文正确注入 Agent。
+
+专题范围以用户后续确认的设计方案为准。
