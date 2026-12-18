@@ -1,3 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# Python 安装工具才能正确识别 src/learning_companion 下的项目包
+[tool.setuptools.packages.find]
+where = ["src"]
+
+
 [project]
 name = "book"
 version = "0.1.0"

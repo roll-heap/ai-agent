@@ -29,16 +29,16 @@
 
 | 章节 | 当前状态 | 详细记录 |
 |---|---|---|
-| 第二章：上下文工程 | 书籍实验 2-10 的配套技术资料已整理；实验要求和结果以书籍原文及实验记录为准 | [上下文管理.md](chapter2/上下文管理.md) |
-| 第三章：用户记忆和知识库 | 主要书籍理论学习已完成：用户记忆系统（含参数化记忆）、RAG 基础（含多模态信息提取）、RAPTOR、GraphRAG、OpenViking、知识增量更新、Agentic RAG、Contextual Retrieval，以及数据集知识提取的因子发现、结构化抽取、聚类与原型分析。Advisor Agent 阶段暂缓；Per-user LoRA 外部仓库深入源码分析未开展，属于扩展研究，不影响理论学习完成状态。书籍理论学习与独立代码实践分别记录，详见第三章入口文档及专题文档 | [用户记忆和知识库.md](chapter3/用户记忆和知识库.md)，[文档导入实践.md](chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](chapter3/rag/structure_index/OpenViking总结.md) |
+| 第二章：上下文工程 | 书籍实验 2-10 的配套技术资料已整理；实验要求和结果以书籍原文及实验记录为准 | [上下文管理.md](src/book/chapter2/上下文管理.md) |
+| 第三章：用户记忆和知识库 | 主要书籍理论学习已完成：用户记忆系统（含参数化记忆）、RAG 基础（含多模态信息提取）、RAPTOR、GraphRAG、OpenViking、知识增量更新、Agentic RAG、Contextual Retrieval，以及数据集知识提取的因子发现、结构化抽取、聚类与原型分析。Advisor Agent 阶段暂缓；Per-user LoRA 外部仓库深入源码分析未开展，属于扩展研究，不影响理论学习完成状态。书籍理论学习与独立代码实践分别记录，详见第三章入口文档及专题文档 | [用户记忆和知识库.md](src/book/chapter3/用户记忆和知识库.md)，[文档导入实践.md](src/book/chapter3/rag/document_ingestion/文档导入实践.md)，[智能体化RAG总结.md](src/book/chapter3/rag/agentic_rag/智能体化RAG总结.md)，[上下文检索增强总结.md](src/book/chapter3/rag/contextual_retriever/上下文检索增强总结.md)，[OpenViking总结.md](src/book/chapter3/rag/structure_index/OpenViking总结.md) |
 
 ## 五、主要文档索引
 
 | 文档 | 职责 |
 |---|---|
-| [第二章上下文管理与压缩](chapter2/上下文管理.md) | 书籍实验 2-10 的技术说明 |
-| [第三章学习入口](chapter3/用户记忆和知识库.md) | 第三章书籍知识路线、学习进度和专题索引 |
-| [用户记忆系统](chapter3/memory/用户记忆系统.md) | 用户记忆知识、书籍实验和实践记录 |
-| [RAG 基础](chapter3/rag/RAG.md) | RAG 原理和检索算法 |
-| [检索实践](chapter3/rag/检索实践.md) | 基础检索独立实践 |
-| [文档导入实践](chapter3/rag/document_ingestion/文档导入实践.md) | 文档解析、向量存储和增量同步扩展实践 |
+| [第二章上下文管理与压缩](src/book/chapter2/上下文管理.md) | 书籍实验 2-10 的技术说明 |
+| [第三章学习入口](src/book/chapter3/用户记忆和知识库.md) | 第三章书籍知识路线、学习进度和专题索引 |
+| [用户记忆系统](src/book/chapter3/memory/用户记忆系统.md) | 用户记忆知识、书籍实验和实践记录 |
+| [RAG 基础](src/book/chapter3/rag/RAG.md) | RAG 原理和检索算法 |
+| [检索实践](src/book/chapter3/rag/检索实践.md) | 基础检索独立实践 |
+| [文档导入实践](src/book/chapter3/rag/document_ingestion/文档导入实践.md) | 文档解析、向量存储和增量同步扩展实践 |
