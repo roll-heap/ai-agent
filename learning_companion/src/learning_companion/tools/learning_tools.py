@@ -5,8 +5,8 @@ from uuid import UUID
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
-from langchain_protocol import Command
 from langgraph.prebuilt import ToolRuntime
+from langgraph.types import Command
 from loguru import logger
 from pydantic import Field, BaseModel
 

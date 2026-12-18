@@ -9,7 +9,7 @@ from learning_companion.infrastructure.persistence.database.base import Base
 
 class LearningPlan(Base):
     """学习计划"""
-    __tablename__ = "learning_plan"
+    __tablename__ = "learning_plans"
     id:Mapped[UUID]=mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     goal_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True,)
     user_id:Mapped[UUID] = mapped_column(String(128), nullable=False, index=True)
