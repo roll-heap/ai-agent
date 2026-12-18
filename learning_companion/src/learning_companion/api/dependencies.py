@@ -26,7 +26,7 @@ def get_current_user_id() -> str:
     mock用户身份
     :return:
     """
-    return "mock-user-001"
+    return "1001"
 
 CurrentUserId = Annotated[str, Depends(get_current_user_id)]
 
