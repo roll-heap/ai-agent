@@ -128,7 +128,7 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 - PostgreSQL / SQLAlchemy 基础连接设施：已实现并经用户手工验证。通过 SQLAlchemy 2.0 `create_async_engine` 创建 `AsyncEngine`，使用 psycopg 3 异步驱动，由 Engine 统一管理连接池；在 FastAPI lifespan 中创建并释放 Engine。FastAPI 数据库依赖通过 `async_sessionmaker` 创建请求级 `AsyncSession`，并使用 `session.begin()` 统一管理请求事务：请求正常完成时提交，异常时回滚，事务在 HTTP 响应发送前结束，随后关闭 Session。路由通过统一的 `DatabaseSession` 类型别名注入 Session，Service 和 Repository 不自行管理事务。`/test/database` 的 `SELECT 1` 连通性测试已验证；`/health/database` 已验证正常场景返回 HTTP 200，以及 SQL 执行异常场景返回 HTTP 503。连接池启用了 `pool_pre_ping`，用于在连接取出时检测失效连接。 请求级事务的自动提交与回滚机制已实现，尚待用户本地验证。
 - LangChain 模型接入：通过统一模型工厂接入 Ollama，模型调用已验证。
 - LangGraph 状态定义：`agent/state.py` 中已定义 `TutorState`，以 `messages` 保存消息，并使用 `add_messages` 作为状态合并器。
-- LangGraph Agent 工具调用图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model, checkpointer)`，使用 `ToolContext` 作为运行时上下文，模型绑定 `create_learning_goal` 和 `list_learning_goals` 两个学习目标工具；图包含 `agent` 与 `tools` 节点，通过 `tools_condition` 判断是否执行工具，工具执行后返回 `agent` 生成最终回答，并编译时绑定 PostgreSQL Checkpointer。
+- LangGraph Agent 工具调用图：`agent/graph.py` 中已实现 `build_tutor_graph(chat_model, checkpointer)`，使用 `ToolContext` 作为运行时上下文，模型绑定 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal` 三个学习目标工具；图包含 `agent` 与 `tools` 节点，通过 `tools_condition` 判断是否执行工具，工具执行后返回 `agent` 生成最终回答，并编译时绑定 PostgreSQL Checkpointer。
 - LangGraph Checkpointer：使用 `langgraph-checkpoint-postgres` 提供的 `AsyncPostgresSaver`；通过独立的 psycopg `AsyncConnectionPool` 连接 PostgreSQL，与 SQLAlchemy `AsyncEngine` 分开管理连接池。FastAPI lifespan 负责创建、打开和释放连接池，并在启动时调用 `checkpointer.setup()` 初始化 Checkpointer 自己管理的数据表。
 - Conversation 会话管理 API：已实现会话创建、列表、详情、标题修改和归档接口；会话查询按 `conversation_id + user_id` 校验归属，用户已完成手工验证。
 - FastAPI 对话接口：`api/routes/chat.py` 中的 `POST /chat` 已关联 Conversation；请求接收 `conversation_id` 和 `message`，服务端按当前用户校验会话归属，从数据库读取该会话的 `thread_id` 后调用 LangGraph，并返回模型响应。不存在或不属于当前用户的会话返回 HTTP 404，归档会话返回 HTTP 409；请求拒绝额外字段。用户已完成手工验证。
@@ -137,10 +137,11 @@ Session 对话历史、用户长期记忆、业务状态和知识检索结果不
 
 ### 当前实现边界
 
-- 当前图包含 `agent` 模型调用节点和 `tools` 工具执行节点，通过条件边实现受控的 Tool Calling 循环；目前接入 `create_learning_goal` 和 `list_learning_goals` 两个学习目标工具，尚未形成六个领域完整的工具集。
+- 当前图包含 `agent` 模型调用节点和 `tools` 工具执行节点，通过条件边实现受控的 Tool Calling 循环；目前接入 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal` 三个学习目标工具，尚未形成六个领域完整的工具集。
 - 当前接口每次请求只传入本次用户消息；跨请求的多轮上下文由 LangGraph Checkpointer 根据 `thread_id` 恢复。
 - Chat 接口已不再使用固定 `thread_id`：每次请求根据 `conversation_id + 当前 user_id` 查询 Conversation，并使用数据库记录中的 `thread_id`。会话归属校验、会话上下文隔离和归档会话禁止继续对话均已实现并经用户手工验证。
-- Tool Calling 已实现学习目标创建与查询两条基础链路：Agent 可按用户明确意图调用 `create_learning_goal` 创建目标，或调用 `list_learning_goals` 查询当前用户的全部目标；两个工具均通过 `ToolContext` 注入可信 `user_id` 和请求级 `AsyncSession`，经 `LearningService` 与 `LearningGoalRepository` 访问 PostgreSQL。创建和查询能力均已由用户手工验证。查询按 `user_id` 过滤并按 `created_at` 倒序，不绑定 Conversation 或 LangGraph `thread_id`。查询工具失败时，System Prompt 要求 Agent 明确告知查询失败，不得使用历史消息替代查询结果。当前仅实现学习目标创建和列表查询，不代表六个领域 Service 或全部业务工具已完成。RAG、用户长期记忆和学习轨迹等能力仍未实现。
+- Tool Calling 已实现学习目标创建、查询和更新三条基础链路：Agent 可按用户明确意图调用 `create_learning_goal` 创建目标、`list_learning_goals` 查询当前用户的全部目标，或调用 `update_learning_goal` 更新指定目标。三个工具均通过 `ToolContext` 注入可信 `user_id` 和请求级 `AsyncSession`，经 `LearningService` 与 `LearningGoalRepository` 访问 PostgreSQL；创建、查询和更新能力均已由用户手工验证。查询按 `user_id` 过滤并按 `created_at` 倒序，不绑定 Conversation 或 LangGraph `thread_id`。更新通过 `goal_id + user_id` 定位目标，只修改用户明确指定的字段，支持 `title`、`description`、`target_date` 和 `status`；目标不明确时先查询或澄清，不得猜测。状态值为 `active`（进行中）、`completed`（已完成）和 `paused`（已暂停），只有用户明确表达状态变更意图时才允许修改，Agent 不得根据日期或上下文自行推断状态。更新工具失败时必须明确告知用户，不得使用历史消息冒充数据库操作结果。当前仅实现学习目标的创建、列表查询和更新，不代表六个领域 Service 或全部业务工具已完成。RAG、用户长期记忆和学习轨迹等能力仍未实现。
+- **待修正的源码问题：** 当前分支 `LearningGoal` ORM 的 `status` CHECK 约束字符串缺少结束单引号；该源码问题尚未修复，不应视为已解决。
 - PostgreSQL 业务数据访问已采用 SQLAlchemy 2.0 Async ORM：应用级 `AsyncEngine` 管理业务数据访问连接池，请求级 `AsyncSession` 由统一的 `DatabaseSession` 依赖创建。该依赖通过 `session.begin()` 管理整个 HTTP 请求的数据库事务，正常完成时提交，异常时回滚，并在响应发送前结束事务；Service 和 Repository 不开启、提交或回滚事务。同一请求中的多个 Service/Repository 操作共享该事务。非 HTTP 入口（例如独立后台任务）必须在其应用入口显式建立事务边界。Conversation ORM 模型、Repository 和 ConversationService 已实现。LangGraph Checkpointer 使用独立的 psycopg 异步连接池和 PostgreSQL 表持久化图状态，不经过 SQLAlchemy ORM，也不与业务数据库事务组成同一个原子事务。当前阶段不引入 Alembic。
 - 当前已完成 Conversation 基础会话管理 API，以及 Conversation 与 Chat / LangGraph Checkpointer 的关联；会话归属校验、会话间上下文隔离、同会话上下文恢复和归档限制均已实现并经用户手工验证。另已实现并验证学习目标创建 Tool Calling 基础链路，但其他领域工具、完整单 Agent 业务编排和第一阶段产品闭环仍未完成。
 
