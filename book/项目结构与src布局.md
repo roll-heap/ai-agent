@@ -25,9 +25,9 @@ book/
 
 这里需要区分三个概念：
 
-- 项目根目录：`book/`，存放项目配置和其他项目文件。
-- 源码目录：`book/src/`，用于集中放置 Python 包源码。
-- Python 包目录：`book/src/book/`，包名为 `book`。
+- 项目根目录：``，存放项目配置和其他项目文件。
+- 源码目录：`src`，用于集中放置 Python 包源码。
+- Python 包目录：`src/book`，包名为 `book`。
 
 `src` 本身只是源码目录，不是 Python 包名；真正导入的包是 `book`。
 
@@ -39,7 +39,7 @@ book/
 
 1. 创建项目根目录。
 2. 在项目根目录下创建 `src/`。
-3. 在 `src/` 下创建项目 Python 包目录，例如 `book/`。
+3. 在 `src/` 下创建项目 Python 包目录，例如 ``。
 4. 在包目录及需要作为子包的目录中按项目约定放置 `__init__.py`。
 5. 在项目根目录配置 `pyproject.toml`，告诉构建工具从 `src/` 中发现 Python 包。
 
@@ -57,7 +57,7 @@ mkdir -p src/book
 
 ### book 项目
 
-`book/pyproject.toml` 中的关键配置：
+`pyproject.toml` 中的关键配置：
 
 ```toml
 [build-system]
@@ -75,7 +75,7 @@ description = "AI Agent book learning and practice"
 
 ### learning_companion 项目
 
-`learning_companion/pyproject.toml` 中同样配置：
+`../learning_companion/pyproject.toml` 中同样配置：
 
 ```toml
 [tool.setuptools.packages.find]
@@ -141,8 +141,8 @@ PyCharm 可以将 `src/` 标记为 Sources Root。这样 IDE 能更准确地识�
 
 | 项目 | Python 包源码目录 | 项目配置 | 项目边界 |
 |---|---|---|---|
-| `book` | `book/src/book/` | `book/pyproject.toml` | 书籍学习、书籍实验和独立实践 |
-| `learning_companion` | `learning_companion/src/learning_companion/` | `learning_companion/pyproject.toml` | 唯一有效的企业级落地工程 |
+| `book` | `src/book` | `pyproject.toml` | 书籍学习、书籍实验和独立实践 |
+| `learning_companion` | `../learning_companion/src/learning_companion` | `../learning_companion/pyproject.toml` | 唯一有效的企业级落地工程 |
 
 两者可以采用相同的 Python 打包规范，但不能因此混用项目依赖、环境、配置或实现状态。书籍项目中的实验和代码不代表企业级工程已经实现对应功能。
 
