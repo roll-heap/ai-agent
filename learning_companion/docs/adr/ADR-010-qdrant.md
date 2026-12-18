@@ -9,4 +9,4 @@
 - **数据职责：** PostgreSQL 保存摘要、决策和知识切片正文及业务元数据；Qdrant 保存向量及必要检索 Payload。向量检索返回业务 ID 后回查 PostgreSQL 获取正文。
 - **权限边界：** Qdrant Payload 包含必要的用户和业务过滤字段，但 Payload 过滤不是唯一权限边界；检索结果必须回查并校验 PostgreSQL 中的用户归属和业务权限。
 - **一致性：** PostgreSQL 是权威数据源，Qdrant 是可重建索引。通过 PostgreSQL Transactional Outbox 和独立 Worker 同步索引，不假设 PostgreSQL 与 Qdrant 存在分布式事务。
-- **实现状态：** 技术与架构决策已确认，部署、Embedding Provider、Collection、数据表和索引同步尚未实现或验证。工程约束见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。
+- **实现状态：** 技术与架构决策已确认，部署、Embedding Provider、Collection、数据表和索引同步尚未实现或验证。工程约束见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。

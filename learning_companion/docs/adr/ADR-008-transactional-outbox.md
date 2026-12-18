@@ -10,4 +10,4 @@
 - **幂等与版本：** 使用稳定 Qdrant Point ID，并以 PostgreSQL 当前业务数据和版本为准，避免过期事件覆盖新版本。租约过期与外部请求迟到可能产生写入竞态，需通过版本核验及索引对账/重建最终收敛。
 - **基础设施边界：** PostgreSQL 是业务事实和事件状态的权威来源，Qdrant 是可重建索引；不额外引入 Celery、Kafka 或 Redis 作为消息中间件。
 - **适用范围：** 对话摘要、重要决策和知识切片的向量索引同步；各类数据使用独立 Qdrant Collection。
-- **实现状态：** 架构决策已确认，尚未实现或验证。具体工程约束见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“Transactional Outbox 与 Worker”章节。
+- **实现状态：** 架构决策已确认，尚未实现或验证。具体工程约束见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的“Transactional Outbox 与 Worker”章节。
