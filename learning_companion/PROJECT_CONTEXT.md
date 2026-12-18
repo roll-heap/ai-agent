@@ -76,6 +76,9 @@
 - 上下文可组合近期消息、历史摘要、重要决策、业务状态和知识检索结果。
 - 摘要增量更新并定期全量校准；重要决策独立存储。
 - Token 预算必须预留 System Prompt、工具定义、本轮消息及模型输出空间；裁剪不得破坏工具调用链。
+- Context Builder 在每次 LLM 调用前构建模型输入；重建输入不代表每轮重复全部检索，应复用有效检索结果并按需补充。
+- 上下文检索区分历史摘要/决策记忆/用户长期记忆、知识库 RAG 和业务数据查询；业务事实通过领域 Service 查询权威数据源，不以向量检索替代。
+- 检索结果注入模型前必须执行来源与权限校验；不得将大量检索正文无差别写入原始 `state["messages"]`。
 - 摘要和决策正文保存在 PostgreSQL，Qdrant 保存向量和必要 Payload；检索结果必须回查并执行权限校验。
 - 详细设计见 [上下文管理](docs/architecture/context-management.md) 和 [ADR-009](docs/adr/ADR-009-context-management.md)。
 
