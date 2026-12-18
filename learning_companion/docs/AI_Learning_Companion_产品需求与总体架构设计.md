@@ -595,6 +595,12 @@ Agentic RAG、RAPTOR、GraphRAG 和 Multi-Agent 属于后续学习与演进方�
 - **决策：** 本文只维护产品需求、目标架构和演进规划；当前实现、提交和验证状态统一维护在 `learning_companion/PROJECT_CONTEXT.md`。
 - **原因：** 避免两份文档重复记录实现进度，导致状态不一致。
 
+### ADR-007：新建 PostgreSQL 表统一使用 `lc_` 前缀
+
+- **决策：** 本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
+- **适用范围：** 后续新增的业务表及项目自行定义的基础设施表；现有表不因该决策而要求重命名。
+- **示例：** `lc_conversation_summaries`、`lc_decision_memories`、`lc_knowledge_chunks`、`lc_vector_index_outbox`。
+- **工程细则：** 见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“数据库表命名规范”章节。
 ### ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker
 
 - **决策：** 向量索引同步采用 PostgreSQL Transactional Outbox；Worker 从一开始采用独立进程部署，与 API 共用项目代码和 Docker Image，但独立启动、扩缩容及管理资源生命周期。
@@ -630,9 +636,3 @@ Agentic RAG、RAPTOR、GraphRAG 和 Multi-Agent 属于后续学习与演进方�
 - **一致性：** PostgreSQL 是权威数据源，Qdrant 是可重建索引。通过 PostgreSQL Transactional Outbox 和独立 Worker 同步索引，不假设 PostgreSQL 与 Qdrant 存在分布式事务。
 - **实现状态：** 技术与架构决策已确认，部署、Embedding Provider、Collection、数据表和索引同步尚未实现或验证。工程约束见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)。
 
-### ADR-007：新建 PostgreSQL 表统一使用 `lc_` 前缀
-
-- **决策：** 本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
-- **适用范围：** 后续新增的业务表及项目自行定义的基础设施表；现有表不因该决策而要求重命名。
-- **示例：** `lc_conversation_summaries`、`lc_decision_memories`、`lc_knowledge_chunks`、`lc_vector_index_outbox`。
-- **工程细则：** 见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“数据库表命名规范”章节。
