@@ -50,17 +50,49 @@ async def create_learning_goal(
             description=description,
             target_date=target_date
         )
+        return ToolResponse[LearningGoalData](
+            success=True,
+            data=LearningGoalData(
+                id=goal.id,
+                title=goal.title,
+                description=goal.description,
+                target_date=goal.target_date,
+                status=goal.status
+            )
+        ).model_dump_json(exclude_none=True)
     except ValueError as e:
-        # exclude_none序列化时是否拍出None值到json中
+        # exclude_none序列化时是否排除None值到json中
         return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
-    return ToolResponse[LearningGoalData](
-        success=True,
-        data=LearningGoalData(
-            id=goal.id,
-            title=goal.title,
-            description=goal.description,
-            target_date=goal.target_date,
-            status=goal.status
-        )
-    ).model_dump_json(exclude_none=True)
+
+@tool("list_learning_goals")
+async def list_learning_goals(runtime: ToolRuntime) -> str:
+    """
+    查询当前用户的全部学习目标，当用户明确询问、查看或列出自己的学习目标时调用
+    :param runtime:
+    :return:
+    """
+    # runtime.context 是 LangGraph 运行时注入的上下文，身份来源仍然是 Chat API 的可信身份依赖
+    context = cast(ToolContext, runtime.context)
+    user_id = context["user_id"]
+    session = context["session"]
+    learn_service = LearningService(session)
+    try:
+        goals = await learn_service.query_list_by_user_id(user_id=user_id)
+
+        data = [LearningGoalData(
+                    id=goal.id,
+                    title=goal.title,
+                    description=goal.description,
+                    target_date=goal.target_date,
+                    status=goal.status
+                ) for goal in goals]
+        return ToolResponse[list[LearningGoalData]](
+            success=True,
+            data=data
+        ).model_dump_json(exclude_none=True)
+    except Exception as e:
+        # exclude_none序列化时是否排除None值到json中
+        return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
+
+

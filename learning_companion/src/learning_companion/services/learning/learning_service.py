@@ -1,4 +1,5 @@
 from datetime import date
+from typing import List
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,3 +30,6 @@ class LearningService:
             description=normalized_description,
             target_date=target_date
         )
+
+    async def query_list_by_user_id(self, user_id:str) -> List[LearningGoal]:
+        return await self.repository.query_list_by_user_id(user_id=user_id)

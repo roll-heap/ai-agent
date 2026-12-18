@@ -40,12 +40,14 @@ async def chat(
     human_message = {
         "messages": [HumanMessage(content=chat_vo.message)]
     }
+    # 6、langGraph运行时上下文，在tool中可以通过此上下文获取对应的信息
+    context = {
+        "user_id":user_id,
+        "session":session
+    }
     result = await request.app.state.tutor_graph.ainvoke(
         input=human_message,
         config=config,
-        context={
-            "user_id":user_id,
-            "session":session
-        }
+        context=context
     )
     return {"response": result["messages"][-1].text}

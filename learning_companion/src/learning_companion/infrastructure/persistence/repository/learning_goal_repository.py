@@ -1,5 +1,6 @@
 from datetime import date
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learning_companion.infrastructure.persistence.database.model import LearningGoal
@@ -24,3 +25,10 @@ class LearningGoalRepository:
         # 确保数据库生成的字段已加载
         await self.session.refresh(goal)
         return goal
+
+    async def query_list_by_user_id(self, user_id:str) -> list[LearningGoal]:
+        statement = (select(LearningGoal)
+                     .where(LearningGoal.user_id == user_id)
+                     .order_by(LearningGoal.created_at.desc()))
+        result = await self.session.execute(statement=statement)
+        return list(result.scalars().all())
