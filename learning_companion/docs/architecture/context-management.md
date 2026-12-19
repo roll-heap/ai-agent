@@ -45,6 +45,78 @@
 - 失败时保留旧版本；摘要是历史压缩表示，不是业务事实权威来源。
 - 摘要应区分用户明确事实、已确认决策、当前任务背景、未完成事项和模型推断。
 
+
+
+#### 会话摘要数据模型
+
+采用“当前摘要主表 + 不可变历史版本表”的双表结构。一个 Conversation 对应一条当前摘要记录，每次成功生成摘要都新增一个历史版本，不覆盖已有版本。
+
+**1. `lc_conversation_summaries`：当前摘要表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `conversation_id` | VARCHAR(128) | 唯一；对应 LangGraph 会话标识 |
+| `current_version` | INTEGER | 当前有效版本号 |
+| `current_version_id` | UUID | 当前有效版本记录 ID |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+| `updated_at` | TIMESTAMPTZ | 最近更新时间 |
+
+该表只保存当前版本指针和摘要聚合信息，不重复保存摘要正文。通过 `conversation_id` 唯一约束保证一个 Conversation 只有一条当前摘要记录。
+
+**2. `lc_conversation_summary_versions`：摘要历史版本表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `summary_id` | UUID | 对应摘要主表 ID；普通 ID，不声明数据库外键 |
+| `version` | INTEGER | 版本号；与 `summary_id` 组成唯一约束 |
+| `summary_content` | JSONB | 结构化摘要正文 |
+| `summary_type` | VARCHAR(20) | `incremental` 或 `full` |
+| `covered_checkpoint_id` | VARCHAR(128) | 本版本摘要覆盖到的 Checkpoint 标识；具体增量游标语义待结合实际 Checkpointer API 核实 |
+| `covered_message_count` | INTEGER | 生成本版本时覆盖的消息数量，用于辅助校验和全量校准 |
+| `model_name` | VARCHAR(128) | 生成摘要使用的模型标识 |
+| `prompt_version` | VARCHAR(64) | 摘要 Prompt 版本 |
+| `created_at` | TIMESTAMPTZ | 版本创建时间 |
+
+唯一约束：`(summary_id, version)`。历史版本只追加，不原地修改。
+
+**3. 摘要正文结构**
+
+`summary_content` 使用 JSONB，初步划分为以下语义区域：
+
+- `facts`：用户明确表达且仍有效的事实；
+- `decisions`：用户明确确认的决策；
+- `task_context`：当前或近期任务背景；
+- `pending_items`：未完成事项和待处理问题；
+- `inferences`：模型推断，必须与事实分开，不得将推断自动升级为事实。
+
+字段结构可以按摘要内容演进，但必须保留事实、决策、任务状态和推断之间的语义边界。
+
+**4. 版本生成与并发控制**
+
+1. Summary Manager 读取当前摘要版本及其覆盖游标。
+2. 基于当前摘要和新增有效消息生成增量摘要；全量校准则基于 Checkpointer 原始历史重新生成。
+3. 在同一个 PostgreSQL 事务中插入新的历史版本，再更新当前摘要表的 `current_version` 与 `current_version_id`。
+4. 更新当前指针时采用乐观并发控制：以读取时的 `current_version` 作为期望值执行条件更新，并检查受影响行数；版本已变化则中止并重新读取、生成。
+5. 首次创建时由 `conversation_id` 唯一约束处理并发竞争。
+6. 任一步失败，整个事务回滚；生成或持久化失败不得影响旧的当前摘要。
+
+`current_version_id` 是便于直接定位当前版本的冗余指针。由于不使用数据库外键，Service 必须校验该版本记录存在，且其 `summary_id` 与当前摘要记录一致。
+
+**5. 历史恢复与生命周期**
+
+- 历史版本默认保留，不自动清理。
+- 恢复旧摘要时，不回退 `current_version`，而是创建一个新的版本，将选定历史版本的内容复制为新版本内容；可在后续模型/操作元数据中记录恢复来源。
+- 摘要仅作为会话历史压缩结果，不替代 Checkpointer 原始消息，也不作为业务事实权威来源。
+- 摘要不写入 Qdrant，不产生向量索引 Outbox 事件。
+- 两张表均使用 `lc_` 前缀；所有字段和表必须添加中文数据库注释；关联仅使用普通 ID，不声明数据库外键。
+
+**6. 增量游标待核实项**
+
+目前不能仅凭 Checkpoint ID 假定它足以精确区分摘要已处理和未处理的消息。实施前必须结合项目实际使用的 LangGraph Checkpointer API 与消息持久化行为，确认稳定的增量边界。若单独的 `covered_checkpoint_id` 无法表达边界，应增加消息 ID、写入序号或其他可验证游标；不得在未核实前将该字段视为完整的增量去重方案。
+
+
 ### 2.3 用户长期记忆
 
 统一由 User Memory Service 管理，包含：
@@ -198,7 +270,7 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 ## 8. 实施边界与后续专题
 
 本架构已确认，但以下内容尚待细化设计和实现：
-- 摘要、长期记忆、知识资产及 Chunk 的数据模型、字段、约束和索引；
+- 知识资产及 Chunk 的数据模型、字段、约束和索引；
 - User Memory Service、Summary Manager、Knowledge Service 的接口契约；
 - Embedding Provider、Qdrant Collection 和 Outbox Worker 的部署与实现；
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
