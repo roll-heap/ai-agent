@@ -35,6 +35,96 @@
 
 具体 Payload 字段、Point ID 规则和索引参数在数据模型与实现专题确定。
 
+
+### 3.1 用户长期记忆数据模型
+
+用户长期记忆采用“记忆主表 + 不可变历史版本表”的双表结构。主表表示一条独立记忆及其当前状态，版本表保存该记忆每次创建和修改后的完整内容。
+
+**1. `lc_user_memories`：记忆主表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `user_id` | UUID | 用户归属；所有读写必须校验 |
+| `memory_type` | VARCHAR(32) | 记忆分类，例如背景、偏好、目标、学习特点、重要决策 |
+| `memory_key` | VARCHAR(128) | 记忆业务键，用于识别同一主题的记忆 |
+| `current_version` | INTEGER | 当前有效版本号 |
+| `current_version_id` | UUID | 当前有效版本记录 ID |
+| `status` | VARCHAR(20) | `active`、`superseded` 或 `archived` |
+| `importance` | SMALLINT | 重要程度 |
+| `expires_at` | TIMESTAMPTZ | 可选的失效时间 |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+| `updated_at` | TIMESTAMPTZ | 最近更新时间 |
+
+**2. `lc_user_memory_versions`：记忆历史版本表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `memory_id` | UUID | 对应记忆主表 ID；普通 ID，不声明数据库外键 |
+| `version` | INTEGER | 版本号；与 `memory_id` 组成唯一约束 |
+| `memory_content` | JSONB | 结构化记忆正文 |
+| `source_type` | VARCHAR(32) | `explicit`、`inferred` 或 `system` |
+| `source_conversation_id` | UUID | 可空；来源会话标识 |
+| `source_message_id` | VARCHAR(128) | 可空；来源消息标识 |
+| `confidence` | NUMERIC(4,3) | 置信度 |
+| `evidence` | JSONB | 支撑该记忆的证据和来源说明 |
+| `change_reason` | VARCHAR(32) | 本次版本变化原因 |
+| `created_at` | TIMESTAMPTZ | 版本创建时间 |
+
+唯一约束：`(memory_id, version)`。版本记录创建后不可原地覆盖。
+
+**3. 记忆正文结构**
+
+`memory_content` 使用 JSONB，建议以结构化关系为基础：
+
+- `subject`：记忆主体；
+- `predicate`：主体与客体之间的关系；
+- `object`：关系指向的值或对象；
+- `description`：便于理解和检索的自然语言描述；
+- `validity.from` / `validity.to`：记忆在业务语义上的有效时间范围。
+
+不同 `memory_type` 可以增加专属扩展字段，但基础语义应保持一致。记忆内容、来源证据和有效时间必须能够区分，不能把模型生成的描述直接当作已验证事实。
+
+**4. 记忆来源与可信度规则**
+
+| `source_type` | 含义 | 处理规则 |
+|---|---|---|
+| `explicit` | 用户明确要求记住，或用户明确确认的内容 | 可作为明确表达的用户信息保存；仍需记录来源 |
+| `inferred` | Agent 根据对话内容推断出的信息 | 必须经过可信度判断和记忆策略审核；不得仅因模型生成就直接认定为事实 |
+| `system` | 系统根据学习记录等可信业务数据生成的信息 | 必须保留可追溯的业务来源，不能伪装成用户明确表达 |
+
+置信度用于表达证据强弱，不等于用户确认。检索和上下文注入必须结合来源类型、当前状态、用户归属和有效期判断。
+
+**5. 版本更新与并发控制**
+
+1. User Memory Service 根据用户归属和业务键定位记忆，读取当前版本。
+2. 创建新的完整版本记录，不覆盖旧版本正文。
+3. 在同一 PostgreSQL 事务中插入版本记录并更新主表当前版本指针、状态和更新时间。
+4. 通过 `WHERE current_version = expected_version` 实施乐观并发控制，并检查受影响行数；冲突时重新读取并处理，不允许静默覆盖。
+5. `current_version_id` 必须指向属于该 `memory_id` 的版本记录；由于不使用数据库外键，该关系由 Service 显式校验。
+6. 记忆主表与版本表更新必须处于同一个业务事务；事务边界由统一数据库依赖管理。
+
+**6. 记忆恢复、失效与彻底删除**
+
+- 恢复历史记忆时，创建一个新的版本并将选定历史内容复制为新版本；不得回退当前版本号或将指针切回旧版本。
+- 记忆失效不等于彻底删除。过期或不再适用的记忆可按策略调整有效状态，历史版本仍保留以便审计和追溯。
+- 用户要求彻底删除时，必须同时处理 PostgreSQL 权威记录和 Qdrant 对应 Point；考虑通过 Outbox 异步删除，并对删除失败进行重试和索引核对。
+- 所有查询、更新、失效和删除操作都必须校验 `user_id`，不得仅凭记忆 ID 操作用户数据。
+
+**7. Qdrant 索引映射与回查**
+
+- `ls_user_memories` 保存记忆向量及必要检索 Payload，至少能够定位 `memory_id`、版本和用户范围。
+- PostgreSQL 是记忆正文、来源、状态和版本的权威来源；Qdrant 只负责语义召回。
+- 检索命中后必须回查 PostgreSQL 当前记录及当前版本，校验 `user_id`、`status`、版本、有效期和来源；不得直接将 Qdrant Payload 中的记忆正文作为可信事实注入模型。
+- 记忆创建、更新和删除所需的向量索引操作，通过 Transactional Outbox + 独立 Worker 同步；索引失败可重试、对账和重建。
+- 稳定 Point ID、Payload 的最终字段和索引策略在 Outbox 事件模型与具体实现设计阶段进一步确定。
+
+**8. 数据库约束**
+
+两张表均使用 `lc_` 前缀；表和所有字段必须添加中文数据库注释。关联仅使用普通 ID，不声明数据库外键，也不使用 ORM 自动关系或级联配置。
+
+
 ## 4. Transactional Outbox 与 Worker
 
 PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知识 Chunk，其业务数据与 Outbox 事件必须在同一个 PostgreSQL 事务中写入。
