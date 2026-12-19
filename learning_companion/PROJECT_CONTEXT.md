@@ -16,7 +16,7 @@
 - LangGraph 是唯一 Agent 执行与状态编排框架；LangChain 提供模型、Prompt、Tool、Retriever 等组件。
 - 技术栈：Python 3.14、FastAPI、LangChain、LangGraph、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
 - 本地模型服务首选 Ollama。
-- Qdrant 已确定为统一向量数据库；Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
+- Qdrant 已确定为统一向量数据库；项目自建 Collection 统一使用 `ls_` 前缀。当前规划包括 `ls_conversation_summaries`、`ls_decision_memories`、`ls_knowledge_chunks` 和 `ls_user_memories`；Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - 详细设计见 [系统架构](docs/architecture/system-architecture.md)、[上下文管理](docs/architecture/context-management.md) 和 [向量索引](docs/architecture/vector-indexing.md)。
 
 ## 3. 核心工程约束
@@ -72,6 +72,8 @@
 
 ### 3.7 上下文管理
 
+- Qdrant Collection 命名统一使用 `ls_` 前缀：`ls_conversation_summaries`、`ls_decision_memories`、`ls_knowledge_chunks`、`ls_user_memories`。所有配置、代码常量、Outbox 索引同步目标均使用完整 Collection 名称。
+
 - Checkpointer 保存完整原始 Agent State；Context Builder 每轮构建模型输入，不裁剪或替换原始历史。
 - 上下文可组合近期消息、历史摘要、重要决策、业务状态和知识检索结果。
 - 摘要增量更新并定期全量校准；重要决策独立存储。
@@ -81,7 +83,9 @@
 - 检索结果注入模型前必须执行来源与权限校验；不得将大量检索正文无差别写入原始 `state["messages"]`。
 - 上下文工程按单 Agent 阶段实施，但必须保留 Multi-Agent 扩展兼容性：共享数据服务、会话级隔离、Agent 工作上下文独立管理，以及任务上下文的受控传递。
 - 不默认共享 Agent 内部状态；跨 Agent 传递上下文时必须保留来源信息并执行权限校验。当前不引入多 Agent 协作框架，具体协作协议和编排机制留待后续专题设计。
-- 摘要和决策正文保存在 PostgreSQL，Qdrant 保存向量和必要 Payload；检索结果必须回查并执行权限校验。
+- 对话摘要、重要决策和用户长期记忆的正文及元数据保存在 PostgreSQL，Qdrant 保存向量和必要 Payload；PostgreSQL 是权威数据源，Qdrant 是可重建的语义检索索引。
+- 用户长期记忆采用 PostgreSQL + Qdrant 混合存储，由 User Memory Service 统一管理创建、更新、检索和失效；记忆按版本追加，旧版本标记为 `superseded`，主动失效使用 `invalidated` 状态。具体字段、约束和 Payload 结构由后续数据模型专题确定。
+- 检索结果必须回查 PostgreSQL，并执行用户归属、有效状态、版本和来源校验。
 - 详细设计见 [上下文管理](docs/architecture/context-management.md) 和 [ADR-009](docs/adr/ADR-009-context-management.md)。
 
 ## 4. 开发环境与依赖管理
