@@ -16,7 +16,7 @@
 - LangGraph 是唯一 Agent 执行与状态编排框架；LangChain 提供模型、Prompt、Tool、Retriever 等组件。
 - 技术栈：Python 3.14、FastAPI、LangChain、LangGraph、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
 - 本地模型服务首选 Ollama。
-- Qdrant 已确定为统一向量数据库；项目自建 Collection 统一使用 `ls_` 前缀。具体 Collection 划分、数量及索引对象需在新的上下文总体架构评审后确定，不将旧方案中的规划视为当前决策。Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
+- Qdrant 已确定为统一向量数据库；当前规划 `ls_user_memories` 和 `ls_knowledge_chunks` 两个 Collection，项目自建 Collection 统一使用 `ls_` 前缀。Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - 详细设计见 [系统架构](docs/architecture/system-architecture.md)、[上下文管理](docs/architecture/context-management.md) 和 [向量索引](docs/architecture/vector-indexing.md)。
 
 ## 3. 核心工程约束
@@ -72,50 +72,16 @@
 
 ### 3.7 上下文管理
 
-- **总体原则**：以《深入理解 AI Agent》第二章、第三章的知识体系为理论主线，以企业级工程要求为落地标准。书中内容用于确定上下文管理的核心问题与技术方法；企业工程设计负责补足持久化、一致性、安全、可靠性、可观测性和运维要求。
-- **书籍知识主线**：结合模型消息与工具调用上下文、KV Cache 友好的上下文组织、Prompt 与 Skills、Agent 状态管理、上下文检索增强、记忆管理和上下文压缩等内容开展设计。书籍实验与本工程实现状态严格区分。
-- **企业级落地原则**：结合实际业务选择必要的上下文来源与处理机制；明确数据权威来源、生命周期、用户隔离、权限校验、来源追溯、版本与冲突处理、故障恢复、监控和评估。
-- **基础设施约束**：保留已确认的 PostgreSQL 权威数据存储、Qdrant 向量检索基础设施、`ls_` Collection 命名规范及 PostgreSQL Transactional Outbox / 独立 Worker 的工程决策。具体哪些上下文对象需要向量索引、Collection 如何划分、数据模型与检索流程，须在新架构评审中重新确定。
-- **架构边界**：不直接沿用旧上下文方案中未经重新评审的模块划分、数据对象、Collection 清单和调用流程；不因重设计而自动废弃已有独立基础设施决策。
-- **Agent 演进**：当前仍以单 Agent 为实施基线。是否采用 Multi-Agent 以及如何隔离和传递上下文，必须由实际业务需求和后续架构评审决定，不预先引入协作框架。
-- **设计状态**：上述原则已由用户确认；新的上下文总体架构、数据模型、检索流程和实现方案尚待设计评审，不代表相关功能已经实现。
-- **文档依据**：当前原则见 [ADR-011](docs/adr/ADR-011-context-management-principles.md)；旧方案保留在 [上下文管理历史设计](docs/architecture/context-management.md)，不作为当前实施依据。企业级向量索引与同步基础设施见 [向量索引](docs/architecture/vector-indexing.md)。
-## 4. 开发环境与依赖管理
-
-- 使用 Conda 管理 Python 环境；运行时依赖写入 `pyproject.toml` 的 `[project].dependencies`。
-- 新增依赖后，在激活的 Conda 环境执行 `python -m pip install -e .`。
-- 使用 `python -m pip`；不使用 uv 管理本项目依赖或虚拟环境。
-- 本项目独立管理依赖和运行环境，不默认复用 `book/` 环境。
-
-## 5. 项目协作与变更规范
-
-1. 开始或继续专题前，核实目标分支最新提交，读取本文件、相关专题文档、配置和实际源码。
-2. 先讲清原理和业务问题，再提交完整设计方案，说明模块职责、调用链、异常处理和边界。
-3. 一个专题涉及的文件、依赖、配置、SQL 和文档内容应一次性完整交付。
-4. 用户负责代码编写和运行；助手负责方案、代码分析和调试。未经明确授权，不直接修改业务代码。
-5. 未经用户确认，不调整已确认的业务模块、架构、技术选型和业务规则。
-6. 修改 GitHub 前先读取最新内容、提出方案并等待确认；修改后重新读取核对。
-7. 文档优先融合现有内容，避免重复和冲突；未确认事项必须标明状态。
-8. 专题未完成和验证前，不擅自切换到下一专题。
-
-## 6. 状态定义
-
-- **设计已确认**：用户明确认可的产品、架构或技术方案。
-- **已实现**：代码已经完成。
-- **已提交**：代码已进入目标分支。
-- **待验证**：已实现但尚未完成实际验证。
-- **已验证**：有用户实际运行反馈或可核验执行结果。
-- **未实现 / 未开展**：尚未完成编码 / 尚未开始。
-
-不得将设计描述为实现，不得将代码已提交描述为运行成功。详细实现状态以 [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md) 为准。
-
-## 7. 项目文档导航
-
-- [README](README.md)：项目入口与文档导航。
-- [产品需求](docs/product/product-requirements.md)：产品定位、用户需求和业务领域。
-- [系统架构](docs/architecture/system-architecture.md)：总体业务与技术架构。
-- [上下文管理](docs/architecture/context-management.md)：上下文构建、摘要和决策记忆。
-- [向量索引](docs/architecture/vector-indexing.md)：Qdrant、Embedding、Collection、Outbox 与 Worker。
-- [架构决策记录](docs/adr/README.md)：ADR-001～ADR-011。
-- [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)：实际实现范围与用户验证结果。
-- 仓库根目录 [AGENTS.md](../AGENTS.md)：全仓库协作规范。
+- **总体架构**：上下文分为会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文和当前任务上下文。完整设计见 [上下文管理架构](docs/architecture/context-management.md) 与 [ADR-011](docs/adr/ADR-011-context-management-principles.md)。
+- **原始历史**：LangGraph Checkpointer 保存完整原始消息和工作流 State；不另建短期记忆表或向量索引。模型输入由 Context Builder 每次 LLM 调用前动态构建，不修改原始历史。
+- **会话摘要**：按 Conversation 存入 PostgreSQL，采用增量摘要和全量校准；不建立摘要向量 Collection。
+- **用户长期记忆**：由 User Memory Service 统一管理，重要决策作为记忆类型；PostgreSQL 保存权威正文与元数据，Qdrant `ls_user_memories` 用于语义召回。
+- **知识上下文**：知识文档和 Chunk 正文、元数据及原文定位以 PostgreSQL 为权威来源；Qdrant `ls_knowledge_chunks` 提供 Dense Retrieval。
+- **业务上下文**：学习目标、计划和进度等事实通过领域 Service 查询，不以摘要或向量检索替代。
+- **当前任务上下文**：由 LangGraph 运行时 State 管理，不无差别追加到原始消息历史。
+- **运行时流程**：Context Builder 每次模型调用前重建输入，复用有效检索结果，仅在出现信息缺口时补充检索；Token Budget Manager 负责预算、优先级和安全裁剪，必须保持工具调用链完整。
+- **权威性与安全**：PostgreSQL 是权威数据源，Qdrant 是可重建索引。所有检索结果注入前必须回查权威数据并校验用户归属、权限、有效状态、版本和来源。
+- **向量索引同步**：需要向量化的记忆和知识 Chunk 通过 PostgreSQL Transactional Outbox 与独立 Worker 同步；摘要不向量化。
+- **Agent 范围**：当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
+- **设计状态**：上下文总体架构已确认；数据模型、接口、检索参数和代码尚未完成，不得将设计确认描述为已实现。
+- **文档依据**：[上下文管理架构](docs/architecture/context-management.md)、[向量索引](docs/architecture/vector-indexing.md)、[ADR-008](docs/adr/ADR-008-transactional-outbox.md)、[ADR-010](docs/adr/ADR-010-qdrant.md)、[ADR-011](docs/adr/ADR-011-context-management-principles.md)。
