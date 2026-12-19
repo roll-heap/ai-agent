@@ -11,6 +11,7 @@ AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资
 - [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)：工程约束、技术基线、协作规范和文档导航。
 - [产品需求](docs/product/product-requirements.md)：产品定位、用户需求和业务领域。
 - [系统架构](docs/architecture/system-architecture.md)：总体业务架构、Agent 架构和领域模型。
+- [企业级能力总规划](docs/architecture/enterprise-capabilities.md)：企业级能力全景、建设阶段、依赖关系和验收目标。
 - [上下文管理](docs/architecture/context-management.md)：原始历史、Context Builder、摘要、决策记忆和 Token 预算。
 - [向量索引](docs/architecture/vector-indexing.md)：Qdrant、Embedding、Collection、Transactional Outbox 和 Worker。
 - [架构决策记录](docs/adr/README.md)：已确认的 ADR-001～ADR-010。
