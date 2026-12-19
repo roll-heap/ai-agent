@@ -16,7 +16,7 @@
 - LangGraph 是唯一 Agent 执行与状态编排框架；LangChain 提供模型、Prompt、Tool、Retriever 等组件。
 - 技术栈：Python 3.14、FastAPI、LangChain、LangGraph、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
 - 本地模型服务首选 Ollama。
-- Qdrant 已确定为统一向量数据库；项目自建 Collection 统一使用 `ls_` 前缀。当前规划包括 `ls_conversation_summaries`、`ls_decision_memories`、`ls_knowledge_chunks` 和 `ls_user_memories`；Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
+- Qdrant 已确定为统一向量数据库；项目自建 Collection 统一使用 `ls_` 前缀。具体 Collection 划分、数量及索引对象需在新的上下文总体架构评审后确定，不将旧方案中的规划视为当前决策。Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - 详细设计见 [系统架构](docs/architecture/system-architecture.md)、[上下文管理](docs/architecture/context-management.md) 和 [向量索引](docs/architecture/vector-indexing.md)。
 
 ## 3. 核心工程约束
@@ -72,22 +72,14 @@
 
 ### 3.7 上下文管理
 
-- Qdrant Collection 命名统一使用 `ls_` 前缀：`ls_conversation_summaries`、`ls_decision_memories`、`ls_knowledge_chunks`、`ls_user_memories`。所有配置、代码常量、Outbox 索引同步目标均使用完整 Collection 名称。
-
-- Checkpointer 保存完整原始 Agent State；Context Builder 每轮构建模型输入，不裁剪或替换原始历史。
-- 上下文可组合近期消息、历史摘要、重要决策、业务状态和知识检索结果。
-- 摘要增量更新并定期全量校准；重要决策独立存储。
-- Token 预算必须预留 System Prompt、工具定义、本轮消息及模型输出空间；裁剪不得破坏工具调用链。
-- Context Builder 在每次 LLM 调用前构建模型输入；重建输入不代表每轮重复全部检索，应复用有效检索结果并按需补充。
-- 上下文检索区分历史摘要/决策记忆/用户长期记忆、知识库 RAG 和业务数据查询；业务事实通过领域 Service 查询权威数据源，不以向量检索替代。
-- 检索结果注入模型前必须执行来源与权限校验；不得将大量检索正文无差别写入原始 `state["messages"]`。
-- 上下文工程按单 Agent 阶段实施，但必须保留 Multi-Agent 扩展兼容性：共享数据服务、会话级隔离、Agent 工作上下文独立管理，以及任务上下文的受控传递。
-- 不默认共享 Agent 内部状态；跨 Agent 传递上下文时必须保留来源信息并执行权限校验。当前不引入多 Agent 协作框架，具体协作协议和编排机制留待后续专题设计。
-- 对话摘要、重要决策和用户长期记忆的正文及元数据保存在 PostgreSQL，Qdrant 保存向量和必要 Payload；PostgreSQL 是权威数据源，Qdrant 是可重建的语义检索索引。
-- 用户长期记忆采用 PostgreSQL + Qdrant 混合存储，由 User Memory Service 统一管理创建、更新、检索和失效；记忆按版本追加，旧版本标记为 `superseded`，主动失效使用 `invalidated` 状态。具体字段、约束和 Payload 结构由后续数据模型专题确定。
-- 检索结果必须回查 PostgreSQL，并执行用户归属、有效状态、版本和来源校验。
-- 详细设计见 [上下文管理](docs/architecture/context-management.md) 和 [ADR-009](docs/adr/ADR-009-context-management.md)。
-
+- **总体原则**：以《深入理解 AI Agent》第二章、第三章的知识体系为理论主线，以企业级工程要求为落地标准。书中内容用于确定上下文管理的核心问题与技术方法；企业工程设计负责补足持久化、一致性、安全、可靠性、可观测性和运维要求。
+- **书籍知识主线**：结合模型消息与工具调用上下文、KV Cache 友好的上下文组织、Prompt 与 Skills、Agent 状态管理、上下文检索增强、记忆管理和上下文压缩等内容开展设计。书籍实验与本工程实现状态严格区分。
+- **企业级落地原则**：结合实际业务选择必要的上下文来源与处理机制；明确数据权威来源、生命周期、用户隔离、权限校验、来源追溯、版本与冲突处理、故障恢复、监控和评估。
+- **基础设施约束**：保留已确认的 PostgreSQL 权威数据存储、Qdrant 向量检索基础设施、`ls_` Collection 命名规范及 PostgreSQL Transactional Outbox / 独立 Worker 的工程决策。具体哪些上下文对象需要向量索引、Collection 如何划分、数据模型与检索流程，须在新架构评审中重新确定。
+- **架构边界**：不直接沿用旧上下文方案中未经重新评审的模块划分、数据对象、Collection 清单和调用流程；不因重设计而自动废弃已有独立基础设施决策。
+- **Agent 演进**：当前仍以单 Agent 为实施基线。是否采用 Multi-Agent 以及如何隔离和传递上下文，必须由实际业务需求和后续架构评审决定，不预先引入协作框架。
+- **设计状态**：上述原则已由用户确认；新的上下文总体架构、数据模型、检索流程和实现方案尚待设计评审，不代表相关功能已经实现。
+- **文档依据**：当前原则见 [ADR-011](docs/adr/ADR-011-context-management-principles.md)；旧方案保留在 [上下文管理历史设计](docs/architecture/context-management.md)，不作为当前实施依据。企业级向量索引与同步基础设施见 [向量索引](docs/architecture/vector-indexing.md)。
 ## 4. 开发环境与依赖管理
 
 - 使用 Conda 管理 Python 环境；运行时依赖写入 `pyproject.toml` 的 `[project].dependencies`。
@@ -124,6 +116,6 @@
 - [系统架构](docs/architecture/system-architecture.md)：总体业务与技术架构。
 - [上下文管理](docs/architecture/context-management.md)：上下文构建、摘要和决策记忆。
 - [向量索引](docs/architecture/vector-indexing.md)：Qdrant、Embedding、Collection、Outbox 与 Worker。
-- [架构决策记录](docs/adr/README.md)：ADR-001～ADR-010。
+- [架构决策记录](docs/adr/README.md)：ADR-001～ADR-011。
 - [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)：实际实现范围与用户验证结果。
 - 仓库根目录 [AGENTS.md](../AGENTS.md)：全仓库协作规范。

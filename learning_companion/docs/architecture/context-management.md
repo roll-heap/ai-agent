@@ -1,6 +1,8 @@
-# 上下文管理与记忆架构
+# 上下文管理与记忆架构（历史设计）
 
-> 专题设计详细来源；决策见 [ADR-009](../adr/ADR-009-context-management.md)。向量索引细节见 [向量索引架构](vector-indexing.md)。
+> **文档状态：历史方案，已被 ADR-011 取代。** 本文后续章节记录的是旧上下文架构方案，仅用于追溯此前讨论，不代表当前已确认的设计，也不得直接据此开展新功能实现。新的上下文架构将以《深入理解 AI Agent》第二章、第三章为理论主线，并以企业级工程要求为落地标准；具体方案完成重新设计和用户确认后，再更新本文主体内容。已确认的 PostgreSQL、Qdrant、Outbox 等独立基础设施决策不因本文件标记为历史而自动废弃，详见 [ADR-011](../adr/ADR-011-context-management-principles.md)。
+
+> 以下内容为旧专题设计记录，不作为当前设计依据。原决策见 [ADR-009](../adr/ADR-009-context-management.md)；当前原则见 [ADR-011](../adr/ADR-011-context-management-principles.md)。向量基础设施细节见 [向量索引架构](vector-indexing.md)。
 
 ## 7. 上下文、记忆与学习状态架构
 
