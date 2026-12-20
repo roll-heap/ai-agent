@@ -56,13 +56,13 @@
 | 字段 | 建议类型 | 约束与说明 |
 |---|---|---|
 | `id` | UUID | 主键 |
-| `conversation_id` | VARCHAR(128) | 唯一；对应 LangGraph 会话标识 |
+| `conversation_id` | UUID | 唯一；对应 `lc_conversations.id`，即业务 Conversation ID |
 | `current_version` | INTEGER | 当前有效版本号 |
 | `current_version_id` | UUID | 当前有效版本记录 ID |
 | `created_at` | TIMESTAMPTZ | 创建时间 |
 | `updated_at` | TIMESTAMPTZ | 最近更新时间 |
 
-该表只保存当前版本指针和摘要聚合信息，不重复保存摘要正文。通过 `conversation_id` 唯一约束保证一个 Conversation 只有一条当前摘要记录。
+该表只保存当前版本指针和摘要聚合信息，不重复保存摘要正文。`conversation_id` 使用 UUID，与 `lc_conversations.id` 类型一致；通过唯一约束保证一个业务 Conversation 只有一条当前摘要记录。它不是 LangGraph `thread_id`。读取原始会话 State 时，先用 `conversation_id` 查询 `lc_conversations`，再使用该记录的 `thread_id` 定位 Checkpointer。
 
 **2. `lc_conversation_summary_versions`：摘要历史版本表**
 
@@ -117,7 +117,7 @@
 已结合当前工程源码确认以下设计：
 
 - 当前工程使用 `langgraph-checkpoint-postgres` 的 `AsyncPostgresSaver`，并将其作为 Graph Checkpointer；`TutorState.messages` 使用 LangGraph 的 `add_messages` reducer。
-- 业务会话模型 `lc_conversations` 同时具有 `id` 和 `thread_id`，二者是不同字段。摘要通过 `conversation_id` 关联业务会话，再由会话记录中的 `thread_id` 定位 Checkpointer 中的原始会话 State。
+- 业务会话模型 `lc_conversations` 同时具有 `id UUID` 和 `thread_id UUID`，二者是不同字段。摘要表 `conversation_id UUID` 关联 `lc_conversations.id`；读取 Checkpointer 原始 State 时，先查询业务会话记录，再使用其 `thread_id`。不得混用业务 Conversation ID 与 LangGraph Thread ID。
 - `covered_checkpoint_id` 记录生成该摘要版本时实际采用的 Checkpoint 快照标识。它用于定位摘要处理基准快照，不代表单条消息 ID，也不应解释为完整消息列表。
 - 增量摘要以“上次摘要基准快照”和“本次待处理的当前快照”之间的消息 State 差异为处理依据。比较时不能只比较消息数量或消息 ID：`add_messages` 允许相同 ID 的消息被更新，因此还要识别同一消息 ID 对应内容的变化。
 - 不在摘要版本表中保存完整消息 ID 列表，也不额外增加 `covered_message_id` 字段。保留 `covered_message_count` 作为辅助校验信息，不将其作为增量游标。
@@ -126,7 +126,7 @@
 
 **实现前验证约束**
 
-当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer；尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。上述设计确认不代表摘要功能已经实现。
+当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer，以及 `lc_conversations.id` / `thread_id` 的实际类型；摘要表 `conversation_id` 应为 UUID。尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。上述设计确认不代表摘要功能已经实现。
 
 
 ### 2.3 用户长期记忆
