@@ -47,10 +47,10 @@
 | `id` | UUID | 主键 |
 | `user_id` | VARCHAR(128) | 用户归属；与现有 `lc_conversations.user_id` 类型保持一致；所有读写必须校验 |
 | `memory_type` | VARCHAR(32) | 记忆分类，例如背景、偏好、目标、学习特点、重要决策 |
-| `memory_key` | VARCHAR(128) | 记忆业务键，用于识别同一主题的记忆 |
-| `current_version` | INTEGER | 当前有效版本号 |
+| `memory_key` | VARCHAR(128) | 记忆业务键，用于识别同一主题的记忆；与 `user_id`、`memory_type` 组成唯一约束 |
+| `current_version` | INTEGER | 当前有效版本号，必须大于 0 |
 | `current_version_id` | UUID | 当前有效版本记录 ID |
-| `status` | VARCHAR(20) | `active`、`superseded`、`archived` 或 `deleting`；`deleting` 表示已阻断正常检索、等待外部索引清理 |
+| `status` | VARCHAR(20) | `active`、`archived` 或 `deleting`；仅描述整条记忆的生命周期，`deleting` 表示已阻断正常检索、等待外部索引清理 |
 | `importance` | SMALLINT | 重要程度 |
 | `expires_at` | TIMESTAMPTZ | 可选的失效时间 |
 | `created_at` | TIMESTAMPTZ | 创建时间 |
@@ -62,17 +62,17 @@
 |---|---|---|
 | `id` | UUID | 主键 |
 | `memory_id` | UUID | 对应记忆主表 ID；普通 ID，不声明数据库外键 |
-| `version` | INTEGER | 版本号；与 `memory_id` 组成唯一约束 |
+| `version` | INTEGER | 版本号；必须大于 0，与 `memory_id` 组成唯一约束 |
 | `memory_content` | JSONB | 结构化记忆正文 |
 | `source_type` | VARCHAR(32) | `explicit`、`inferred` 或 `system` |
 | `source_conversation_id` | UUID | 可空；来源会话标识 |
 | `source_message_id` | VARCHAR(128) | 可空；来源消息标识 |
-| `confidence` | NUMERIC(4,3) | 置信度 |
+| `confidence` | NUMERIC(4,3) | 置信度，取值范围为 0～1 |
 | `evidence` | JSONB | 支撑该记忆的证据和来源说明 |
 | `change_reason` | VARCHAR(32) | 本次版本变化原因 |
 | `created_at` | TIMESTAMPTZ | 版本创建时间 |
 
-唯一约束：`(memory_id, version)`。版本记录创建后不可原地覆盖。
+唯一约束：`(memory_id, version)`。版本记录创建后不可原地覆盖；版本表不设置 `status` 字段，历史版本通过主表当前版本指针识别。记忆主表另设唯一约束 `UNIQUE (user_id, memory_type, memory_key)`。`importance` 必须设置明确的数值范围 CHECK；具体范围在 DDL 定稿时确定。
 
 **3. 记忆正文结构**
 
@@ -102,13 +102,13 @@
 2. 创建新的完整版本记录，不覆盖旧版本正文。
 3. 在同一 PostgreSQL 事务中插入版本记录并更新主表当前版本指针、状态和更新时间。
 4. 通过 `WHERE current_version = expected_version` 实施乐观并发控制，并检查受影响行数；冲突时重新读取并处理，不允许静默覆盖。
-5. `current_version_id` 必须指向属于该 `memory_id` 的版本记录；由于不使用数据库外键，该关系由 Service 显式校验。
+5. `current_version_id` 必须指向属于该 `memory_id` 的版本记录；由于不使用数据库外键，该关系由 Service 显式校验。主表 `current_version > 0`，版本表 `version > 0`，`confidence` 必须在 0～1 之间。
 6. 记忆主表与版本表更新必须处于同一个业务事务；事务边界由统一数据库依赖管理。
 
 **6. 记忆恢复、失效与彻底删除**
 
 - 恢复历史记忆时，创建一个新的版本并将选定历史内容复制为新版本；不得回退当前版本号或将指针切回旧版本。
-- 记忆失效不等于彻底删除。过期或不再适用的记忆可按策略调整有效状态，历史版本仍保留以便审计和追溯。
+- 记忆失效不等于彻底删除。过期或不再适用的记忆由主表生命周期状态管理，历史版本仍保持不可变并保留以便审计和追溯；不通过版本状态标记旧版本。
 - 用户要求彻底删除时，先将记忆标记为 `deleting` 并立即阻断正常检索，在同一 PostgreSQL 事务写入 Outbox 删除事件；Worker 清理该记忆所有版本对应的 Qdrant Point，确认清理成功后再物理删除 PostgreSQL 主表和版本数据。清理失败保留权威数据并重试/人工处理，不得提前物理删除。
 - 所有查询、更新、失效和删除操作都必须校验 `user_id`，不得仅凭记忆 ID 操作用户数据。
 
@@ -138,9 +138,9 @@
 | `id` | UUID | 主键 |
 | `user_id` | VARCHAR(128) | 用户归属，与现有身份字段类型一致 |
 | `title` | VARCHAR(200) | 资产标题 |
-| `asset_type` | VARCHAR(32) | 资产类型，例如 book、course、project、topic |
+| `asset_type` | VARCHAR(32) | 资产类型；当前合法值为 `book`、`course`、`project`、`topic`，通过 CHECK 约束限制 |
 | `description` | TEXT | 可空；资产说明 |
-| `status` | VARCHAR(20) | `active`、`archived`、`deleting` |
+| `status` | VARCHAR(20) | `active`、`archived`、`deleting`，通过 CHECK 约束限制 |
 | `created_at` | TIMESTAMPTZ | 创建时间 |
 | `updated_at` | TIMESTAMPTZ | 更新时间 |
 
@@ -177,13 +177,13 @@
 | `source_uri` | TEXT | 可空；外部来源 URI |
 | `content_origin` | VARCHAR(32) | `original`、`user_note`、`ai_generated`、`user_confirmed` |
 | `processing_status` | VARCHAR(20) | `pending`、`parsing`、`chunking`、`indexing`、`ready`、`failed` |
-| `parsed_structure` | JSONB | 解析后的结构化内容与目录信息 |
+| `parsed_structure` | JSONB | 结构化正文与目录信息；无文件笔记、AI 生成内容等正文直接存储于此，不另设正文列 |
 | `pipeline_version` | VARCHAR(64) | 解析/切分处理流程版本 |
 | `processing_error` | TEXT | 可空；处理失败信息 |
 | `created_at` | TIMESTAMPTZ | 版本创建时间 |
 | `processed_at` | TIMESTAMPTZ | 可空；处理完成时间 |
 
-约束：唯一 `(document_id, version)`；`version > 0`；`file_size_bytes >= 0`（非空时）；`storage_provider` 与 `storage_key` 同空或同非空。无文件的用户笔记、AI 生成内容可将文件存储字段置空，通过 `content_origin` 与正文/解析结构表达来源。
+约束：唯一 `(document_id, version)`；`version > 0`；`file_size_bytes >= 0`（非空时）；`storage_provider` 与 `storage_key` 同空或同非空。`content_origin` 限定为 `original`、`user_note`、`ai_generated`、`user_confirmed`；`processing_status` 限定为 `pending`、`parsing`、`chunking`、`indexing`、`ready`、`failed`，均通过 CHECK 约束限制。原始文件相关字段仅在存在原始文件时使用；无文件内容直接存入 `parsed_structure`，其中同时承载结构化正文和目录信息，不新增独立正文列。
 
 处理规则：源文件未变化但解析或切分策略变化时，可创建新文档版本。新版本处理期间旧版本继续可检索；只有解析、切分和向量索引均完成后才切换 Document 当前版本指针。版本状态描述处理流程，不额外使用 `superseded`；是否当前由 Document 指针决定。
 
@@ -209,7 +209,8 @@
 
 - 所有用户数据操作沿 Asset → Document → DocumentVersion → Chunk 显式回查并校验 Asset.user_id；不使用数据库外键或 ORM 自动级联。
 - 归档将资产或文档标记为 `archived`，停止正常检索但保留历史版本、Chunk 和文件；恢复后可重新启用。
-- 彻底删除采用统一流程：先将 Asset/Document 标记为 `deleting` 并立即阻断检索；在同一事务写入 Outbox 清理事件；Worker 清理对应 Qdrant Point 和文件存储；确认所有外部资源清理成功后，再物理删除 PostgreSQL 中的 Chunk、版本、文档和资产记录。
+- 彻底删除 Asset 时，先将 Asset 及其全部子 Document 标记为 `deleting` 并立即阻断检索；在同一事务中为每个 Document 创建一个 `knowledge.index.delete` Outbox 事件，事件仍以 Document 为聚合对象，不新增 Asset 级事件类型。
+- Worker 按 Document 清理对应的全部 Qdrant Point 和原始文件。只有全部 Document 的外部清理事件成功后，才按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据。
 - 删除期间保留 PostgreSQL 权威记录和定位信息，确保 Worker 能完成清理；任何外部清理失败都不得提前物理删除。
 - Qdrant 命中后回查 PostgreSQL，校验用户归属、Asset/Document 状态、Document 当前版本 ID，以及 Chunk 与 DocumentVersion 的关系；不属于当前有效版本或状态不可检索时不得注入模型。
 - Chunk 数据与对应 Outbox 事件必须在同一 PostgreSQL 事务写入。
@@ -253,8 +254,9 @@
 约束与索引：
 - `idempotency_key` 建立唯一约束；不对 `aggregate_type + aggregate_id + aggregate_version + event_type` 建立全局唯一约束，因为同一版本可能存在合法的重新索引、重建或删除后重建操作。
 - 同一逻辑请求重试必须复用原 `idempotency_key`；新的独立重建/修复操作使用新的幂等键。业务层负责生成并持久化该键。
-- `attempt_count >= 0`、`aggregate_version > 0`。
-- `status = processing` 时必须具有有效的 `locked_until`、`lease_token` 和 `worker_id`；非 processing 状态不得保留有效处理权。
+- `attempt_count` 必须在 0～8 之间；`aggregate_version > 0`。
+- `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；`status != processing` 时三者必须全部为空。该组合通过 CHECK 约束保证。
+- Worker 完成、失败或释放任务时清理租约字段；租约过期后重新领取会生成新的 `lease_token`，旧 Worker 的状态更新必须因令牌不匹配而被拒绝。
 - 索引：`(status, available_at, created_at)`、`(aggregate_type, aggregate_id, aggregate_version)`、`(status, locked_until)`。
 - 表和字段必须添加中文数据库 COMMENT；不声明数据库外键。
 
@@ -294,7 +296,7 @@ PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知�
 1. API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动，独立管理资源生命周期。
 2. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 领取事件；领取事务快速提交，外部 Embedding / Qdrant 调用期间不持有数据库行锁。
 3. 事件状态包括 `pending`、`processing`、`completed`、`failed`、`superseded`。
-4. 使用租约、续租和唯一 `lease_token` 管理处理权；事件状态更新必须校验令牌。
+4. 使用租约、续租和唯一 `lease_token` 管理处理权；`processing` 状态下三个租约字段必须全部非空，其他状态下全部为空；事件状态更新必须校验令牌，完成、失败或释放时清理租约字段。
 5. 临时错误采用带随机抖动的指数退避，最多尝试 8 次；达到上限后进入 `failed`，保留错误信息等待人工处理。
 6. 同一业务对象按版本顺序处理；失败事件默认阻塞该对象后续版本，核验 PostgreSQL 当前版本后才可标记旧事件为 `superseded`。
 7. 使用稳定 Point ID 保证重复操作幂等；Worker 以 PostgreSQL 当前状态为准，避免过期事件覆盖新版本。

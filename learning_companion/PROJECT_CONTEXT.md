@@ -64,7 +64,7 @@
 - Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 领取事件；领取事务快速提交，外部调用期间不持有数据库行锁。
 - 事件状态包括 `pending`、`processing`、`completed`、`failed`、`superseded`。
 - 使用租约、续租和唯一 `lease_token` 管理处理权；更新事件状态必须校验令牌。
-- 临时错误采用带随机抖动的指数退避，最多尝试 8 次；失败事件保留错误信息并等待人工处理。
+- 临时错误采用带随机抖动的指数退避，`attempt_count` 限制在 0～8，最多尝试 8 次；失败事件保留错误信息并等待人工处理。`processing` 状态下 `locked_until`、`lease_token`、`worker_id` 必须全部非空，其他状态下必须全部为空；状态更新必须校验 `lease_token`。
 - 同一业务对象按版本顺序处理；失败事件默认阻塞该对象后续版本。核验 PostgreSQL 当前版本后，才可将旧事件标记为 `superseded`。
 - 稳定 Point ID 保证重复操作幂等。租约不能为 Qdrant 外部写入提供原子 fencing，仍需版本核验、对账和重建机制最终收敛。
 - 不引入 Celery、Kafka 或 Redis 作为消息中间件。
@@ -92,6 +92,8 @@
 - 会话摘要、用户长期记忆、知识资产/文档/Chunk 及 Outbox 的详细字段、约束和索引以 [上下文管理](docs/architecture/context-management.md) 与 [向量索引](docs/architecture/vector-indexing.md) 为准；本文件不重复维护字段清单。
 - 会话摘要 `conversation_id` 使用 UUID，关联 `lc_conversations.id`（业务 Conversation ID）；通过业务会话记录中的 `thread_id` 定位 LangGraph Checkpointer。二者不得混用。
 - 所有新表中的 `user_id` 与现有工程保持 `VARCHAR(128)`。
+- 用户记忆由主表管理生命周期状态（`active`、`archived`、`deleting`）；版本表只保存不可变历史版本，旧版本通过当前版本指针自然成为历史版本，不设置版本状态。记忆业务键唯一约束为 `(user_id, memory_type, memory_key)`。
 - 用户记忆 Point ID 按记忆 ID 与版本确定性生成，不同版本隔离；Outbox 通过唯一 `idempotency_key` 保证同一逻辑操作幂等。
-- 用户记忆和知识资产/文档彻底删除统一采用逻辑删除、Outbox 清理 Qdrant/文件存储、确认成功后物理删除 PostgreSQL 的流程。
+- 用户记忆彻底删除采用逻辑删除、Outbox 清理全部版本 Qdrant Point、确认成功后物理删除 PostgreSQL 主表和版本表。
+- 知识资产删除时，Asset 与全部子 Document 标记为 `deleting`，每个 Document 创建一个 `knowledge.index.delete` Outbox 事件；Worker 清理对应 Qdrant Point 和文件。全部外部清理成功后，按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据，不新增 Asset 级事件。
 - 上述内容均为已确认设计，不代表数据表、索引、Worker 或删除流程已经实现。

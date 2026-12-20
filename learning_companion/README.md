@@ -14,7 +14,7 @@ AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资
 - [企业级能力总规划](docs/architecture/enterprise-capabilities.md)：企业级能力全景、建设阶段、依赖关系和验收目标。
 - [上下文管理](docs/architecture/context-management.md)：原始历史、Context Builder、摘要、决策记忆和 Token 预算。
 - [向量索引](docs/architecture/vector-indexing.md)：Qdrant、Embedding、Collection、Transactional Outbox 和 Worker。
-- [架构决策记录](docs/adr/README.md)：已确认的 ADR-001～ADR-010。
+- [架构决策记录](docs/adr/README.md)：已确认的 ADR-001～ADR-011。
 - [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)：实际实现范围与用户验证结果。
 - 仓库根目录 [AGENTS.md](../AGENTS.md)：全仓库协作规范。
 
