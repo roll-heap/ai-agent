@@ -84,7 +84,7 @@
 - **权威性与安全**：PostgreSQL 是权威数据源，Qdrant 是可重建索引。所有检索结果注入前必须回查权威数据并校验用户归属、权限、有效状态、版本和来源。
 - **向量索引同步**：需要向量化的记忆和知识 Chunk 通过 PostgreSQL Transactional Outbox 与独立 Worker 同步；摘要不向量化。
 - **Agent 范围**：当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
-- **设计状态**：上下文总体架构已确认；数据模型、接口、检索参数和代码尚未完成，不得将设计确认描述为已实现。
+- **设计与数据库状态**：上下文总体架构和数据模型已确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认数据库结构验证通过。ORM、Repository、Service、接口、Qdrant、Embedding 和 Worker 尚未实现，不得将数据库结构就绪描述为应用功能已实现。
 - **文档依据**：[上下文管理架构](docs/architecture/context-management.md)、[向量索引](docs/architecture/vector-indexing.md)、[ADR-008](docs/adr/ADR-008-transactional-outbox.md)、[ADR-010](docs/adr/ADR-010-qdrant.md)、[ADR-011](docs/adr/ADR-011-context-management-principles.md)。
 
 
@@ -98,4 +98,4 @@
 - 用户记忆彻底删除采用逻辑删除、Outbox 清理全部版本 Qdrant Point、确认成功后物理删除 PostgreSQL 主表和版本表。
 - 知识资产删除时，Asset 与全部子 Document 标记为 `deleting`，每个 Document 创建一个 `knowledge.index.delete` Outbox 事件；Worker 清理对应 Qdrant Point 和文件。全部外部清理成功后，按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据，不新增 Asset 级事件。
 - 知识 Document 的 Outbox `aggregate_version` 表示该聚合对象的事件顺序；索引事件使用对应文档版本号，删除事件使用 `(current_version or 0) + 1`，即当前版本号加 1；从未创建文档版本时取 1。
-- 上述内容均为已确认设计，不代表数据表、索引、Worker 或删除流程已经实现。
+- 上述业务规则为已确认设计；九张 PostgreSQL 表结构已创建并由用户确认验证通过，但应用层持久化实现、Qdrant 索引、Worker 和删除流程尚未实现。
