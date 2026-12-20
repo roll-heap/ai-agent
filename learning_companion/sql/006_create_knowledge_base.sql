@@ -2,7 +2,7 @@
 -- 关联均使用普通 ID，不声明数据库外键；归属和版本指针由 Service 校验。
 
 CREATE TABLE lc_knowledge_assets (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     user_id VARCHAR(128) NOT NULL,
     title VARCHAR(200) NOT NULL,
     asset_type VARCHAR(32) NOT NULL,
@@ -31,7 +31,7 @@ COMMENT ON COLUMN lc_knowledge_assets.created_at IS '知识资产创建时间';
 COMMENT ON COLUMN lc_knowledge_assets.updated_at IS '知识资产最近更新时间，由业务层在更新时维护';
 
 CREATE TABLE lc_knowledge_documents (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     asset_id UUID NOT NULL,
     title VARCHAR(300) NOT NULL,
     current_version INTEGER,
@@ -64,7 +64,7 @@ COMMENT ON COLUMN lc_knowledge_documents.created_at IS '知识文档创建时间
 COMMENT ON COLUMN lc_knowledge_documents.updated_at IS '知识文档最近更新时间，由业务层在更新时维护';
 
 CREATE TABLE lc_knowledge_document_versions (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     document_id UUID NOT NULL,
     version INTEGER NOT NULL,
     original_filename VARCHAR(512),
@@ -124,7 +124,7 @@ COMMENT ON COLUMN lc_knowledge_document_versions.created_at IS '文档版本创�
 COMMENT ON COLUMN lc_knowledge_document_versions.processed_at IS '本版本最近一次处理完成时间，可为空';
 
 CREATE TABLE lc_knowledge_chunks (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     document_version_id UUID NOT NULL,
     chunk_index INTEGER NOT NULL,
     content TEXT NOT NULL,
