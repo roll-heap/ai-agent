@@ -3,7 +3,7 @@
 -- 关联均使用普通 ID，不声明数据库外键；用户归属和版本指针由 Service 校验。
 
 CREATE TABLE lc_user_memories (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     user_id VARCHAR(128) NOT NULL,
     memory_type VARCHAR(32) NOT NULL,
     memory_key VARCHAR(128) NOT NULL,
@@ -41,7 +41,7 @@ COMMENT ON COLUMN lc_user_memories.created_at IS '记忆记录创建时间';
 COMMENT ON COLUMN lc_user_memories.updated_at IS '记忆记录最近更新时间，由业务层在更新时维护';
 
 CREATE TABLE lc_user_memory_versions (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     memory_id UUID NOT NULL,
     version INTEGER NOT NULL,
     memory_content JSONB NOT NULL,
