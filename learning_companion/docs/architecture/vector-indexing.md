@@ -330,4 +330,4 @@ PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知�
 
 - 开发环境计划通过 Docker Compose 部署 Qdrant；生产环境独立部署，与应用服务分离。
 - 开发和生产环境均配置持久化存储；连接地址和 API Key 通过环境变量管理。
-- Qdrant 部署、Embedding Provider、Collection、数据表、Outbox 表及 Worker 均为设计已确认，尚未实现或验证。
+- PostgreSQL 中九张上下文管理及向量索引相关表（包括 Outbox 表）的 DDL 已执行，并由用户确认实际数据库结构验证通过。Qdrant 部署、Collection 创建、Embedding Provider、Outbox 事件生产与独立 Worker 均尚未实现或验证。
