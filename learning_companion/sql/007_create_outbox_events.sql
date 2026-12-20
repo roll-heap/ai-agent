@@ -3,7 +3,7 @@
 -- Worker 按聚合版本顺序处理；失败事件默认阻塞同一聚合的后续事件。
 
 CREATE TABLE lc_outbox_events (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     idempotency_key VARCHAR(128) NOT NULL,
     event_type VARCHAR(64) NOT NULL,
     aggregate_type VARCHAR(64) NOT NULL,
