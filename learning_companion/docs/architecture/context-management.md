@@ -73,7 +73,7 @@
 | `version` | INTEGER | 版本号；与 `summary_id` 组成唯一约束 |
 | `summary_content` | JSONB | 结构化摘要正文 |
 | `summary_type` | VARCHAR(20) | `incremental` 或 `full` |
-| `covered_checkpoint_id` | VARCHAR(128) | 本版本摘要覆盖到的 Checkpoint 标识；具体增量游标语义待结合实际 Checkpointer API 核实 |
+| `covered_checkpoint_id` | VARCHAR(128) | 本版本摘要所依据的 Checkpoint 快照标识；作为增量处理位置的快照定位依据 |
 | `covered_message_count` | INTEGER | 生成本版本时覆盖的消息数量，用于辅助校验和全量校准 |
 | `model_name` | VARCHAR(128) | 生成摘要使用的模型标识 |
 | `prompt_version` | VARCHAR(64) | 摘要 Prompt 版本 |
@@ -112,9 +112,21 @@
 - 摘要不写入 Qdrant，不产生向量索引 Outbox 事件。
 - 两张表均使用 `lc_` 前缀；所有字段和表必须添加中文数据库注释；关联仅使用普通 ID，不声明数据库外键。
 
-**6. 增量游标待核实项**
+**6. 增量摘要游标与原始消息追溯**
 
-目前不能仅凭 Checkpoint ID 假定它足以精确区分摘要已处理和未处理的消息。实施前必须结合项目实际使用的 LangGraph Checkpointer API 与消息持久化行为，确认稳定的增量边界。若单独的 `covered_checkpoint_id` 无法表达边界，应增加消息 ID、写入序号或其他可验证游标；不得在未核实前将该字段视为完整的增量去重方案。
+已结合当前工程源码确认以下设计：
+
+- 当前工程使用 `langgraph-checkpoint-postgres` 的 `AsyncPostgresSaver`，并将其作为 Graph Checkpointer；`TutorState.messages` 使用 LangGraph 的 `add_messages` reducer。
+- 业务会话模型 `lc_conversations` 同时具有 `id` 和 `thread_id`，二者是不同字段。摘要通过 `conversation_id` 关联业务会话，再由会话记录中的 `thread_id` 定位 Checkpointer 中的原始会话 State。
+- `covered_checkpoint_id` 记录生成该摘要版本时实际采用的 Checkpoint 快照标识。它用于定位摘要处理基准快照，不代表单条消息 ID，也不应解释为完整消息列表。
+- 增量摘要以“上次摘要基准快照”和“本次待处理的当前快照”之间的消息 State 差异为处理依据。比较时不能只比较消息数量或消息 ID：`add_messages` 允许相同 ID 的消息被更新，因此还要识别同一消息 ID 对应内容的变化。
+- 不在摘要版本表中保存完整消息 ID 列表，也不额外增加 `covered_message_id` 字段。保留 `covered_message_count` 作为辅助校验信息，不将其作为增量游标。
+- 生成新摘要时，必须记录本次实际处理所依据的 Checkpoint ID；摘要版本持久化成功后，才推进当前摘要指针及其覆盖位置。
+- 如果无法读取历史基准 Checkpoint、快照已被清理，或无法可靠计算消息差异，则不得盲目执行增量摘要，应触发基于可用原始历史的全量校准，或明确报告无法完成校准。
+
+**实现前验证约束**
+
+当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer；尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。上述设计确认不代表摘要功能已经实现。
 
 
 ### 2.3 用户长期记忆
