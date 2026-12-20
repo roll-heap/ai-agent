@@ -16,6 +16,7 @@
 9. **权限：** Qdrant Payload 过滤不是唯一权限边界；检索结果必须回查 PostgreSQL 校验用户归属和业务权限。
 10. **记忆删除流程：** 记忆采用“主表标记 `deleting` → Outbox 清理该记忆全部版本的 Qdrant Point → 确认成功后物理删除主表和版本表”的顺序。逻辑删除后立即阻断正常检索，清理完成前保留 PostgreSQL 权威记录。
 11. **知识资产删除：** Asset 及其全部子 Document 标记为 `deleting`，每个 Document 创建一个 `knowledge.index.delete` Outbox 事件，沿用 Document 聚合对象，不新增 Asset 级事件。Worker 清理对应 Qdrant Point 和文件；全部事件成功后，按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据。
+12. **知识删除事件版本：** Document 的 `aggregate_version` 表示该聚合对象的 Outbox 事件顺序。知识索引事件使用对应文档版本号；`knowledge.index.delete` 事件使用 `(current_version or 0) + 1`，即当前文档版本号加 1；若 Document 从未创建过版本、`current_version` 为空，则取 1。删除事件版本因此始终大于此前已发布的文档索引事件版本，并满足 `aggregate_version > 0`。
 
 ## 实施边界
 
