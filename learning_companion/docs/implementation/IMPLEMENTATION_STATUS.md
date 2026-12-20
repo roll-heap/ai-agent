@@ -31,31 +31,30 @@
 - 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动、实践指导和学习记忆领域工具尚未实现。
 - RAG、文档导入、解析、切分、索引、知识检索和原文来源追踪尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化尚未实现。
-- **上下文管理总体架构、数据模型与 PostgreSQL DDL 设计**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `ls_user_memories`；知识 Chunk 使用 `ls_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 已整理到 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，并完成全局约束与跨表流程审查；DDL 尚未在数据库执行，接口、Service、Repository 和 Worker 尚未实现或验证。
+- **上下文管理总体架构、数据模型与 PostgreSQL 数据库结构**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `ls_user_memories`；知识 Chunk 使用 `ls_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，已完成全局约束与跨表流程审查、数据库执行，并由用户确认实际数据库结构验证通过。ORM、Repository、Service、接口和 Worker 尚未实现或验证。
 - **Multi-Agent 扩展兼容性约束**：已确认上下文工程当前按单 Agent 实施，同时保留共享数据服务、会话级隔离、Agent 工作上下文独立管理和任务上下文受控传递的扩展边界。该项为架构设计约束，不代表多 Agent 协作机制已经设计、实现或验证。
 - 完整单 Agent 业务编排和第一阶段产品闭环尚未完成。
 
-- **向量索引基础设施与 Outbox Worker**：Qdrant 部署、Embedding Provider 抽象、Transactional Outbox 表与事件生产、独立 Worker 进程、事件领取/租约/重试/并发控制均为设计已确认，尚未实现或验证。
+- **向量索引基础设施与 Outbox Worker**：Transactional Outbox PostgreSQL 表结构已执行并由用户确认验证通过；Qdrant 部署、Embedding Provider 抽象、Outbox 事件生产、独立 Worker 进程、事件领取/租约/重试/并发控制尚未实现或验证。
 
 ### 7.3 当前后续专题
 
-摘要、用户长期记忆、知识资产/文档/Chunk 和 Outbox 的数据模型设计与 PostgreSQL DDL 设计、全局审查均已完成。九张表的可执行 DDL 按模块保存在 `learning_companion/sql/`，文件为：
+摘要、用户长期记忆、知识资产/文档/Chunk 和 Outbox 的数据模型设计、PostgreSQL DDL 编写与全局审查均已完成。九张表的 DDL 已执行，并由用户确认数据库结构验证通过。可执行 DDL 按模块保存在 `learning_companion/sql/`，文件为：
 
 1. `004_create_conversation_summaries.sql`
 2. `005_create_user_memories.sql`
 3. `006_create_knowledge_base.sql`
 4. `007_create_outbox_events.sql`
 
-以上 SQL 文件尚未在数据库执行；相关 ORM 模型、Repository、Service、接口和 Worker 尚未实现或验证。执行前仍需结合目标 PostgreSQL 环境确认版本及初始化顺序。当前不引入 Alembic，沿用项目 SQL 文件管理方式。
+以上 SQL 文件为数据库结构的唯一权威定义；数据库执行和结构验证已完成。相关 ORM 模型、Repository、Service、接口和 Worker 尚未实现或验证。当前不引入 Alembic，沿用项目 SQL 文件管理方式。
 
 后续实施顺序：
-1. 执行并验证 PostgreSQL DDL；
-2. 会话摘要管理；
-3. 用户长期记忆管理；
-4. 知识库导入、解析、切分、索引与检索；
-5. 上下文检索协调；
-6. Context Builder 与 Token 预算；
-7. LangGraph 调用链集成；
-8. 隔离、安全、一致性、故障恢复和检索质量验证。
+1. 会话摘要管理；
+2. 用户长期记忆管理；
+3. 知识库导入、解析、切分、索引与检索；
+4. 上下文检索协调；
+5. Context Builder 与 Token 预算；
+6. LangGraph 调用链集成；
+7. 隔离、安全、一致性、故障恢复和检索质量验证。
 
 以上为实施顺序，不代表相关功能已经实现。当前继续以单 Agent 为实施基线。
