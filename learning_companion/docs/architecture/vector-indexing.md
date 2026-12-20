@@ -66,13 +66,13 @@
 | `memory_content` | JSONB | 结构化记忆正文 |
 | `source_type` | VARCHAR(32) | `explicit`、`inferred` 或 `system` |
 | `source_conversation_id` | UUID | 可空；来源会话标识 |
-| `source_message_id` | VARCHAR(128) | 可空；来源消息标识 |
+| `source_message_id` | TEXT | 可空；来源消息标识，不人为限制消息标识长度 |
 | `confidence` | NUMERIC(4,3) | 置信度，取值范围为 0～1 |
 | `evidence` | JSONB | 支撑该记忆的证据和来源说明 |
 | `change_reason` | VARCHAR(32) | 本次版本变化原因 |
 | `created_at` | TIMESTAMPTZ | 版本创建时间 |
 
-唯一约束：`(memory_id, version)`。版本记录创建后不可原地覆盖；版本表不设置 `status` 字段，历史版本通过主表当前版本指针识别。记忆主表另设唯一约束 `UNIQUE (user_id, memory_type, memory_key)`。`importance` 必须设置明确的数值范围 CHECK；具体范围在 DDL 定稿时确定。
+唯一约束：`(memory_id, version)`。版本记录创建后不可原地覆盖；版本表不设置 `status` 字段，历史版本通过主表当前版本指针识别。记忆主表另设唯一约束 `UNIQUE (user_id, memory_type, memory_key)`。`importance` 在 DDL 中限制为 1～5。
 
 **3. 记忆正文结构**
 
@@ -261,7 +261,7 @@
 - 表和字段必须添加中文数据库 COMMENT；不声明数据库外键。
 
 事件约定：
-- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。
+- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `(current_version or 0) + 1`，即当前记忆版本号加 1。
 - 知识索引事件以 Document 为聚合对象。索引事件的 `aggregate_version` 使用对应文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
 - `aggregate_version` 表示同一 Document 聚合对象的 Outbox 事件顺序，不应简单等同于所有事件对应的文档内容版本号。`knowledge.index.delete` 删除事件的版本号统一取 `(current_version or 0) + 1`：已有当前版本时取当前文档版本号加 1；文档从未创建过版本（`current_version` 为空）时取 1。该规则保证删除事件版本号大于此前已发布的文档索引事件，并满足 `aggregate_version > 0`。
 - 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，并在同一 PostgreSQL 事务中写入 Outbox；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
@@ -323,7 +323,10 @@ PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知�
 
 第一阶段先实现基础 Dense Retrieval 和来源追溯。关键词检索、混合检索、RRF 和 Cross-Encoder Reranking 根据实际质量和性能评估后决定，不作为当前前置要求。Agentic RAG、RAPTOR、GraphRAG 不属于当前实施前置范围。
 
-## 6. 部署与实现状态
+## 6. DDL 文件与部署、实现状态
+
+- 九张上下文管理及向量索引相关表的完整 PostgreSQL DDL 统一保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
+- 本专题文档只维护数据模型、索引同步和业务处理规则，不重复维护完整 DDL。
 
 - 开发环境计划通过 Docker Compose 部署 Qdrant；生产环境独立部署，与应用服务分离。
 - 开发和生产环境均配置持久化存储；连接地址和 API Key 通过环境变量管理。
