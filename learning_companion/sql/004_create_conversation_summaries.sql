@@ -4,7 +4,7 @@
 -- 本文件不声明数据库外键，关联完整性由业务 Service 校验。
 
 CREATE TABLE lc_conversation_summaries (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     conversation_id UUID NOT NULL,
     current_version INTEGER NOT NULL,
     current_version_id UUID NOT NULL,
@@ -25,7 +25,7 @@ COMMENT ON COLUMN lc_conversation_summaries.created_at IS '摘要记录创建时
 COMMENT ON COLUMN lc_conversation_summaries.updated_at IS '摘要记录最近更新时间，由业务层在更新时维护';
 
 CREATE TABLE lc_conversation_summary_versions (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    id UUID NOT NULL,
     summary_id UUID NOT NULL,
     version INTEGER NOT NULL,
     summary_content JSONB NOT NULL,
