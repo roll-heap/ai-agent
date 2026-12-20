@@ -262,8 +262,9 @@
 
 事件约定：
 - 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。
-- 知识索引事件以 Document 为聚合对象，`aggregate_version` 使用文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
-- 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，Outbox 同事务写入；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
+- 知识索引事件以 Document 为聚合对象。索引事件的 `aggregate_version` 使用对应文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
+- `aggregate_version` 表示同一 Document 聚合对象的 Outbox 事件顺序，不应简单等同于所有事件对应的文档内容版本号。`knowledge.index.delete` 删除事件的版本号统一取 `(current_version or 0) + 1`：已有当前版本时取当前文档版本号加 1；文档从未创建过版本（`current_version` 为空）时取 1。该规则保证删除事件版本号大于此前已发布的文档索引事件，并满足 `aggregate_version > 0`。
+- 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，并在同一 PostgreSQL 事务中写入 Outbox；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
 - `event_payload` 不复制记忆或 Chunk 正文，Worker 始终回查 PostgreSQL 权威数据。
 - 同一聚合对象按版本顺序处理；失败事件默认阻塞后续版本。旧事件只有在核验当前 PostgreSQL 版本及目标索引状态后才可标记 `superseded`。
 
