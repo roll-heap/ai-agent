@@ -85,3 +85,13 @@
 - **Agent 范围**：当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
 - **设计状态**：上下文总体架构已确认；数据模型、接口、检索参数和代码尚未完成，不得将设计确认描述为已实现。
 - **文档依据**：[上下文管理架构](docs/architecture/context-management.md)、[向量索引](docs/architecture/vector-indexing.md)、[ADR-008](docs/adr/ADR-008-transactional-outbox.md)、[ADR-010](docs/adr/ADR-010-qdrant.md)、[ADR-011](docs/adr/ADR-011-context-management-principles.md)。
+
+
+### 3.8 持久化数据模型设计基线
+
+- 会话摘要、用户长期记忆、知识资产/文档/Chunk 及 Outbox 的详细字段、约束和索引以 [上下文管理](docs/architecture/context-management.md) 与 [向量索引](docs/architecture/vector-indexing.md) 为准；本文件不重复维护字段清单。
+- 会话摘要 `conversation_id` 使用 UUID，关联 `lc_conversations.id`（业务 Conversation ID）；通过业务会话记录中的 `thread_id` 定位 LangGraph Checkpointer。二者不得混用。
+- 所有新表中的 `user_id` 与现有工程保持 `VARCHAR(128)`。
+- 用户记忆 Point ID 按记忆 ID 与版本确定性生成，不同版本隔离；Outbox 通过唯一 `idempotency_key` 保证同一逻辑操作幂等。
+- 用户记忆和知识资产/文档彻底删除统一采用逻辑删除、Outbox 清理 Qdrant/文件存储、确认成功后物理删除 PostgreSQL 的流程。
+- 上述内容均为已确认设计，不代表数据表、索引、Worker 或删除流程已经实现。
