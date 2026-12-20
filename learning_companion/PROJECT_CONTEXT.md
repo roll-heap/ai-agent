@@ -96,4 +96,5 @@
 - 用户记忆 Point ID 按记忆 ID 与版本确定性生成，不同版本隔离；Outbox 通过唯一 `idempotency_key` 保证同一逻辑操作幂等。
 - 用户记忆彻底删除采用逻辑删除、Outbox 清理全部版本 Qdrant Point、确认成功后物理删除 PostgreSQL 主表和版本表。
 - 知识资产删除时，Asset 与全部子 Document 标记为 `deleting`，每个 Document 创建一个 `knowledge.index.delete` Outbox 事件；Worker 清理对应 Qdrant Point 和文件。全部外部清理成功后，按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据，不新增 Asset 级事件。
+- 知识 Document 的 Outbox `aggregate_version` 表示该聚合对象的事件顺序；索引事件使用对应文档版本号，删除事件使用 `(current_version or 0) + 1`，即当前版本号加 1；从未创建文档版本时取 1。
 - 上述内容均为已确认设计，不代表数据表、索引、Worker 或删除流程已经实现。
