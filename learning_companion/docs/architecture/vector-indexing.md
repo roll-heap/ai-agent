@@ -45,12 +45,12 @@
 | 字段 | 建议类型 | 约束与说明 |
 |---|---|---|
 | `id` | UUID | 主键 |
-| `user_id` | UUID | 用户归属；所有读写必须校验 |
+| `user_id` | VARCHAR(128) | 用户归属；与现有 `lc_conversations.user_id` 类型保持一致；所有读写必须校验 |
 | `memory_type` | VARCHAR(32) | 记忆分类，例如背景、偏好、目标、学习特点、重要决策 |
 | `memory_key` | VARCHAR(128) | 记忆业务键，用于识别同一主题的记忆 |
 | `current_version` | INTEGER | 当前有效版本号 |
 | `current_version_id` | UUID | 当前有效版本记录 ID |
-| `status` | VARCHAR(20) | `active`、`superseded` 或 `archived` |
+| `status` | VARCHAR(20) | `active`、`superseded`、`archived` 或 `deleting`；`deleting` 表示已阻断正常检索、等待外部索引清理 |
 | `importance` | SMALLINT | 重要程度 |
 | `expires_at` | TIMESTAMPTZ | 可选的失效时间 |
 | `created_at` | TIMESTAMPTZ | 创建时间 |
@@ -109,21 +109,161 @@
 
 - 恢复历史记忆时，创建一个新的版本并将选定历史内容复制为新版本；不得回退当前版本号或将指针切回旧版本。
 - 记忆失效不等于彻底删除。过期或不再适用的记忆可按策略调整有效状态，历史版本仍保留以便审计和追溯。
-- 用户要求彻底删除时，必须同时处理 PostgreSQL 权威记录和 Qdrant 对应 Point；考虑通过 Outbox 异步删除，并对删除失败进行重试和索引核对。
+- 用户要求彻底删除时，先将记忆标记为 `deleting` 并立即阻断正常检索，在同一 PostgreSQL 事务写入 Outbox 删除事件；Worker 清理该记忆所有版本对应的 Qdrant Point，确认清理成功后再物理删除 PostgreSQL 主表和版本数据。清理失败保留权威数据并重试/人工处理，不得提前物理删除。
 - 所有查询、更新、失效和删除操作都必须校验 `user_id`，不得仅凭记忆 ID 操作用户数据。
 
 **7. Qdrant 索引映射与回查**
 
-- `ls_user_memories` 保存记忆向量及必要检索 Payload，至少能够定位 `memory_id`、版本和用户范围。
+- `ls_user_memories` 保存记忆向量及必要检索 Payload，至少能够定位 `memory_id`、`version` 和 `user_id`。
+- 每个记忆版本使用独立 Point ID：采用固定命名空间下的 UUIDv5，根据 `memory_id + version` 确定性生成。不同版本不会互相覆盖；同一版本的重复 upsert 幂等。
 - PostgreSQL 是记忆正文、来源、状态和版本的权威来源；Qdrant 只负责语义召回。
 - 检索命中后必须回查 PostgreSQL 当前记录及当前版本，校验 `user_id`、`status`、版本、有效期和来源；不得直接将 Qdrant Payload 中的记忆正文作为可信事实注入模型。
 - 记忆创建、更新和删除所需的向量索引操作，通过 Transactional Outbox + 独立 Worker 同步；索引失败可重试、对账和重建。
-- 稳定 Point ID、Payload 的最终字段和索引策略在 Outbox 事件模型与具体实现设计阶段进一步确定。
+- 记忆 Point ID 规则为固定命名空间下 UUIDv5(`memory_id:version`)；删除记忆时，Worker 根据 PostgreSQL 保留的版本记录枚举并清理全部版本 Point。
 
 **8. 数据库约束**
 
 两张表均使用 `lc_` 前缀；表和所有字段必须添加中文数据库注释。关联仅使用普通 ID，不声明数据库外键，也不使用 ORM 自动关系或级联配置。
 
+
+
+### 3.2 知识资产与文档数据模型
+
+知识资产采用四层结构：Asset → Document → DocumentVersion → Chunk。PostgreSQL 保存完整正文、版本关系和原文定位；Qdrant 只保存向量及检索所需 Payload。
+
+**1. `lc_knowledge_assets`：知识资产表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `user_id` | VARCHAR(128) | 用户归属，与现有身份字段类型一致 |
+| `title` | VARCHAR(200) | 资产标题 |
+| `asset_type` | VARCHAR(32) | 资产类型，例如 book、course、project、topic |
+| `description` | TEXT | 可空；资产说明 |
+| `status` | VARCHAR(20) | `active`、`archived`、`deleting` |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+| `updated_at` | TIMESTAMPTZ | 更新时间 |
+
+索引：`(user_id, status, updated_at)`。
+
+**2. `lc_knowledge_documents`：知识文档表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `asset_id` | UUID | 所属 Asset ID；普通 ID |
+| `title` | VARCHAR(300) | 文档标题 |
+| `current_version` | INTEGER | 可空；当前版本号 |
+| `current_version_id` | UUID | 可空；当前文档版本 ID |
+| `status` | VARCHAR(20) | `active`、`archived`、`deleting` |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+| `updated_at` | TIMESTAMPTZ | 更新时间 |
+
+约束：`current_version` 与 `current_version_id` 必须同时为空或同时非空；指针必须属于当前文档，由 Service 校验。索引：`(asset_id, status, updated_at)`。
+
+**3. `lc_knowledge_document_versions`：文档版本表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `document_id` | UUID | 所属 Document ID；普通 ID |
+| `version` | INTEGER | 版本号；与 `document_id` 唯一，且大于 0 |
+| `original_filename` | VARCHAR(512) | 可空；原始文件名 |
+| `media_type` | VARCHAR(128) | 可空；媒体类型 |
+| `file_size_bytes` | BIGINT | 可空；文件大小，不得小于 0 |
+| `checksum_sha256` | VARCHAR(64) | 可空；原始文件 SHA-256 |
+| `storage_provider` | VARCHAR(32) | 可空；文件存储提供方 |
+| `storage_key` | TEXT | 可空；文件存储定位键，与 provider 同空/同非空 |
+| `source_uri` | TEXT | 可空；外部来源 URI |
+| `content_origin` | VARCHAR(32) | `original`、`user_note`、`ai_generated`、`user_confirmed` |
+| `processing_status` | VARCHAR(20) | `pending`、`parsing`、`chunking`、`indexing`、`ready`、`failed` |
+| `parsed_structure` | JSONB | 解析后的结构化内容与目录信息 |
+| `pipeline_version` | VARCHAR(64) | 解析/切分处理流程版本 |
+| `processing_error` | TEXT | 可空；处理失败信息 |
+| `created_at` | TIMESTAMPTZ | 版本创建时间 |
+| `processed_at` | TIMESTAMPTZ | 可空；处理完成时间 |
+
+约束：唯一 `(document_id, version)`；`version > 0`；`file_size_bytes >= 0`（非空时）；`storage_provider` 与 `storage_key` 同空或同非空。无文件的用户笔记、AI 生成内容可将文件存储字段置空，通过 `content_origin` 与正文/解析结构表达来源。
+
+处理规则：源文件未变化但解析或切分策略变化时，可创建新文档版本。新版本处理期间旧版本继续可检索；只有解析、切分和向量索引均完成后才切换 Document 当前版本指针。版本状态描述处理流程，不额外使用 `superseded`；是否当前由 Document 指针决定。
+
+**4. `lc_knowledge_chunks`：知识 Chunk 表**
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键，同时作为 Qdrant Point ID |
+| `document_version_id` | UUID | 所属文档版本 ID；普通 ID |
+| `chunk_index` | INTEGER | 当前版本内顺序，从 0 开始；与版本 ID 唯一 |
+| `content` | TEXT | Chunk 正文 |
+| `content_hash` | VARCHAR(64) | 正文内容哈希 |
+| `token_count` | INTEGER | 可空；Token 数量 |
+| `chunk_type` | VARCHAR(32) | Chunk 类型 |
+| `heading_path` | JSONB | 标题层级路径 |
+| `source_locator` | JSONB | 原文定位，如 PDF 页码、Markdown 标题、源码行号 |
+| `chunk_metadata` | JSONB | 其他结构化元数据 |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+
+约束：唯一 `(document_version_id, chunk_index)`；`chunk_index >= 0`；`token_count >= 0`（非空时）。不冗余保存 `document_id`，通过文档版本回查所属文档。
+
+**5. 归属校验、版本切换与删除**
+
+- 所有用户数据操作沿 Asset → Document → DocumentVersion → Chunk 显式回查并校验 Asset.user_id；不使用数据库外键或 ORM 自动级联。
+- 归档将资产或文档标记为 `archived`，停止正常检索但保留历史版本、Chunk 和文件；恢复后可重新启用。
+- 彻底删除采用统一流程：先将 Asset/Document 标记为 `deleting` 并立即阻断检索；在同一事务写入 Outbox 清理事件；Worker 清理对应 Qdrant Point 和文件存储；确认所有外部资源清理成功后，再物理删除 PostgreSQL 中的 Chunk、版本、文档和资产记录。
+- 删除期间保留 PostgreSQL 权威记录和定位信息，确保 Worker 能完成清理；任何外部清理失败都不得提前物理删除。
+- Qdrant 命中后回查 PostgreSQL，校验用户归属、Asset/Document 状态、Document 当前版本 ID，以及 Chunk 与 DocumentVersion 的关系；不属于当前有效版本或状态不可检索时不得注入模型。
+- Chunk 数据与对应 Outbox 事件必须在同一 PostgreSQL 事务写入。
+
+**6. 索引规划**
+
+- Asset：`(user_id, status, updated_at)`。
+- Document：`(asset_id, status, updated_at)`。
+- DocumentVersion：唯一 `(document_id, version)`。
+- Chunk：唯一 `(document_version_id, chunk_index)`。
+- 第一阶段不额外建立全文检索、JSONB GIN 或正文索引；先采用 Qdrant Dense Retrieval，后续按实际查询与性能数据评估。
+
+所有四张表及字段均须添加中文数据库 COMMENT；关联仅使用普通 ID，不声明外键。
+
+
+
+### 3.3 Outbox 事件数据模型
+
+采用一张通用表 `lc_outbox_events`，统一承载用户记忆和知识 Chunk 的向量索引创建、更新与删除事件。
+
+| 字段 | 建议类型 | 约束与说明 |
+|---|---|---|
+| `id` | UUID | 主键 |
+| `idempotency_key` | VARCHAR(128) | 非空唯一；由业务操作生成的稳定幂等键，同一逻辑操作重试必须复用 |
+| `event_type` | VARCHAR(64) | 如 `memory.index.upsert`、`memory.index.delete`、`knowledge.index.upsert`、`knowledge.index.delete` |
+| `aggregate_type` | VARCHAR(64) | 聚合类型，如 memory、knowledge_document |
+| `aggregate_id` | UUID | 聚合对象 ID |
+| `aggregate_version` | INTEGER | 聚合版本；必须大于 0 |
+| `event_payload` | JSONB | 事件所需定位信息，不复制业务正文 |
+| `status` | VARCHAR(20) | `pending`、`processing`、`completed`、`failed`、`superseded` |
+| `attempt_count` | INTEGER | 已尝试次数，默认 0，不得小于 0 |
+| `available_at` | TIMESTAMPTZ | 最早可领取时间 |
+| `locked_until` | TIMESTAMPTZ | 可空；当前处理租约截止时间 |
+| `lease_token` | UUID | 可空；本次处理权令牌 |
+| `worker_id` | VARCHAR(128) | 可空；当前 Worker 标识 |
+| `last_error` | TEXT | 可空；最近一次错误 |
+| `created_at` | TIMESTAMPTZ | 创建时间 |
+| `updated_at` | TIMESTAMPTZ | 更新时间 |
+| `completed_at` | TIMESTAMPTZ | 可空；完成时间 |
+
+约束与索引：
+- `idempotency_key` 建立唯一约束；不对 `aggregate_type + aggregate_id + aggregate_version + event_type` 建立全局唯一约束，因为同一版本可能存在合法的重新索引、重建或删除后重建操作。
+- 同一逻辑请求重试必须复用原 `idempotency_key`；新的独立重建/修复操作使用新的幂等键。业务层负责生成并持久化该键。
+- `attempt_count >= 0`、`aggregate_version > 0`。
+- `status = processing` 时必须具有有效的 `locked_until`、`lease_token` 和 `worker_id`；非 processing 状态不得保留有效处理权。
+- 索引：`(status, available_at, created_at)`、`(aggregate_type, aggregate_id, aggregate_version)`、`(status, locked_until)`。
+- 表和字段必须添加中文数据库 COMMENT；不声明数据库外键。
+
+事件约定：
+- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。
+- 知识索引事件以 Document 为聚合对象，`aggregate_version` 使用文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
+- 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，Outbox 同事务写入；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
+- `event_payload` 不复制记忆或 Chunk 正文，Worker 始终回查 PostgreSQL 权威数据。
+- 同一聚合对象按版本顺序处理；失败事件默认阻塞后续版本。旧事件只有在核验当前 PostgreSQL 版本及目标索引状态后才可标记 `superseded`。
 
 ## 4. Transactional Outbox 与 Worker
 
