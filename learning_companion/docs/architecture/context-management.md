@@ -1,6 +1,6 @@
 # 上下文管理架构
 
-> **设计状态：总体架构与数据模型设计已由用户确认；DDL 与工程实现尚未完成。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
+> **设计与数据库状态：总体架构与数据模型设计已由用户确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过；ORM、Repository、Service 及上下文管理功能尚未实现。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
 
 ## 1. 设计目标与原则
 
@@ -79,7 +79,7 @@
 | `prompt_version` | VARCHAR(64) | 摘要 Prompt 版本 |
 | `created_at` | TIMESTAMPTZ | 版本创建时间 |
 
-唯一约束：`(summary_id, version)`。`version > 0`，`covered_message_count >= 0`。历史版本只追加，不原地修改；DDL 阶段还须逐字段明确 NULL/NOT NULL、DEFAULT，并补齐必要 CHECK、UNIQUE 和组合约束。
+唯一约束：`(summary_id, version)`。`version > 0`，`covered_message_count >= 0`。历史版本只追加，不原地修改。字段空值、默认值及 CHECK、UNIQUE 等约束以 `learning_companion/sql/004_create_conversation_summaries.sql` 中已执行并验证的 DDL 为准。
 
 **3. 摘要正文结构**
 
@@ -289,4 +289,4 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
-所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。当前设计不代表上述代码、表结构、索引或功能已经实现。
+所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。九张相关 PostgreSQL 表已创建并由用户确认数据库结构验证通过；对应 ORM、Repository、Service、索引同步及上下文管理功能仍未实现。
