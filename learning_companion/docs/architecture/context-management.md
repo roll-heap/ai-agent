@@ -1,6 +1,6 @@
 # 上下文管理架构
 
-> **设计与数据库状态：总体架构与数据模型设计已由用户确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过；ORM、Repository、Service 及上下文管理功能尚未实现。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
+> **设计与数据库状态：总体架构与数据模型设计已由用户确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现，Chat API 已接入摘要生成调用；其他上下文管理能力仍处于设计或待实现阶段。代码存在不代表功能已经通过运行验证。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
 
 ## 1. 设计目标与原则
 
@@ -98,8 +98,8 @@
 1. Summary Manager 读取当前摘要版本及其覆盖游标。
 2. 基于当前摘要和新增有效消息生成增量摘要；全量校准则基于 Checkpointer 原始历史重新生成。
 3. 在同一个 PostgreSQL 事务中插入新的历史版本，再更新当前摘要表的 `current_version` 与 `current_version_id`。
-4. 更新当前指针时采用乐观并发控制：以读取时的 `current_version` 作为期望值执行条件更新，并检查受影响行数；版本已变化则中止并重新读取、生成。
-5. 首次创建时由 `conversation_id` 唯一约束处理并发竞争。
+4. 写入前先锁定对应的 Conversation 行，再锁定摘要主记录；将锁定后读取的摘要指针（`id`、`current_version`、`current_version_id`）与生成摘要前保存的指针快照比较。指针不一致则中止本次写入并报告并发冲突。
+5. 首次创建时同样先锁定 Conversation 行，再检查摘要主记录是否存在；`conversation_id` 唯一约束作为数据完整性保障。
 6. 任一步失败，整个事务回滚；生成或持久化失败不得影响旧的当前摘要。
 
 `current_version_id` 是便于直接定位当前版本的冗余指针。由于不使用数据库外键，Service 必须校验该版本记录存在，且其 `summary_id` 与当前摘要记录一致。
@@ -126,7 +126,34 @@
 
 **实现前验证约束**
 
-当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer，以及 `lc_conversations.id` / `thread_id` 的实际类型；摘要表 `conversation_id` 应为 UUID。尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。上述设计确认不代表摘要功能已经实现。
+当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer，以及 `lc_conversations.id` / `thread_id` 的实际类型；摘要表 `conversation_id` 应为 UUID。尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。摘要模块当前实现状态（以代码为准，运行效果仍待验证）：
+- 已实现摘要主表与不可变历史版本表 ORM。
+- 已实现摘要 Repository，包括摘要读取、当前版本读取、行锁、版本创建和当前版本指针更新。
+- 已实现 ConversationSummaryService，支持首次全量摘要、增量摘要、消息新增/更新/删除差异识别、历史 Checkpoint 基准读取、全量校准路径、摘要版本追加及并发冲突检测。
+- Chat API 已在 Agent 执行后调用摘要 Service，并捕获、记录摘要调用异常。
+- 尚未实现定期全量校准调度；摘要功能的端到端运行结果及异常场景仍待验证。
+
+实现调用链：
+```text
+Chat API
+   │
+   ▼
+LangGraph Agent 执行并读取最新 State
+   │
+   ▼
+ConversationSummaryService.summarize()
+   ├─ 校验 Conversation 与用户归属
+   ├─ 读取最新 Checkpoint
+   ├─ 读取当前摘要及历史基准 Checkpoint
+   ├─ 识别消息变化并生成全量/增量摘要
+   ├─ 锁定 Conversation 和摘要主记录，检查版本指针
+   ├─ 创建不可变摘要版本
+   └─ 更新当前摘要版本指针
+```
+
+事务边界说明：摘要 Service 使用请求级 `AsyncSession`，Repository 通过 `flush()` 写入，不自行提交事务；Checkpointer 使用独立连接池，与业务 ORM 事务不构成同一个原子事务。当前阶段暂不引入 Savepoint 或独立事务隔离方案。Chat API 捕获摘要异常仅表示异常不会在该调用点继续向外传播，不代表数据库事务失败状态一定不会影响请求最终提交。
+
+上述实现状态不代表摘要功能已经通过运行验证。
 
 
 ### 2.3 用户长期记忆
@@ -289,4 +316,4 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
-所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。九张相关 PostgreSQL 表已创建并由用户确认数据库结构验证通过；对应 ORM、Repository、Service、索引同步及上下文管理功能仍未实现。
+所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。九张相关 PostgreSQL 表已创建并由用户确认数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现并接入 Chat API；用户长期记忆、知识上下文、Context Builder、Token Budget Manager、Qdrant、Embedding、索引同步及 Worker 等能力仍未实现。代码实现状态与运行验证状态必须分别记录。
