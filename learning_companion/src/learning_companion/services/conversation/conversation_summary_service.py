@@ -185,7 +185,7 @@ class ConversationSummaryService:
                 "thread_id":str(conversation.thread_id)
             }
         }
-        # 读取最新 Checkpoint，从对话开始一直到现在的记录，比如当前是第12轮，会读取从第1轮到第11轮的对话
+        # 读取最新 Checkpoint，从对话开始一直到现在的记录，比如当前是第11轮，会读取从第1轮到第11轮的对话
         latest = await self.checkpointer.aget_tuple(config)
         if latest is None:
             return None
