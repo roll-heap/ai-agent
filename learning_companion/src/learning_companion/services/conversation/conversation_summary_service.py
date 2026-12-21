@@ -27,7 +27,7 @@ class ConversationSummaryService:
         self.session=session
         self.checkpointer=checkpointer
         self.chat_model=chat_model
-        self.model_name = model_name,
+        self.model_name = model_name
         self.conversation_repository = ConversationRepository(session=session)
         self.summary_repository=ConversationSummaryRepository(session=session)
 
@@ -215,7 +215,7 @@ class ConversationSummaryService:
                 messages_to_summarize = latest_messages
             else:
                 old_messages = self._message(baseline)
-                summary_type, message_to_summarize = self._classify_changes(old_messages, latest_messages)
+                summary_type, messages_to_summarize = self._classify_changes(old_messages, latest_messages)
                 if summary_type == "unchanged":
                     return current_version
         else:

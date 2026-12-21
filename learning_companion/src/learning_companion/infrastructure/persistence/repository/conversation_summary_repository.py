@@ -13,7 +13,7 @@ class ConversationSummaryRepository:
         self.session = session
 
     async def get_summary(self, conversation_id:UUID) -> ConversationSummary | None:
-        statement = select(ConversationSummary).where(ConversationSummary.conversation_id==conversation_id).with_for_update()
+        statement = select(ConversationSummary).where(ConversationSummary.conversation_id==conversation_id)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
@@ -44,6 +44,6 @@ class ConversationSummaryRepository:
         await self.session.flush()
 
     async def lock_summary(self, conversation_id: UUID,) -> ConversationSummary | None:
-        statement = select(ConversationSummary).where(ConversationSummary.conversation_id == conversation_id).with_for_update()
+        statement = select(ConversationSummary).where(ConversationSummary.conversation_id == conversation_id).with_for_update().execution_options(populate_existing=True)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
