@@ -48,7 +48,7 @@ def get_conversation_summary_service(request:Request, session:DatabaseSession) -
         session=session,
         checkpointer=request.app.state.checkpointer,
         chat_model=request.app.state.chat_model,
-        model_name=request.app.state.settings.model_name
+        model_name=request.app.state.settings.model.model_name
     )
 
 ConversationSummaryServiceDep = Annotated[ConversationSummaryService, Depends(get_conversation_summary_service)]
