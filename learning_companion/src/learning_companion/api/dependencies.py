@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learning_companion.services.conversation.conversation_service import ConversationService
+from learning_companion.services.conversation.conversation_summary_service import ConversationSummaryService
 
 
 async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
@@ -35,4 +36,20 @@ def get_conversation_service(session: DatabaseSession) -> ConversationService:
     return ConversationService(session=session)
 
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+
+def get_conversation_summary_service(request:Request, session:DatabaseSession) -> ConversationSummaryService:
+    """
+    获取ConversationSummaryService
+    :param request:
+    :param session:
+    :return:
+    """
+    return ConversationSummaryService(
+        session=session,
+        checkpointer=request.app.state.checkpointer,
+        chat_model=request.app.state.chat_model,
+        model_name=request.app.state.settings.model_name
+    )
+
+ConversationSummaryServiceDep = Annotated[ConversationSummaryService, Depends(get_conversation_summary_service)]
 

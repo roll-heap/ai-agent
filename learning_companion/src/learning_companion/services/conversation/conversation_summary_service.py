@@ -78,12 +78,14 @@ class ConversationSummaryService:
             if message_id is None or message_id in old_map:
                 return "full", new_messages
             old_map[message_id] = self._message_content(message)
+
         for message in new_messages:
             message_id = self._message_id(message)
             if message_id is None or message_id in new_map:
                 return "full", new_messages
             new_map[message_id] = message
             new_content_map[message_id] = self._message_content(message)
+
         # 历史消息被删除，必须全量校准，不能只追加摘要
         if not set(old_map).issubset(new_map):
             return "full", new_messages
@@ -96,6 +98,7 @@ class ConversationSummaryService:
         new_ids = [self._message_id(message) for message in new_messages]
         if new_ids[:len(old_ids)] != old_ids:
             return "full", new_messages
+
         # 只有新增消息，才允许增量摘要
         added_messages = [message for message in new_messages if self._message_id(message) not in old_map]
         if not added_messages:
@@ -182,7 +185,7 @@ class ConversationSummaryService:
                 "thread_id":str(conversation.thread_id)
             }
         }
-        # 读取最新 Checkpoint
+        # 读取最新 Checkpoint，从对话开始一直到现在的记录，比如当前是第12轮，会读取从第1轮到第11轮的对话
         latest = await self.checkpointer.aget_tuple(config)
         if latest is None:
             return None
@@ -199,7 +202,7 @@ class ConversationSummaryService:
         # 保存生成摘要时的版本指针快照
         original_pointer = self._summary_pointer(summary)
         # ==================================================
-        # 第二阶段：读取历史 Checkpoint，计算消息差异
+        # 第二阶段：读取历史 Checkpoint，计算消息差异  假如current_version.covered_checkpoint_id=CP10,读取第1～10轮
         # ==================================================
         if current_version is not None:
             baseline_config:RunnableConfig={

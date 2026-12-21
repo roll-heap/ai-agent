@@ -5,7 +5,8 @@ from langchain_core.messages import HumanMessage
 from loguru import logger
 from pydantic import BaseModel, ConfigDict
 
-from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep, DatabaseSession
+from learning_companion.api.dependencies import CurrentUserId, ConversationServiceDep, DatabaseSession, \
+    ConversationSummaryServiceDep
 
 chat_route = APIRouter()
 
@@ -21,7 +22,8 @@ async def chat(
         chat_vo: ChatRequest,
         user_id: CurrentUserId,
         session: DatabaseSession,
-        conversation_service:ConversationServiceDep
+        conversation_service:ConversationServiceDep,
+        conversation_summary_service:ConversationSummaryServiceDep,
 ):
     # 1、根据会话ID和当前用户ID查询会话，校验会话归属
     conversation = await conversation_service.get_conversation(conversation_id=chat_vo.conversation_id, user_id=user_id)
@@ -48,11 +50,10 @@ async def chat(
         "user_message":chat_vo.message
     }
     graph = request.app.state.tutor_graph
-    result = await graph.ainvoke(
-        input=human_message,
-        config=config,
-        context=context
-    )
+    result = await graph.ainvoke(input=human_message, config=config, context=context)
     agent_state = await graph.aget_state(config)
-    logger.info(f"当前 pending_learning_plan: {agent_state.values.get("pending_learning_plan")}", )
+    logger.info(f"当前 pending_learning_plan: {agent_state.values.get("pending_learning_plan")}")
+
+    await conversation_summary_service.summarize(conversation_id=conversation.id, user_id=user_id)
+
     return {"response": result["messages"][-1].text}
