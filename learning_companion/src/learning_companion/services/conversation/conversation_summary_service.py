@@ -106,12 +106,7 @@ class ConversationSummaryService:
             return "unchanged", []
         return "incremental", added_messages
 
-    async def _generate_summary(
-            self,
-            previous_summary: dict|None,
-            messages:list[BaseMessage],
-            summary_type:str
-    ) -> dict:
+    async def _generate_summary(self, previous_summary: dict|None, messages:list[BaseMessage], summary_type:str) -> dict:
         if summary_type == "incremental":
             instruction = """
             你正在更新一份已有的会话摘要。
@@ -139,6 +134,7 @@ class ConversationSummaryService:
             "previous_summary":previous_summary,
             "messages":[message.model_dump(mode="json") for message in messages]
         }
+        logger.info(f"开始进行摘要生成，payload：{payload}")
         response = await self.chat_model.ainvoke(
             [
                 SystemMessage(
@@ -159,7 +155,9 @@ class ConversationSummaryService:
         if content.startswith("```"):
             content = content.removeprefix("```json").removeprefix("```")
             content = content.removesuffix("```").strip()
-        return SummaryContent.model_validate_json(content).model_dump()
+        summary_result = SummaryContent.model_validate_json(content).model_dump()
+        logger.info(f"摘要生成结束，summary_result：{summary_result}")
+        return summary_result
 
     @staticmethod
     def _summary_pointer(summary) -> tuple | None:
