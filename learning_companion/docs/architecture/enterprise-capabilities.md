@@ -61,8 +61,8 @@
 
 - 会话工作记忆：由 LangGraph Checkpointer 保存原始消息和工作流 State。
 - 会话摘要：按会话持久化在 PostgreSQL，支持增量更新和全量校准，不向量化。
-- 用户长期记忆：PostgreSQL 保存权威正文与元数据，Qdrant `ls_user_memories` 用于语义召回。
-- 知识上下文：知识正文、元数据和原文定位以 PostgreSQL 为权威，Qdrant `ls_knowledge_chunks` 用于 Dense Retrieval。
+- 用户长期记忆：PostgreSQL 保存权威正文与元数据，Qdrant `lc_user_memories` 用于语义召回。
+- 知识上下文：知识正文、元数据和原文定位以 PostgreSQL 为权威，Qdrant `lc_knowledge_chunks` 用于 Dense Retrieval。
 - 业务上下文：通过领域 Service 查询权威业务事实。
 - 当前任务上下文：由 LangGraph Runtime State 管理。
 - Context Builder：每次模型调用前构建模型输入，复用有效检索结果，仅在出现信息缺口时补充检索。
@@ -284,7 +284,7 @@
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling。
 - LangGraph 是唯一 Agent 执行与状态编排框架，LangChain 提供模型与组件能力。
 - Python 3.14、FastAPI、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
-- Qdrant 是统一向量数据库；自建 Collection 使用 `ls_` 前缀。
+- Qdrant 是统一向量数据库；自建 Collection 使用 `lc_` 前缀。
 - Embedding 使用 Ollama `qwen3-embedding:4b`，业务层依赖 Embeddings 抽象。
 - PostgreSQL 是业务权威数据源，Qdrant 是可重建索引。
 - 向量同步采用 PostgreSQL Transactional Outbox + 独立 Worker；当前不引入 Celery、Kafka 或 Redis。

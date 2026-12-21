@@ -2,7 +2,7 @@
 
 - **状态：** 已确认；基础设施尚未实现或验证。
 - **背景：** 上下文管理与知识库需要语义向量检索，同时必须保留 PostgreSQL 权威数据源和可重建索引能力。
-- **决策：** 采用一个 Qdrant 实例作为统一向量检索基础设施。当前只规划两个 Collection：`ls_user_memories` 和 `ls_knowledge_chunks`。项目自建 Collection 统一使用 `ls_` 前缀。
+- **决策：** 采用一个 Qdrant 实例作为统一向量检索基础设施。当前只规划两个 Collection：`lc_user_memories` 和 `lc_knowledge_chunks`。项目自建 Collection 统一使用 `lc_` 前缀。
 
 ## 决策细节
 
@@ -10,8 +10,8 @@
 2. **Embedding：** 使用本地 Ollama `qwen3-embedding:4b`；业务层依赖 `langchain_core.embeddings.Embeddings` 抽象，通过 Provider 工厂创建实现。
 3. **向量配置：** Dense Vector，2560 维，Cosine 距离。切换 Embedding 模型时必须评估向量空间兼容性，必要时重建索引。
 4. **Collection：**
-   - `ls_user_memories`：用户长期记忆，重要决策作为记忆类型统一管理。
-   - `ls_knowledge_chunks`：知识库文档切片。
+   - `lc_user_memories`：用户长期记忆，重要决策作为记忆类型统一管理。
+   - `lc_knowledge_chunks`：知识库文档切片。
 5. **不建立向量索引的对象：** 会话原始历史由 LangGraph Checkpointer 管理；会话摘要按 Conversation 标识从 PostgreSQL 精确读取；业务上下文由领域 Service 查询；当前任务上下文由 LangGraph 运行时管理。
 6. **数据职责：** PostgreSQL 保存记忆与知识 Chunk 正文及业务元数据；Qdrant 保存向量和必要检索 Payload。向量检索返回业务标识后回查 PostgreSQL 获取正文。
 7. **权限边界：** Qdrant Payload 包含必要的用户和业务过滤字段，但 Payload 过滤不是唯一权限边界；检索结果必须回查并校验 PostgreSQL 中的用户归属和业务权限。

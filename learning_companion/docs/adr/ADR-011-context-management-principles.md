@@ -16,7 +16,7 @@
 8. **Context Builder：** 每次 LLM 调用前重建模型输入，负责选择上下文来源、协调检索、复用有效结果、权限与来源校验，并交由 Token Budget Manager 控制预算和裁剪。
 9. **检索策略：** 首次调用前按需准备上下文；工具结果后结合最新 State 重建输入；只有出现信息缺口才补充检索，不无条件重复检索。
 10. **Token 管理：** 先预留输出空间，再为 System Prompt、工具定义、本轮用户消息、近期消息、摘要和按需检索内容分配预算；裁剪必须保持工具调用链完整。
-11. **向量基础设施：** 保留 Qdrant、Ollama `qwen3-embedding:4b`、Dense Vector 2560 维、Cosine 距离和 `ls_` 前缀。当前 Collection 仅为 `ls_user_memories`、`ls_knowledge_chunks`。
+11. **向量基础设施：** 保留 Qdrant、Ollama `qwen3-embedding:4b`、Dense Vector 2560 维、Cosine 距离和 `lc_` 前缀。当前 Collection 仅为 `lc_user_memories`、`lc_knowledge_chunks`。
 12. **一致性：** PostgreSQL 为权威数据源，Qdrant 为可重建索引；需要向量化的数据通过 Transactional Outbox 与独立 Worker 同步。
 13. **安全：** 所有检索结果在注入模型前执行用户归属、权限、有效状态、版本和来源校验；检索内容视为不可信输入。
 14. **Agent 范围：** 当前按单 Agent 实施，不引入 Multi-Agent 协作框架；未来扩展须由明确业务需求驱动并单独评审。
