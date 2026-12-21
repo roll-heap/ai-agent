@@ -93,7 +93,7 @@ class LogConfig:
             format=log_format,
             # 根据配置决定输出普通文本或 JSON。
             serialize=settings.output_format == "json",
-            # 使用自定义回调判断是否触发日志轮转。
+            # 触发日志轮转,时间和文件大小。
             rotation=[settings.rotation_size_bytes, settings.rotation_at],
             # 保留最近指定天数的日志文件。
             retention=f"{settings.retention_days} days",
