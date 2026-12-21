@@ -18,3 +18,4 @@ __pycache__/
 **/*.log
 /learning_companion/learning_companion.egg-info/
 /learning_companion/src/learning_companion.egg-info/
+/learning_companion/logs/
