@@ -13,93 +13,98 @@ from opentelemetry import trace
 
 from learning_companion.infrastructure.config import LoggingSettings
 
-def _inject_trace_context(record: dict) -> None:
-    """向日志记录注入 OpenTelemetry Trace 上下文。"""
-    span = trace.get_current_span()
-    span_context = span.get_span_context()
+class LogConfig:
 
-    if span_context.is_valid:
-        record["extra"].update(
-            trace_id=f"{span_context.trace_id:032x}",
-            span_id=f"{span_context.span_id:016x}",
-        )
-    else:
-        record["extra"].update(
-            trace_id="-",
-            span_id="-",
-        )
+    @staticmethod
+    def _inject_trace_context(record: dict) -> None:
+        """向日志记录注入 OpenTelemetry Trace 上下文。"""
+        span = trace.get_current_span()
+        span_context = span.get_span_context()
 
-def setup_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
-    """
-    初始化应用日志系统。
-    根据 LoggingSettings 配置控制台和文件日志输出，
-    包括日志级别、格式、轮转、保留时间、压缩和异步写入。
-    :param settings:应用日志配置
-    :param tracing_enabled:是否启用 OpenTelemetry 追踪信息注入
-    :return:
-    """
-    # 确保日志目录存在；目录不存在时自动创建。
-    settings.directory.mkdir(parents=True, exist_ok=True)
-    # 拼接日志文件完整路径
-    log_file = settings.directory / settings.file_name
-    # 移除Loguru默认处理器以及之前注册的所有处理器，避免重复初始化时出现重复日志输出
-    logger.remove()
-    # 配置日志记录器的Patcher，Patcher会在日志记录生成后，日志输出前执行
-    if tracing_enabled:
-        # 启用追踪时，从当前OpenTelemetry Span注入Trace ID和Span Id
-        logger.configure(patcher=_inject_trace_context)
-    else:
-        # 未启用追踪时，扔保留两个字段，保证日志结构一致
-        logger.configure(
-            patcher=lambda record: record["extra"].update(
-                trace_id="-",
-                span_id="-"
+        if span_context.is_valid:
+            record["extra"].update(
+                trace_id=f"{span_context.trace_id:032x}",
+                span_id=f"{span_context.span_id:016x}",
             )
+        else:
+            record["extra"].update(
+                trace_id="-",
+                span_id="-",
+            )
+
+
+    @staticmethod
+    def init_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
+        """
+        初始化应用日志系统。
+        根据 LoggingSettings 配置控制台和文件日志输出，
+        包括日志级别、格式、轮转、保留时间、压缩和异步写入。
+        :param settings:应用日志配置
+        :param tracing_enabled:是否启用 OpenTelemetry 追踪信息注入
+        :return:
+        """
+        # 确保日志目录存在；目录不存在时自动创建。
+        settings.directory.mkdir(parents=True, exist_ok=True)
+        # 拼接日志文件完整路径
+        log_file = settings.directory / settings.file_name
+        # 移除Loguru默认处理器以及之前注册的所有处理器，避免重复初始化时出现重复日志输出
+        logger.remove()
+        # 配置日志记录器的Patcher，Patcher会在日志记录生成后，日志输出前执行
+        if tracing_enabled:
+            # 启用追踪时，从当前OpenTelemetry Span注入Trace ID和Span Id
+            logger.configure(patcher=LogConfig._inject_trace_context)
+        else:
+            # 未启用追踪时，扔保留两个字段，保证日志结构一致
+            logger.configure(
+                patcher=lambda record: record["extra"].update(
+                    trace_id="-",
+                    span_id="-"
+                )
+            )
+
+        # 定义普通文本日志格式，包含时间，级别，trace id,span id，代码位置和日志消息
+        log_format = (
+            "{time:YYYY-MM-DD HH:mm:ss.SSS} | "
+            "{level: <8} | "
+            "TID: {extra[trace_id]} | "
+            "span_id: {extra[span_id]} | "
+            "{name}:{function}:{line} - {message}"
+        )
+        # 注册控制台日志处理器。
+        logger.add(
+            # sys.stderr,# 标准错误输出
+            sys.stdout, # 标准输出，包括控制台日志输出
+            level=settings.level,
+            format=log_format,
+            # serialize=True 时输出 JSON 格式；否则使用上面的文本格式。
+            serialize=settings.output_format == "json",
+            # 启用队列异步写入，降低业务线程直接执行日志 I/O 的开销。
+            enqueue=settings.enqueue,
+            # 在异常日志中附加调用栈信息。
+            backtrace=True,
+            # 禁止诊断信息输出，避免意外暴露局部变量等敏感数据。
+            diagnose=False,
         )
 
-    # 定义普通文本日志格式，包含时间，级别，trace id,span id，代码位置和日志消息
-    log_format = (
-        "{time:YYYY-MM-DD HH:mm:ss.SSS} | "
-        "{level: <8} | "
-        "TID: {extra[trace_id]} | "
-        "span_id: {extra[span_id]} | "
-        "{name}:{function}:{line} - {message}"
-    )
-    # 注册控制台日志处理器。
-    logger.add(
-        # sys.stderr,# 标准错误输出
-        sys.stdout, # 标准输出，包括控制台日志输出
-        level=settings.level,
-        format=log_format,
-        # serialize=True 时输出 JSON 格式；否则使用上面的文本格式。
-        serialize=settings.output_format == "json",
-        # 启用队列异步写入，降低业务线程直接执行日志 I/O 的开销。
-        enqueue=settings.enqueue,
-        # 在异常日志中附加调用栈信息。
-        backtrace=True,
-        # 禁止诊断信息输出，避免意外暴露局部变量等敏感数据。
-        diagnose=False,
-    )
-
-    # 注册文件日志处理器。
-    logger.add(
-        str(log_file),
-        level=settings.level,
-        format=log_format,
-        # 根据配置决定输出普通文本或 JSON。
-        serialize=settings.output_format == "json",
-        # 使用自定义回调判断是否触发日志轮转。
-        rotation=[settings.rotation_size_bytes, settings.rotation_at],
-        # 保留最近指定天数的日志文件。
-        retention=f"{settings.retention_days} days",
-        # 轮转后的日志文件使用 gzip 压缩。
-        compression=settings.compression,
-        # 启用队列异步写入。
-        enqueue=settings.enqueue,
-        # 异常日志附加调用栈信息。
-        backtrace=True,
-        # 不输出可能包含敏感数据的局部变量诊断信息。
-        diagnose=False,
-        # 日志文件统一使用 UTF-8 编码。
-        encoding="utf-8",
-    )
+        # 注册文件日志处理器。
+        logger.add(
+            str(log_file),
+            level=settings.level,
+            format=log_format,
+            # 根据配置决定输出普通文本或 JSON。
+            serialize=settings.output_format == "json",
+            # 使用自定义回调判断是否触发日志轮转。
+            rotation=[settings.rotation_size_bytes, settings.rotation_at],
+            # 保留最近指定天数的日志文件。
+            retention=f"{settings.retention_days} days",
+            # 轮转后的日志文件使用 gzip 压缩。
+            compression=settings.compression,
+            # 启用队列异步写入。
+            enqueue=settings.enqueue,
+            # 异常日志附加调用栈信息。
+            backtrace=True,
+            # 不输出可能包含敏感数据的局部变量诊断信息。
+            diagnose=False,
+            # 日志文件统一使用 UTF-8 编码。
+            encoding="utf-8",
+        )
