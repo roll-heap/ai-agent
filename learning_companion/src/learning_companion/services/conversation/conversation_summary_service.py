@@ -91,6 +91,11 @@ class ConversationSummaryService:
         for message_id, old_content in old_map.items():
             if new_content_map[message_id] != old_content:
                 return "full", new_messages
+
+        old_ids = [self._message_id(message) for message in old_messages]
+        new_ids = [self._message_id(message) for message in new_messages]
+        if new_ids[:len(old_ids)] != old_ids:
+            return "full", new_messages
         # 只有新增消息，才允许增量摘要
         added_messages = [message for message in new_messages if self._message_id(message) not in old_map]
         if not added_messages:
@@ -128,12 +133,7 @@ class ConversationSummaryService:
             """
         payload = {
             "previous_summary":previous_summary,
-            "messages":[
-                {
-                    "type":message.type,
-                    "content":message.content
-                } for message in messages
-            ]
+            "messages":[message.model_dump(mode="json") for message in messages]
         }
         response = await self.chat_model.ainvoke(
             [
@@ -226,7 +226,7 @@ class ConversationSummaryService:
         # ==================================================
         # 第三阶段：调用模型生成摘要，不持有行锁
         # ==================================================
-        previous_content = (current_version.summary_content if current_version is not None else None)
+        previous_content = (current_version.summary_content if summary_type == "incremental" and current_version is not None else None)
         new_content = await self._generate_summary(previous_content, messages_to_summarize, summary_type)
 
         # ==================================================
