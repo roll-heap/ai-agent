@@ -16,7 +16,7 @@
 - LangGraph 是唯一 Agent 执行与状态编排框架；LangChain 提供模型、Prompt、Tool、Retriever 等组件。
 - 技术栈：Python 3.14、FastAPI、LangChain、LangGraph、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
 - 本地模型服务首选 Ollama。
-- Qdrant 已确定为统一向量数据库；当前规划 `ls_user_memories` 和 `ls_knowledge_chunks` 两个 Collection，项目自建 Collection 统一使用 `ls_` 前缀。Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
+- Qdrant 已确定为统一向量数据库；当前规划 `lc_user_memories` 和 `lc_knowledge_chunks` 两个 Collection，项目自建 Collection 统一使用 `lc_` 前缀。Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - 详细设计见 [系统架构](docs/architecture/system-architecture.md)、[上下文管理](docs/architecture/context-management.md) 和 [向量索引](docs/architecture/vector-indexing.md)。
 
 ## 3. 核心工程约束
@@ -76,8 +76,8 @@
 - **总体架构**：上下文分为会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文和当前任务上下文。完整设计见 [上下文管理架构](docs/architecture/context-management.md) 与 [ADR-011](docs/adr/ADR-011-context-management-principles.md)。
 - **原始历史**：LangGraph Checkpointer 保存完整原始消息和工作流 State；不另建短期记忆表或向量索引。模型输入由 Context Builder 每次 LLM 调用前动态构建，不修改原始历史。
 - **会话摘要**：按 Conversation 存入 PostgreSQL，采用增量摘要和全量校准；不建立摘要向量 Collection。
-- **用户长期记忆**：由 User Memory Service 统一管理，重要决策作为记忆类型；PostgreSQL 保存权威正文与元数据，Qdrant `ls_user_memories` 用于语义召回。
-- **知识上下文**：知识文档和 Chunk 正文、元数据及原文定位以 PostgreSQL 为权威来源；Qdrant `ls_knowledge_chunks` 提供 Dense Retrieval。
+- **用户长期记忆**：由 User Memory Service 统一管理，重要决策作为记忆类型；PostgreSQL 保存权威正文与元数据，Qdrant `lc_user_memories` 用于语义召回。
+- **知识上下文**：知识文档和 Chunk 正文、元数据及原文定位以 PostgreSQL 为权威来源；Qdrant `lc_knowledge_chunks` 提供 Dense Retrieval。
 - **业务上下文**：学习目标、计划和进度等事实通过领域 Service 查询，不以摘要或向量检索替代。
 - **当前任务上下文**：由 LangGraph 运行时 State 管理，不无差别追加到原始消息历史。
 - **运行时流程**：Context Builder 每次模型调用前重建输入，复用有效检索结果，仅在出现信息缺口时补充检索；Token Budget Manager 负责预算、优先级和安全裁剪，必须保持工具调用链完整。
