@@ -25,6 +25,7 @@ async def chat(
         conversation_service:ConversationServiceDep,
         conversation_summary_service:ConversationSummaryServiceDep,
 ):
+    logger.info(f"开始对话，conversation_id：{chat_vo.conversation_id},对话内容：{chat_vo.message}")
     # 1、根据会话ID和当前用户ID查询会话，校验会话归属
     conversation = await conversation_service.get_conversation(conversation_id=chat_vo.conversation_id, user_id=user_id)
     # 2、会话不存在或不属于当前用户，统一返回404
@@ -49,6 +50,7 @@ async def chat(
         "session":session,
         "user_message":chat_vo.message
     }
+    logger.info(f"开始调用模型：conversation_id:{chat_vo.conversation_id}, user_id:{user_id}")
     graph = request.app.state.tutor_graph
     result = await graph.ainvoke(input=human_message, config=config, context=context)
     agent_state = await graph.aget_state(config)

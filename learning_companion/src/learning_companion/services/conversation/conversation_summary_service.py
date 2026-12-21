@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
+from loguru import logger
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -174,6 +175,7 @@ class ConversationSummaryService:
         :param user_id:
         :return:
         """
+        logger.info(f"开始执行摘要:conversation_id:{conversation_id}, user_id:{user_id}")
         # ==================================================
         # 第一阶段：读取数据，不加行锁
         # ==================================================
