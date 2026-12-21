@@ -9,9 +9,25 @@
 import sys
 
 from loguru import logger
+from opentelemetry import trace
 
 from learning_companion.infrastructure.config import LoggingSettings
 
+def _inject_trace_context(record: dict) -> None:
+    """向日志记录注入 OpenTelemetry Trace 上下文。"""
+    span = trace.get_current_span()
+    span_context = span.get_span_context()
+
+    if span_context.is_valid:
+        record["extra"].update(
+            trace_id=f"{span_context.trace_id:032x}",
+            span_id=f"{span_context.span_id:016x}",
+        )
+    else:
+        record["extra"].update(
+            trace_id="-",
+            span_id="-",
+        )
 
 def setup_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
     """
@@ -31,7 +47,7 @@ def setup_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
     # 配置日志记录器的Patcher，Patcher会在日志记录生成后，日志输出前执行
     if tracing_enabled:
         # 启用追踪时，从当前OpenTelemetry Span注入Trace ID和Span Id
-        logger.configure(patcher=self._inject_trace_context)
+        logger.configure(patcher=_inject_trace_context)
     else:
         # 未启用追踪时，扔保留两个字段，保证日志结构一致
         logger.configure(
