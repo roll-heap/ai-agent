@@ -216,13 +216,16 @@ class ConversationSummaryService:
             if baseline is None:
                 summary_type="full"
                 messages_to_summarize = latest_messages
+                logger.info(f"基准快照不可用，进行全量较准，conversation_id:{conversation_id},user_id={user_id}")
             else:
                 old_messages = self._message(baseline)
                 summary_type, messages_to_summarize = self._classify_changes(old_messages, latest_messages)
+                logger.info(f"已读取基准快照，是否进行增量摘要，conversation_id:{conversation_id}, user_id:{user_id}, summary_type:{summary_type}, messages_to_summarize:{messages_to_summarize}")
                 if summary_type == "unchanged":
                     return current_version
         else:
             # 第一次生成摘要，直接全量摘要
+            logger.info(f"第一次生成摘要，直接全量摘要，conversation_id:{conversation_id}, user_id:{user_id}")
             summary_type = "full"
             messages_to_summarize = latest_messages
 
