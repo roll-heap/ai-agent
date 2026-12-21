@@ -32,7 +32,7 @@
 - 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动、实践指导和学习记忆领域工具尚未实现。
 - RAG、文档导入、解析、切分、索引、知识检索和原文来源追踪尚未实现。
 - 用户长期记忆、学习轨迹和业务状态持久化尚未实现。
-- **上下文管理总体架构、数据模型与 PostgreSQL 数据库结构**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `ls_user_memories`；知识 Chunk 使用 `ls_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，已完成全局约束与跨表流程审查、数据库执行，并由用户确认实际数据库结构验证通过。会话摘要 ORM、Repository、Service 和 Chat API 集成已实现；用户长期记忆、知识上下文、Context Builder、Token Budget Manager 和 Worker 尚未实现。
+- **上下文管理总体架构、数据模型与 PostgreSQL 数据库结构**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `lc_user_memories`；知识 Chunk 使用 `lc_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，已完成全局约束与跨表流程审查、数据库执行，并由用户确认实际数据库结构验证通过。会话摘要 ORM、Repository、Service 和 Chat API 集成已实现；用户长期记忆、知识上下文、Context Builder、Token Budget Manager 和 Worker 尚未实现。
 - **Multi-Agent 扩展兼容性约束**：已确认上下文工程当前按单 Agent 实施，同时保留共享数据服务、会话级隔离、Agent 工作上下文独立管理和任务上下文受控传递的扩展边界。该项为架构设计约束，不代表多 Agent 协作机制已经设计、实现或验证。
 - 完整单 Agent 业务编排和第一阶段产品闭环尚未完成。
 
