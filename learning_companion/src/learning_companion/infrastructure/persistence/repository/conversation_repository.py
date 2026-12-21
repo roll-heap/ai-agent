@@ -1,4 +1,3 @@
-import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -48,3 +47,8 @@ class ConversationRepository:
         conversation.status = status
         await self.session.flush()
         return conversation
+
+    async def lock_conversation(self, conversation_id: UUID, user_id:str) -> Conversation | None:
+        statement = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id).with_for_update()
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none()
