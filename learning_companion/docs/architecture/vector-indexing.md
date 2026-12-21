@@ -4,7 +4,7 @@
 
 ## 1. 技术基线
 
-- Qdrant 是统一向量检索基础设施；项目自建 Collection 统一使用 `ls_` 前缀。
+- Qdrant 是统一向量检索基础设施；项目自建 Collection 统一使用 `lc_` 前缀。
 - Embedding 使用本地 Ollama `qwen3-embedding:4b`。
 - 业务层依赖 `langchain_core.embeddings.Embeddings` 抽象，通过 Provider 工厂创建实现，避免业务代码依赖 Ollama 具体接口。
 - 使用 Dense Vector，2560 维，Cosine 距离。更换 Embedding 模型时必须评估向量空间兼容性，不能仅依据维度相同判断兼容。
@@ -16,8 +16,8 @@
 
 | Collection | 内容 | PostgreSQL 权威数据 |
 |---|---|---|
-| `ls_user_memories` | 用户长期记忆，重要决策作为记忆类型 | 记忆正文、类型、用户归属、来源、版本和有效状态 |
-| `ls_knowledge_chunks` | 知识库文档切片 | Chunk 正文、文档版本、原文定位及权限元数据 |
+| `lc_user_memories` | 用户长期记忆，重要决策作为记忆类型 | 记忆正文、类型、用户归属、来源、版本和有效状态 |
+| `lc_knowledge_chunks` | 知识库文档切片 | Chunk 正文、文档版本、原文定位及权限元数据 |
 
 以下内容不建立向量 Collection：
 - 会话原始历史：由 LangGraph Checkpointer 保存，按会话恢复和筛选。
@@ -114,7 +114,7 @@
 
 **7. Qdrant 索引映射与回查**
 
-- `ls_user_memories` 保存记忆向量及必要检索 Payload，至少能够定位 `memory_id`、`version` 和 `user_id`。
+- `lc_user_memories` 保存记忆向量及必要检索 Payload，至少能够定位 `memory_id`、`version` 和 `user_id`。
 - 每个记忆版本使用独立 Point ID：采用固定命名空间下的 UUIDv5，根据 `memory_id + version` 确定性生成。不同版本不会互相覆盖；同一版本的重复 upsert 幂等。
 - PostgreSQL 是记忆正文、来源、状态和版本的权威来源；Qdrant 只负责语义召回。
 - 检索命中后必须回查 PostgreSQL 当前记录及当前版本，校验 `user_id`、`status`、版本、有效期和来源；不得直接将 Qdrant Payload 中的记忆正文作为可信事实注入模型。
