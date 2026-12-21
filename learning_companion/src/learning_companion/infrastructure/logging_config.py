@@ -13,7 +13,7 @@ from loguru import logger
 from learning_companion.infrastructure.config import LoggingSettings
 
 
-def setup_logging(self, settings: LoggingSettings, tracing_enabled:bool=True) -> None:
+def setup_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
     """
     初始化应用日志系统。
     根据 LoggingSettings 配置控制台和文件日志输出，

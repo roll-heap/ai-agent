@@ -12,9 +12,9 @@ from loguru import logger
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
+from learning_companion.infrastructure.logging_config import setup_logging
 from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
-from learning_companion.infrastructure.logging_config import LogRotator
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
 
@@ -36,8 +36,7 @@ async def lifespan(app: FastAPI):
         app.state.settings = settings
         # ====== 日志 ======
         # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
-        log_rotator = LogRotator(max_size_bytes=settings.logging.rotation_size_bytes, rotation_at=settings.logging.rotation_at)
-        log_rotator.setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
+        setup_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
         # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
         tracing_provider = Tracing.setup_tracing(app, settings.tracing)
         # 注册等待日志队列完成写入
