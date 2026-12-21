@@ -9,7 +9,6 @@
 import sys
 
 from loguru import logger
-from opentelemetry import trace
 
 from learning_companion.infrastructure.config import LoggingSettings
 
