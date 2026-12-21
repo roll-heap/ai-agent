@@ -279,15 +279,15 @@ Token Budget Manager
 |---|---|---|
 | 会话原始历史 | 由 Checkpointer 持久化 | 不索引 |
 | 会话摘要 | 正文、版本和覆盖位置 | 不索引 |
-| 用户长期记忆及重要决策 | 正文、来源、版本和状态 | `ls_user_memories` |
-| 知识 Chunk | 正文、文档关系和原文定位 | `ls_knowledge_chunks` |
+| 用户长期记忆及重要决策 | 正文、来源、版本和状态 | `lc_user_memories` |
+| 知识 Chunk | 正文、文档关系和原文定位 | `lc_knowledge_chunks` |
 | 业务上下文 | 领域业务表 | 不索引 |
 | 当前任务上下文 | 运行时 State | 不索引 |
 
 Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识后回查 PostgreSQL 获取正文并执行权限校验。Payload 过滤不是唯一安全边界。
 
 保留已确认的基础设施：
-- Qdrant 作为统一向量检索基础设施，自建 Collection 使用 `ls_` 前缀。
+- Qdrant 作为统一向量检索基础设施，自建 Collection 使用 `lc_` 前缀。
 - Embedding 使用本地 Ollama `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - Dense Vector，2560 维，Cosine 距离；更换模型时评估向量空间兼容性，必要时重建索引。
 - PostgreSQL Transactional Outbox + 独立 Worker 负责需要向量化对象的索引同步。
