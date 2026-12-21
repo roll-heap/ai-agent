@@ -126,12 +126,12 @@
 
 **实现前验证约束**
 
-当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer，以及 `lc_conversations.id` / `thread_id` 的实际类型；摘要表 `conversation_id` 应为 UUID。尚未通过运行测试验证指定历史 Checkpoint 的读取、快照保留策略以及消息差异算法。实现前必须针对实际安装版本验证 `AsyncPostgresSaver` 的历史快照读取 API、`thread_id + checkpoint_id` 定位行为和 Checkpoint 清理策略，并为新增、更新、删除消息及历史快照不可用场景编写测试。摘要模块当前实现状态（以代码为准，运行效果仍待验证）：
+当前已核实的是项目依赖、Checkpointer 类型、State 消息字段和 reducer，以及 `lc_conversations.id` / `thread_id` 的实际类型；摘要表 `conversation_id` 应为 UUID。实现后已通过用户实际 API 调用及 PostgreSQL 数据记录进行手工核对：第 2 版摘要覆盖 4 条消息，第 3 版覆盖 12 条消息，两版均记录为 `incremental`；两个覆盖 Checkpoint 对应的 `messages` Blob 均存在，类型为 `msgpack`。该核对确认摘要版本和覆盖数量已写入，但没有解码 Blob 独立比较消息 ID，因此不能据此证明 8 条消息严格属于追加关系。自动化测试按用户决定暂不安排。摘要模块当前实现状态：
 - 已实现摘要主表与不可变历史版本表 ORM。
 - 已实现摘要 Repository，包括摘要读取、当前版本读取、行锁、版本创建和当前版本指针更新。
 - 已实现 ConversationSummaryService，支持首次全量摘要、增量摘要、消息新增/更新/删除差异识别、历史 Checkpoint 基准读取、全量校准路径、摘要版本追加及并发冲突检测。
 - Chat API 已在 Agent 执行后调用摘要 Service，并捕获、记录摘要调用异常。
-- 尚未实现定期全量校准调度；摘要功能的端到端运行结果及异常场景仍待验证。
+- 尚未实现定期全量校准调度；消息差异边界场景及异常场景尚未进行独立验证。自动化测试当前不在实施范围内。
 
 实现调用链：
 ```text
