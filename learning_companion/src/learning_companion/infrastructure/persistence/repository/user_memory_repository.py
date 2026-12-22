@@ -64,28 +64,39 @@ class UserMemoryRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_version_by_id(self, memory_id:UUID, version_id:UUID) -> UserMemoryVersion|None:
+    async def get_version_by_id(self, user_id:str, memory_id:UUID, version_id:UUID) -> UserMemoryVersion|None:
         """根据记忆 ID 和版本记录 ID 查询历史版本"""
-        statement = select(UserMemoryVersion).where(
-            UserMemoryVersion.memory_id == memory_id,
+        statement = (select(UserMemoryVersion).join(
+            UserMemory, UserMemory.id == UserMemoryVersion.memory_id
+        ).where(
+            UserMemory.user_id == user_id,
+            UserMemory.id == memory_id,
             UserMemoryVersion.id == version_id,
-        )
+        ))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_version_by_number(self, memory_id: UUID, version: int,) -> UserMemoryVersion | None:
+    async def get_version_by_number(self, user_id:str, memory_id: UUID, version: int,) -> UserMemoryVersion | None:
         """根据记忆 ID 和版本号查询历史版本"""
-        statement = select(UserMemoryVersion).where(
-            UserMemoryVersion.memory_id == memory_id,
-            UserMemoryVersion.version == version,
+        statement = (select(UserMemoryVersion).join(
+            UserMemory, UserMemory.id == UserMemoryVersion.memory_id
         )
+        .where(
+            UserMemory.user_id == user_id,
+            UserMemory.id == memory_id,
+            UserMemoryVersion.version == version,
+        ))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def list_versions(self, memory_id: UUID,) -> list[UserMemoryVersion]:
+    async def list_versions(self, user_id:str, memory_id: UUID,) -> list[UserMemoryVersion]:
         """查询记忆的全部历史版本"""
-        statement = (select(UserMemoryVersion).where(UserMemoryVersion.memory_id == memory_id)
-                     .order_by(UserMemoryVersion.version.desc()))
+        statement = (select(UserMemoryVersion).join(
+            UserMemory, UserMemory.id == UserMemoryVersion.memory_id
+        ).where(
+            UserMemory.user_id == user_id,
+            UserMemory.id == memory_id
+        ).order_by(UserMemoryVersion.version.desc()))
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
