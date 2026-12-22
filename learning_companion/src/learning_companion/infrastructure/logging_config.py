@@ -98,7 +98,7 @@ class LogConfig:
 
 
     @staticmethod
-    def init_logging(settings: LoggingSettings, tracing_enabled:bool=True) -> None:
+    def init_logging(settings: LoggingSettings) -> None:
         """
         初始化应用日志系统。
         根据 LoggingSettings 配置控制台和文件日志输出，
@@ -114,17 +114,8 @@ class LogConfig:
         # 移除Loguru默认处理器以及之前注册的所有处理器，避免重复初始化时出现重复日志输出
         logger.remove()
         # 配置日志记录器的Patcher，Patcher会在日志记录生成后，日志输出前执行
-        if tracing_enabled:
-            # 启用追踪时，从当前OpenTelemetry Span注入Trace ID和Span Id
-            logger.configure(patcher=LogConfig._patch_record)
-        else:
-            # 未启用追踪时，扔保留两个字段，保证日志结构一致
-            logger.configure(
-                patcher=lambda record: record["extra"].update(
-                    trace_id="-",
-                    span_id="-"
-                )
-            )
+        # 从当前OpenTelemetry Span注入Trace ID和Span Id
+        logger.configure(patcher=LogConfig._patch_record)
 
         # 定义普通文本日志格式，包含时间，级别，trace id,span id，代码位置和日志消息
         log_format = (

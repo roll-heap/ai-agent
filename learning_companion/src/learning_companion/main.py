@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
         app.state.settings = settings
         # ====== 日志 ======
         # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
-        LogConfig.init_logging(settings.logging, tracing_enabled=settings.tracing.enabled)
+        LogConfig.init_logging(settings.logging)
         # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
         tracing_provider = Tracing.setup_tracing(app, settings.tracing)
         # 注册等待日志队列完成写入

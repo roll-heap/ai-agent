@@ -26,7 +26,6 @@ class LoggingSettings(BaseModel):
 
 class TraceSettings(BaseModel):
     """分布式追踪配置。"""
-    enabled:bool = Field(default=True, validation_alias="ENABLED")
     service_name: str = Field(default="learning-companion", validation_alias="SERVICE_NAME",)
 
 
