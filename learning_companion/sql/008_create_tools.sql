@@ -43,9 +43,6 @@ CREATE INDEX ix_lc_tool_definition_audits_name_time ON lc_tool_definition_audits
 CREATE OR REPLACE FUNCTION lc_tools_before_update()
 RETURNS TRIGGER AS $$
 BEGIN
- IF OLD.status = 'deleted' AND NEW.status <> 'deleted' THEN
-  RAISE EXCEPTION 'deleted tool cannot be restored: %', OLD.name;
- END IF;
  NEW.version := OLD.version + 1;
  NEW.updated_at := CURRENT_TIMESTAMP;
  RETURN NEW;
@@ -89,7 +86,7 @@ COMMENT ON COLUMN lc_tools.input_schema IS 'Draft 2020-12 JSON Schema，定义�
 COMMENT ON COLUMN lc_tools.executor_type IS '执行器类型，V1 仅支持 internal';
 COMMENT ON COLUMN lc_tools.executor_config IS '执行器配置，internal 类型通过 handler_key 映射受控 Handler';
 COMMENT ON COLUMN lc_tools.required_permissions IS '调用工具所需的权限标识列表';
-COMMENT ON COLUMN lc_tools.status IS '工具状态：active 可用、disabled 停用、deleted 逻辑删除且不可恢复';
+COMMENT ON COLUMN lc_tools.status IS '工具状态：active 可用、disabled 停用、deleted 逻辑删除';
 COMMENT ON COLUMN lc_tools.version IS '工具定义版本，每次更新由数据库触发器自动递增';
 COMMENT ON COLUMN lc_tools.timeout_seconds IS '工具执行超时时间，单位秒，范围为 1 到 300';
 COMMENT ON COLUMN lc_tools.created_at IS '工具定义创建时间';
