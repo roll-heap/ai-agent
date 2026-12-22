@@ -270,7 +270,7 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
 async def create_user_memory(
         runtime: ToolRuntime,
         memory_type:Annotated[str, Field(description="记忆类型，例如 profile、preference、learning_style、decision", min_length=1, max_length=32)],
-        memory_key:Annotated[str, Field(description="记忆业务键，用一用户用一类型必须唯一", min_length=1, max_length=128)],
+        memory_key:Annotated[str, Field(description="记忆业务键，同一用户同一类型必须唯一", min_length=1, max_length=128)],
         memory_content:Annotated[dict[str, Any], Field(description="记忆正文，必须是非空JSON对象")],
         importance:Annotated[int, Field(description="记忆重要程度，1:最低，5:最高", ge=1, le=5)] = 3
 ) -> str:
