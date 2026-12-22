@@ -129,12 +129,11 @@ System Prompt 只保留工具使用规则，例如先搜索再调用、严格遵
 | executor_type | VARCHAR(32) | 受控执行器类型 |
 | executor_config | JSONB | 执行器配置 |
 | required_permissions | JSONB | 所需权限标识 |
-| enabled | BOOLEAN | 是否启用 |
-| version | INTEGER | 工具定义版本 |
-| timeout_seconds | INTEGER | 执行超时配置 |
+| status | VARCHAR(20) | 工具状态：active、disabled、deleted |
+| version | INTEGER | 工具定义版本，每次更新自动递增 |
+| timeout_seconds | INTEGER | 执行超时配置，范围 1～300 秒 |
 | created_at | TIMESTAMPTZ | 创建时间 |
 | updated_at | TIMESTAMPTZ | 更新时间 |
-| deleted_at | TIMESTAMPTZ | 软删除时间 |
 
 最终 DDL 应遵循项目数据库规范：表名使用 `lc_` 前缀；新增表和字段均添加中文注释；DDL 统一存放在 `learning_companion/sql/`，本专题文档不重复维护完整建表 SQL。
 
@@ -180,13 +179,13 @@ Schema 必须明确处理必填字段、类型、枚举、长度和数值范围�
 
 工具定义的创建、修改、启用、禁用和删除应保留操作审计；工具调用应记录调用审计。审计至少需要关联操作者/用户、工具 ID、工具名称和版本、操作或调用结果、时间及请求关联标识。
 
-是否单独建设工具管理审计表和调用审计表，在数据库详细设计阶段确定；不得把敏感参数、凭证或未经脱敏的敏感工具结果写入日志。
+工具定义审计由 `lc_tool_definition_audits` 保存创建、修改和逻辑删除前后的完整快照，数据库触发器自动记录数据库会话身份、当前执行身份、application_name、事务 ID 和发生时间。逻辑删除使用独立操作类型 `LOGICAL_DELETE`。该身份是数据库身份，不代表业务用户身份。工具调用审计表留待 Dispatcher 的请求上下文、执行状态和异常分类明确后设计。不得把敏感参数、凭证或未经脱敏的敏感工具结果写入日志。
 
 ## 6. Tool Catalog 与 Repository
 
 ### 6.1 Repository
 
-`ToolRepository` 负责工具定义的 PostgreSQL 持久化访问，提供按名称或 ID 查询、查询启用工具、创建、更新和软删除等数据访问能力。
+`ToolRepository` 负责工具定义的 PostgreSQL 持久化访问，提供按名称或 ID 查询、按名称或 ID 查询、按状态筛选、创建和更新工具定义；逻辑删除通过将 status 更新为 deleted 实现。
 
 Repository 不负责检索排序、披露资格、权限决策或执行器路由。
 
@@ -234,10 +233,10 @@ disclosed_tools = {
 模型通过 `call_tool` 提交工具名称和 arguments。Dispatcher 按以下顺序执行：
 
 1. 从 Tool Catalog 查询工具定义。
-2. 检查工具是否存在且未软删除。
+2. 检查工具是否存在且 status 为 active。
 3. 检查工具是否在当前 `ToolExecutionSession` 中披露。
 4. 检查披露时版本与当前定义版本是否一致；不一致时拒绝执行并要求重新搜索。
-5. 检查工具是否启用。
+5. 检查工具 status 是否为 active。
 6. 根据可信服务端上下文重新检查用户权限和工具使用范围。
 7. 使用当前数据库定义的 JSON Schema 校验 arguments。
 8. 根据 `executor_type` 选择受控 Executor。
@@ -400,11 +399,11 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 ### 14.3 启用与禁用
 
-通过更新 `enabled` 管理工具可用状态。禁用后，后续搜索不再披露该工具；即使模型此前已经获得定义，Dispatcher 也必须拒绝调用。
+通过更新 `status` 管理工具状态：`active` 表示正常启用，`disabled` 表示暂停使用。禁用后，后续搜索不再披露该工具；即使模型此前已经获得定义，Dispatcher 也必须拒绝调用。状态更新由数据库触发器自动递增版本并更新修改时间。
 
 ### 14.4 删除
 
-采用软删除：设置 `enabled = FALSE`、`deleted_at` 和 `updated_at`，并递增 `version`。软删除后不再检索和执行，保留审计记录。是否允许同名工具重新创建，由未删除名称唯一约束和管理 SQL 规则保证。
+采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。删除后不再检索和执行，数据库触发器记录完整变更快照并递增 `version`。`deleted` 是终态，不允许恢复；如需重新提供相同能力，应使用新的工具名称。由于 `name` 全局唯一，已删除工具名称不得复用。
 
 具体 DDL 和可执行管理 SQL 统一维护在 `learning_companion/sql/`，本专题只定义操作语义。
 
@@ -412,8 +411,9 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 | 阶段 | 建设内容 | 状态 |
 |---|---|---|
-| 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 设计文档 |
-| V1 | Tool Catalog / Repository、JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口、现有工具迁移、SQL 管理 | 未实现 |
+| 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
+| 第一阶段 | 创建 `lc_tools` 与定义审计表、初始化 8 个内置工具、增加 Tool ORM 模型并注册 | 代码已提交；DDL 未执行，未验证 |
+| 后续阶段 | Tool Repository、JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
 | 后续扩展 | 按实际需求接入 MCP Executor | 未实现，不纳入当前依赖 |
@@ -426,7 +426,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 1. JSON Schema Validator 的具体依赖及支持的 Draft。
 2. 工具权限标识如何与现有身份和授权模型衔接。
-3. 工具定义变更审计、调用审计的表结构和保留策略。
+3. 工具调用审计表结构和保留策略。
 4. Tool Search 的匹配规则、排序和返回数量上限。
 5. ToolExecutionSession 在 LangGraph Runtime Context 中的创建与传递方式。
 6. 历史搜索 ToolMessage 与现有 Context Builder / Token Budget Manager 的协同策略。
