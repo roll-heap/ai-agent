@@ -23,7 +23,7 @@ class UserMemory(Base):
         CheckConstraint("importance BETWEEN 1 AND 5", name="importance"),
         CheckConstraint("btrim(memory_type) <> ''", name="memory_type_nonblank"),
         CheckConstraint("btrim(memory_key) <> ''", name="memory_key_nonblank"),
-        Index("user_status_updated", "user_id", "status", text("updated_at DESC"))
+        Index("ix_lc_user_memories_user_status_updated", "user_id", "status", text("updated_at DESC"))
     )
 
     id:Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
