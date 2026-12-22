@@ -122,7 +122,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 |---|---|---|
 | id | UUID | 工具定义唯一标识 |
 | name | VARCHAR(128) | 工具名称 |
-| description | TEXT | 工具用途、能力和适用场景 |
+| description | TEXT | 面向模型的完整工具说明，包含职责、适用场景、调用约束、执行行为和返回结果 |
 | category | VARCHAR(64) | 工具分类 |
 | keywords | TEXT[] | 检索关键词 |
 | input_schema | JSONB | 标准 JSON Schema，定义工具参数 |
@@ -159,7 +159,20 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 
 Schema 必须明确处理必填字段、类型、枚举、长度和数值范围，并默认禁止未声明字段（例如使用 `additionalProperties: false`，除非工具确有扩展字段需求）。
 
-### 5.3 执行器配置
+### 5.3 description 与 Handler Docstring 的权威边界
+
+`lc_tools.description` 是运行时向模型披露的工具说明唯一权威来源，必须完整承载原 Handler Docstring 中影响模型工具选择和参数组织的内容，包括：工具职责、适用场景、调用约束、执行行为和返回结果。不得只保留一句功能摘要。
+
+`lc_tools.input_schema` 是模型可见参数结构和 Dispatcher 通用参数校验的权威来源，必须覆盖参数名称、类型、必填约束、字段说明、枚举、长度和范围等约束。Schema 应与 Handler 的实际参数契约核对；模型可见说明不能替代服务端校验。
+
+迁移规则：
+
+- 首次初始化的 `009_seed_builtin_tools.sql` 必须将现有内置工具 Docstring 的上述内容完整写入 `description`，并将参数定义写入 `input_schema`。
+- 后续模型披露只读取数据库定义，不再从 Python Handler Docstring 动态生成模型描述。
+- Handler Docstring 保留在 Handler 源码中，说明实现职责、依赖和实现细节；不再把它作为模型运行时定义来源。
+- 业务安全约束必须由 Dispatcher、Handler 或领域 Service 强制执行，不能只依赖 `description` 提醒模型遵守。
+- 修改数据库工具描述或 Schema 时，按工具定义版本管理规则递增版本，使此前披露失效。
+### 5.4 执行器配置
 
 `executor_type` 标识执行器种类，`executor_config` 保存该执行器的受控配置。
 
@@ -175,7 +188,7 @@ Schema 必须明确处理必填字段、类型、枚举、长度和数值范围�
 
 未来 HTTP 执行器可以通过配置 HTTP 方法、固定目标地址或受控目标标识、参数映射、凭证引用和响应映射等信息提供通用 API 调用能力。认证凭证必须引用 Secret 管理设施，不得以明文保存在普通 JSON 配置中。
 
-### 5.4 审计数据
+### 5.5 审计数据
 
 工具定义变更应保留定义审计；工具调用应记录调用审计。工具定义审计当前记录数据库会话身份，不将数据库身份伪装为业务用户身份；工具调用审计应关联可信业务用户、工具 ID、工具名称和版本、调用结果、时间及请求关联标识。
 
@@ -412,7 +425,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 阶段 | 建设内容 | 状态 |
 |---|---|---|
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
-| 第一阶段 | 创建 `lc_tools` 与定义审计表、初始化 8 个内置工具、增加 Tool ORM 模型并注册 | 代码已提交；DDL 未执行，未验证 |
+| 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行，未完成运行验证 |
 | 后续阶段 | Tool Repository、JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
