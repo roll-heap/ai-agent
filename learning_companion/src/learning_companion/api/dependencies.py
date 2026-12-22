@@ -16,6 +16,7 @@ async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession,
     """
     session_factory = request.app.state.session_factory
     async with session_factory() as session:
+        # async with这里提交了事物
         async with session.begin():
             yield session
 
