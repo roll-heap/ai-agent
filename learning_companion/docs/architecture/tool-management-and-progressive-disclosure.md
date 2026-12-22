@@ -426,8 +426,8 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 阶段 | 建设内容 | 状态 |
 |---|---|---|
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
-| 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行，未完成运行验证 |
-| 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；未完成运行验证 |
+| 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
+| 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；运行验证待全部阶段实施完成后统一进行 |
 | 后续阶段 | JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
