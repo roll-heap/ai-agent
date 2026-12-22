@@ -7,6 +7,7 @@ T = TypeVar("T")
 
 class ToolResponse(BaseModel, Generic[T]):
     success:bool
+    found:bool = True
     data: T | None = None
     error:str | None=None
 

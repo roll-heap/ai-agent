@@ -23,14 +23,6 @@ async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession,
 # 在响应发送前结束事务，确保提交失败时不会向客户端返回成功响应。
 DatabaseSession = Annotated[AsyncSession, Depends(get_database_session, scope="function")]
 
-def get_current_user_id() -> str:
-    """
-    mock用户身份
-    :return:
-    """
-    return "1001"
-
-CurrentUserId = Annotated[str, Depends(get_current_user_id)]
 
 def get_conversation_service(session: DatabaseSession) -> ConversationService:
     """获取ConversationService"""

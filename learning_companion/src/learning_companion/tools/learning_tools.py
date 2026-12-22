@@ -11,6 +11,7 @@ from langgraph.types import Command
 from loguru import logger
 from pydantic import Field
 
+from learning_companion.infrastructure.logging_decorator import log
 from learning_companion.services.learning.learning_service import LearningService
 from learning_companion.services.memory.user_memory_service import UserMemoryService
 from learning_companion.tools.model.learning_model import ToolResponse, LearningGoalData, LearningPlanStageInput, \
@@ -84,13 +85,10 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
                     target_date=goal.target_date,
                     status=goal.status
                 ) for goal in goals]
-        return ToolResponse[list[LearningGoalData]](
-            success=True,
-            data=data
-        ).model_dump_json(exclude_none=True)
+        return ToolResponse[list[LearningGoalData]](success=True, data=data, found=True).model_dump_json(exclude_none=True)
     except Exception as e:
         # exclude_none序列化时是否排除None值到json中
-        return ToolResponse[list[LearningGoalData]](success=False, error=str(e)).model_dump_json(exclude_none=True)
+        return ToolResponse[list[LearningGoalData]](success=False, error=str(e), found=False).model_dump_json(exclude_none=True)
 
 @tool("update_learning_goal")
 async def update_learning_goal(
@@ -310,6 +308,7 @@ async def create_user_memory(
         return ToolResponse[UserMemoryData](success=False, error="创建用户记忆时发生异常:" + str(e)).model_dump_json(exclude_none=True)
 
 @tool("get_user_memory")
+@log
 async def get_user_memory(
         runtime:ToolRuntime,
         memory_type:Annotated[str, Field(description="记忆类型", min_length=1, max_length=32)],
@@ -326,7 +325,7 @@ async def get_user_memory(
     try:
         result = await memory_service.get_memory_by_business_key(user_id, memory_type, memory_key)
         if result is None:
-            return ToolResponse[UserMemoryData](success=True, data=None).model_dump_json(exclude_none=True)
+            return ToolResponse[UserMemoryData](success=True, data=None, found=False).model_dump_json(exclude_none=True)
         memory, version = result
         data = UserMemoryData(
             id=memory.id,
@@ -337,7 +336,7 @@ async def get_user_memory(
             importance=memory.importance,
             expires_at=memory.expires_at,
         )
-        return ToolResponse[UserMemoryData](success=True, data=data,).model_dump_json(exclude_none=True)
+        return ToolResponse[UserMemoryData](success=True, data=data, found=True).model_dump_json(exclude_none=True)
     except Exception as e:
         logger.exception("查询记忆异常,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}", user_id, conversation_id, memory_type, memory_key)
-        return ToolResponse[UserMemoryData](success=True, error="查询记忆异常" + str(e)).model_dump_json(exclude_none=True)
+        return ToolResponse[UserMemoryData](success=False, error="查询记忆异常" + str(e), found=False).model_dump_json(exclude_none=True)

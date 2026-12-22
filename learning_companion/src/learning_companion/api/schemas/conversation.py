@@ -8,12 +8,14 @@ class ConversationCreateRequest(BaseModel):
     """创建会话请求"""
     model_config = ConfigDict(extra="forbid")
     title: str|None=Field(default=None, max_length=200)
+    user_id: str
 
 class ConversationUpdateRequest(BaseModel):
     """修改会话请求"""
     # forbid: 拒绝客户端额外传入的字段，避免客户端误以为能够指定会话归属或 LangGraph 线程
     model_config = ConfigDict(extra="forbid")
     title: str|None = Field(..., max_length=200)
+    user_id: str
 
 class ConversationResponse(BaseModel):
     """会话响应"""
