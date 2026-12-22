@@ -24,7 +24,6 @@ class OutboxEventRepository:
     async def create(self, event:OutboxEvent) -> OutboxEvent:
         """
         创建 Outbox 事件
-
         只执行 flush，不提交事务。
         """
         self.session.add(event)

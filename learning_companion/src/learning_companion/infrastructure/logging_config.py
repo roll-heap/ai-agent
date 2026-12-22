@@ -7,6 +7,11 @@
 6. 通过 Loguru patcher 注入 OpenTelemetry 的 trace_id、span_id。
 """
 import sys
+from datetime import datetime, date, time
+from decimal import Decimal
+from enum import Enum
+from pathlib import Path
+from uuid import UUID
 
 from loguru import logger
 from opentelemetry import trace
@@ -14,23 +19,82 @@ from opentelemetry import trace
 from learning_companion.infrastructure.config import LoggingSettings
 
 class LogConfig:
+    """应用日志配置及统一日志预处理。"""
+
+    # 统一维护敏感字段名称，匹配时不区分大小写
+    SENSITIVE_KEYS = {
+        "password",
+        "passwd",
+        "secret",
+        "client_secret",
+        "private_key",
+        "token",
+        "access_token",
+        "refresh_token",
+        "api_key",
+        "authorization",
+        "cookie",
+        "set_cookie",
+        "phone",
+        "phone_number",
+        "mobile",
+        "email",
+        "email_address",
+    }
 
     @staticmethod
-    def _inject_trace_context(record: dict) -> None:
-        """向日志记录注入 OpenTelemetry Trace 上下文。"""
+    def _is_sensitive_key(key: object) -> bool:
+        """判断字段名是否属于敏感字段。"""
+        if not isinstance(key, str):
+            return False
+        normalized = key.strip().lower().replace("-", "_")
+        if normalized in LogConfig.SENSITIVE_KEYS:
+            return True
+        # 覆盖 access_token、user_password 等组合字段
+        suffixes = ("_password", "_passwd", "_secret", "_token", "_api_key")
+        return normalized.endswith(suffixes)
+
+    @staticmethod
+    def _sanitize_value(value, key: object = None):
+        """递归处理结构化数据，不遍历未知对象的内部属性。"""
+        # 敏感字段直接整体遮盖
+        if LogConfig._is_sensitive_key(key):
+            return "******"
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        if isinstance(value, (UUID, Decimal, datetime, date, time, Path)):
+            return str(value)
+        if isinstance(value, Enum):
+            return LogConfig._sanitize_value(value.value)
+        if isinstance(value, dict):
+            return {
+                item_key: LogConfig._sanitize_value(item_value, item_key)
+                for item_key, item_value in value.items()
+            }
+        if isinstance(value, (list, tuple, set)):
+            return [
+                LogConfig._sanitize_value(item)
+                for item in value
+            ]
+        # 不调用 ORM 对象的属性，不触发 SQLAlchemy 懒加载；
+        # 其他复杂对象也不擅自展开，避免泄露内部数据。
+        return f"<{type(value).__name__}>"
+
+    @staticmethod
+    def _patch_record(record: dict) -> None:
+        """统一执行日志脱敏和 Trace 上下文注入。"""
+        # 1. 递归脱敏所有通过 logger.bind() 传入的结构化数据
+        record["extra"] = LogConfig._sanitize_value(record["extra"])
+        # 2. 注入 OpenTelemetry Trace 上下文
         span = trace.get_current_span()
         span_context = span.get_span_context()
-
         if span_context.is_valid:
             record["extra"].update(
                 trace_id=f"{span_context.trace_id:032x}",
                 span_id=f"{span_context.span_id:016x}",
             )
         else:
-            record["extra"].update(
-                trace_id="-",
-                span_id="-",
-            )
+            record["extra"].update(trace_id="-", span_id="-",)
 
 
     @staticmethod
@@ -52,7 +116,7 @@ class LogConfig:
         # 配置日志记录器的Patcher，Patcher会在日志记录生成后，日志输出前执行
         if tracing_enabled:
             # 启用追踪时，从当前OpenTelemetry Span注入Trace ID和Span Id
-            logger.configure(patcher=LogConfig._inject_trace_context)
+            logger.configure(patcher=LogConfig._patch_record)
         else:
             # 未启用追踪时，扔保留两个字段，保证日志结构一致
             logger.configure(
