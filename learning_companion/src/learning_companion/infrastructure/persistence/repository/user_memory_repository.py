@@ -37,7 +37,7 @@ class UserMemoryRepository:
         """根据记忆 ID 和用户 ID 锁定记忆主记录"""
         statement = (select(UserMemory).where(UserMemory.id == memory_id, UserMemory.user_id == user_id)
                      .with_for_update()
-                     # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的 UserMemory 对象。
+                     # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的对象。
                      .execution_options(populate_existing=True))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
@@ -49,7 +49,7 @@ class UserMemoryRepository:
             UserMemory.memory_type == memory_type,
             UserMemory.memory_key == memory_key
         ).with_for_update()
-         # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的 UserMemory 对象。
+         # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的对象。
          .execution_options(populate_existing=True))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()

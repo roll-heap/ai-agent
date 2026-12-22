@@ -46,7 +46,7 @@ class ConversationSummaryRepository:
     async def lock_summary(self, conversation_id: UUID,) -> ConversationSummary | None:
         statement = (select(ConversationSummary).where(ConversationSummary.conversation_id == conversation_id)
                      .with_for_update()
-                     # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的 UserMemory 对象。
+                     # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的对象。
                      .execution_options(populate_existing=True))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
