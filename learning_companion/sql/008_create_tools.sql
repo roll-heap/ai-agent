@@ -54,6 +54,17 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_lc_tools_before_update BEFORE UPDATE ON lc_tools
 FOR EACH ROW EXECUTE FUNCTION lc_tools_before_update();
 
+-- 工具定义采用逻辑删除，禁止通过物理 DELETE 绕过状态和审计机制。
+CREATE OR REPLACE FUNCTION lc_tools_prevent_physical_delete()
+RETURNS TRIGGER AS $
+BEGIN
+ RAISE EXCEPTION 'physical deletion of tool definitions is forbidden: %', OLD.name;
+END;
+$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_lc_tools_prevent_physical_delete
+BEFORE DELETE ON lc_tools
+FOR EACH ROW EXECUTE FUNCTION lc_tools_prevent_physical_delete();
+
 CREATE OR REPLACE FUNCTION lc_tool_definition_audit_after_change()
 RETURNS TRIGGER AS $$
 DECLARE
