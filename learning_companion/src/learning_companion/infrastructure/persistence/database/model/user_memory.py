@@ -18,12 +18,12 @@ class UserMemory(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "memory_type", "memory_key", name="uq_lc_user_memories_business_key"),
-        CheckConstraint("current_version > 0", name="ck_lc_user_memories_current_version"),
-        CheckConstraint("status IN ('active', 'archived', 'deleting')", name="ck_lc_user_memories_status"),
-        CheckConstraint("importance BETWEEN 1 AND 5", name="ck_lc_user_memories_importance"),
-        CheckConstraint("btrim(memory_type) <> ''", name="ck_lc_user_memories_memory_type_nonblank"),
-        CheckConstraint("btrim(memory_key) <> ''", name="ck_lc_user_memories_memory_key_nonblank"),
-        Index("ix_lc_user_memories_user_status_updated", "user_id", "status", text("updated_at DESC"))
+        CheckConstraint("current_version > 0", name="current_version"),
+        CheckConstraint("status IN ('active', 'archived', 'deleting')", name="status"),
+        CheckConstraint("importance BETWEEN 1 AND 5", name="importance"),
+        CheckConstraint("btrim(memory_type) <> ''", name="memory_type_nonblank"),
+        CheckConstraint("btrim(memory_key) <> ''", name="memory_key_nonblank"),
+        Index("user_status_updated", "user_id", "status", text("updated_at DESC"))
     )
 
     id:Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)

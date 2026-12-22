@@ -12,10 +12,7 @@ class LearningGoal(Base):
     """用户学习目标"""
     __tablename__ = "lc_learning_goals"
     __table_args__ = (
-        CheckConstraint(
-            "status In ('active', 'completed', 'paused')",
-            name = "status_valid"
-        ),
+        CheckConstraint("status In ('active', 'completed', 'paused')", name = "status_valid"),
     )
 
     id:Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)

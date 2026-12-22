@@ -10,10 +10,9 @@ from learning_companion.infrastructure.persistence.database.base import Base
 class Conversation(Base):
     """用户对话会话"""
     __tablename__ = "lc_conversations"
-    __table_args__ = (CheckConstraint(
-        "status IN ('active','archived')",
-        name="status_valid"
-    ),)
+    __table_args__ = (
+        CheckConstraint("status IN ('active','archived')", name="status_valid"),
+    )
     # 会话ID
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4, )
     # 会话所属用户

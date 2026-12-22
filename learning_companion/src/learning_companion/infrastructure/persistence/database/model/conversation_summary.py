@@ -15,7 +15,7 @@ class ConversationSummary(Base):
     """
     __tablename__ = "lc_conversation_summaries"
     __table_args__ = (
-        CheckConstraint("current_version > 0", name="ck_lc_conversation_summaries_current_version"),
+        CheckConstraint("current_version > 0", name="current_version"),
         UniqueConstraint("conversation_id", name="uq_lc_conversation_summaries_conversation"),
     )
     id:Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
