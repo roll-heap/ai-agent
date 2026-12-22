@@ -104,7 +104,6 @@ class LogConfig:
         根据 LoggingSettings 配置控制台和文件日志输出，
         包括日志级别、格式、轮转、保留时间、压缩和异步写入。
         :param settings:应用日志配置
-        :param tracing_enabled:是否启用 OpenTelemetry 追踪信息注入
         :return:
         """
         # 确保日志目录存在；目录不存在时自动创建。

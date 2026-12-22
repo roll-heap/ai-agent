@@ -16,9 +16,6 @@ class Tracing:
         :param settings: 分布式追踪配置
         :return: TracerProvider | None 创建的追踪提供者，如果追踪功能未启用，则返回None
         """
-        # 根据配置决定是否启用分布式追踪
-        if not settings.enabled:
-            return None
         # 创建Resource用于描述当前服务的身份信息，service.name是OpenTelemetry约定的标准资源属性
         resource = Resource.create(
             {

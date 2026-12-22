@@ -25,7 +25,8 @@ def log(func):
                 .info("Service 调用成功 | method={}", method_name))
                 return result
             except Exception:
-                logger.exception("Service 调用异常 | method={} | elapsed={:.3f}s", method_name, perf_counter() - start,)
+                (logger.bind(service_args=arguments, elapsed_seconds=round(perf_counter() - start, 3))
+                 .exception("Service 调用异常 | method={}", method_name))
                 raise
         return async_wrapper
 
@@ -39,6 +40,7 @@ def log(func):
             .info("Service 调用成功 | method={}", method_name,))
             return result
         except Exception:
-            logger.exception("Service 调用异常 | method={} | elapsed={:.3f}s", method_name, perf_counter() - start)
+            (logger.bind(service_args=arguments, elapsed_seconds=round(perf_counter() - start, 3))
+                        .exception("Service 调用异常 | method={}", method_name))
             raise
     return sync_wrapper
