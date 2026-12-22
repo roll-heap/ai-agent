@@ -8,7 +8,7 @@
 - `book/` 用于书籍学习、源码分析和独立实验；其实现不代表本工程已实现。
 - 根目录 `server/` 已作废，不再开发、维护或验证新功能。
 - 两个有效工程独立管理，目录、依赖、配置、运行入口和实现状态不得混淆。
-- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)。
+- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)；工具动态管理与渐进式披露设计见 [工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)。该专题目前处于设计阶段，尚未实现。
 
 ## 2. 架构与技术基线
 
