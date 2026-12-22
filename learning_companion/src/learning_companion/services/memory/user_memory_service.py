@@ -192,8 +192,7 @@ class UserMemoryService:
         if importance is not None:
             memory.importance = importance
 
-        memory.expires_at = None
-        if expires_at:
+        if expires_at is not None:
             memory.expires_at = expires_at
 
         updated_memory = await self.user_memory_repository.advance_current_version(
