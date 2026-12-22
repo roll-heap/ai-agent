@@ -54,7 +54,7 @@ V1 的内部工具必须引用代码中已注册的 Handler。管理员可以通
 | 组件 | 职责 | 不负责的事项 |
 |---|---|---|
 | Tool Catalog | 提供工具定义查询接口，组织数据库中的工具目录 | 不执行工具，不负责模型检索策略 |
-| Tool Repository | 负责 PostgreSQL 工具定义的读写 | 不承载 Agent 调度逻辑 |
+| Tool Repository | 负责 PostgreSQL 工具定义的只读访问 | 不承载 Agent 调度逻辑 |
 | Tool Search | 根据任务检索候选工具，向模型披露匹配工具的完整定义 | 不授予工具执行权限 |
 | Tool Execution Session | 保存单次 Graph invocation 内的披露状态 | 不作为长期记忆，不跨请求共享 |
 | Tool Dispatcher | 校验调用并路由到对应 Executor | 不实现具体业务能力 |
@@ -199,9 +199,9 @@ Schema 必须明确处理必填字段、类型、枚举、长度和数值范围�
 
 ### 6.1 Repository
 
-`ToolRepository` 负责工具定义的 PostgreSQL 持久化访问，提供按名称或 ID 查询、按状态筛选、创建和更新工具定义；逻辑删除通过将 `status` 更新为 `deleted` 实现。
+`ToolRepository` 负责工具定义的 PostgreSQL 只读访问，提供按名称或 ID 查询、按状态筛选等能力。
 
-Repository 不负责检索排序、披露资格、权限决策或执行器路由。
+V1 工具定义的新增、修改、启用、禁用和逻辑删除统一通过 SQL 完成，当前 Repository 不提供创建、更新或删除接口。Repository 不负责检索排序、披露资格、权限决策或执行器路由。
 
 ### 6.2 Tool Catalog
 
@@ -427,7 +427,8 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 |---|---|---|
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
 | 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行，未完成运行验证 |
-| 后续阶段 | Tool Repository、JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
+| 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；未完成运行验证 |
+| 后续阶段 | JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
 | 后续扩展 | 按实际需求接入 MCP Executor | 未实现，不纳入当前依赖 |
