@@ -21,6 +21,7 @@ from learning_companion.tools.utils.tool_utils import get_runtime_context, is_ex
 
 LearningGoalStatus = Literal["active", "completed", "paused"]
 
+@log
 @tool("create_learning_goal")
 async def create_learning_goal(
         title: Annotated[str, Field(description="学习目标名称，必填，最多200个字符", min_length=1, max_length=200)],
@@ -29,12 +30,24 @@ async def create_learning_goal(
         target_date:Annotated[date|None, Field(description="计划完成日期，格式为 YYYY-MM-DD，可选")] = None
 ) -> str:
     """
-    为当前用户创建一个学习目标。只有用户明确要求创建、设定或添加学习目标时才调用。
-    :param title:
-    :param runtime:LangGraph 自动注入的运行时参数，不会进入模型看到的工具 Schema
-    :param description:
-    :param target_date:
-    :return:
+    工具职责：
+        为当前用户创建一个学习目标。
+
+    适用场景：
+        用户明确要求创建、设定或添加学习目标时调用。
+
+    调用约束：
+        1. 必须从用户表达中提取明确的目标名称。
+        2. 用户没有提供目标名称时，先询问用户，不得自行编造。
+        3. 用户只是咨询、讨论或请求推荐学习目标时，不得调用。
+        4. 不得自行编造用户没有提供的完成日期。
+
+    执行行为：
+        创建当前用户的学习目标。
+
+    返回结果：
+        成功时返回创建后的学习目标信息；
+        失败时返回错误信息。
     """
     # 获取Graph注入的可信运行时上下文
     context = get_runtime_context(runtime=runtime)
@@ -62,13 +75,30 @@ async def create_learning_goal(
         # exclude_none序列化时是否排除None值到json中
         return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
-
+@log
 @tool("list_learning_goals")
 async def list_learning_goals(runtime: ToolRuntime) -> str:
     """
-    查询当前用户的全部学习目标，当用户明确询问、查看或列出自己的学习目标时调用
-    :param runtime:
-    :return:
+    工具职责：
+        查询当前用户的全部学习目标。
+
+    适用场景：
+        用户明确要求查看、查询或列出自己的学习目标时调用；
+        需要确定学习目标 UUID 时，也可以调用。
+
+    调用约束：
+        1. 只能查询当前用户自己的学习目标。
+        2. 不得为了回答普通学习建议而调用。
+        3. 不得将其他用户的学习目标用于当前用户。
+
+    执行行为：
+        查询当前用户的学习目标列表。
+
+    返回结果：
+        success=true 表示查询成功；
+        found=true 表示查询结果存在；
+        found=false 表示没有查询到学习目标。
+        空列表属于查询成功，不代表执行失败。
     """
     # runtime.context 是 LangGraph 运行时注入的上下文，身份来源仍然是 Chat API 的可信身份依赖
     context = get_runtime_context(runtime=runtime)
@@ -90,6 +120,7 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
         # exclude_none序列化时是否排除None值到json中
         return ToolResponse[list[LearningGoalData]](success=False, error=str(e), found=False).model_dump_json(exclude_none=True)
 
+@log
 @tool("update_learning_goal")
 async def update_learning_goal(
     runtime: ToolRuntime,
@@ -100,9 +131,29 @@ async def update_learning_goal(
     status: Annotated[LearningGoalStatus | None, Field(description="目标状态：active=进行中，completed=已完成，paused=已暂停；不修改时不传"),] = None,
 ) -> str:
     """
-    更新当前用户指定的学习目标。
-    必须获得明确的目标 UUID 和用户希望修改的字段。
-    不允许修改其他用户的学习目标。
+    工具职责：
+        修改当前用户指定的学习目标。
+
+    适用场景：
+        用户明确要求修改、更新某个学习目标时调用。
+
+    调用约束：
+        1. 必须明确知道目标 UUID。
+        2. 如果无法确定目标 UUID，先查询学习目标列表。
+        3. 存在多个相同或相似目标且无法唯一确定时，必须询问用户。
+        4. 只传递用户明确要求修改的字段，不得擅自修改其他字段。
+        5. 不得自行编造目标名称、描述或完成日期。
+        6. status 只能是 active、completed、paused。
+        7. 只有用户明确表达状态变更意图时，才能修改 status。
+        8. 不允许修改其他用户的学习目标。
+
+    执行行为：
+        根据 goal_id 和当前用户身份定位学习目标，
+        仅更新传入的字段。
+
+    返回结果：
+        成功时返回更新后的学习目标信息；
+        未找到目标或执行失败时返回错误信息。
     """
     logger.info(f"调用update_learning_goal，开始修改学习计划："
                 f"goal_id={goal_id},title={title},description={description},target_date={target_date},status={status}")
@@ -144,6 +195,7 @@ async def update_learning_goal(
         return ToolResponse[LearningGoalData](success=False, error=f"更新学习目标时发生异常{str(ex)}",).model_dump_json(exclude_none=True)
 
 
+@log
 @tool("prepare_learning_plan")
 async def prepare_learning_plan(
         runtime: ToolRuntime,
@@ -153,13 +205,29 @@ async def prepare_learning_plan(
         description: Annotated[str|None, Field(description="学习计划描述，可选")] = None
 ) -> Command:
     """
-    根据用户的学习目标准备学习计划草案。只查询和校验数据，不写入数据库。草案保存到 LangGraph State，等待用户确认。
-    :param runtime:
-    :param goal_id:
-    :param title:
-    :param stages:
-    :param description:
-    :return:
+    工具职责：
+        根据指定学习目标准备学习计划草案。
+
+    适用场景：
+        用户明确要求制定、生成或创建学习计划，
+        且已经确定对应学习目标时调用。
+
+    调用约束：
+        1. 必须提供明确的学习目标 UUID。
+        2. 不得为不存在或不属于当前用户的目标准备计划。
+        3. 阶段必须按照学习顺序排列，stage_order 从 1 开始连续递增。
+        4. 每个阶段必须包含阶段名称、学习内容、预期成果和阶段顺序。
+        5. 不得将推测的学习时间、学习频率或完成日期描述为用户已确认的条件。
+
+    执行行为：
+        校验学习目标归属和计划数据。
+        生成学习计划草案，并保存到当前 LangGraph State 的
+        pending_learning_plan 中。
+        不会创建数据库记录。
+
+    返回结果：
+        成功时返回完整草案，并等待用户确认；
+        失败时返回错误信息。
     """
     logger.info(f"[prepare_learning_plan] 开始执行学习计划草案:goal_id={goal_id},title={title},stages={stages},description={description}")
     context = get_runtime_context(runtime=runtime)
@@ -197,11 +265,28 @@ async def prepare_learning_plan(
         response=response,
     )
 
-@tool(
-    "cancel_pending_learning_plan",
-    description="取消当前等待用户确认的学习计划草案，不会删除已经创建的学习计划。"
-)
+@log
+@tool("cancel_pending_learning_plan")
 async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
+    """
+    工具职责：
+        取消当前等待用户确认的学习计划草案。
+
+    适用场景：
+        用户明确要求取消或放弃当前待确认的学习计划草案时调用。
+
+    调用约束：
+        1. 不得因为用户查询其他信息而主动取消草案。
+        2. 不得将取消草案理解为删除已经创建的学习计划。
+        3. 当前没有待确认草案时，不需要重复执行取消操作。
+
+    执行行为：
+        将当前 LangGraph State 中的 pending_learning_plan 置为 None。
+        不访问业务数据库，不删除已创建的学习计划。
+
+    返回结果：
+        返回取消结果；没有待确认草案时返回相应提示。
+    """
     draft = runtime.state.get("pending_learning_plan")
     logger.info(f"执行取消学习计划的草案：草案内容：{json.dumps(draft, ensure_ascii=False)}")
     if draft is None:
@@ -217,13 +302,31 @@ async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
         }
     )
 
-
+@log
 @tool("confirm_create_learning_plan")
 async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     """
-    用户明确确认学习计划草案后，正式创建学习计划。
-    不接受模型重新传入计划内容。
-    始终使用 State 中保存的原始草案。
+    工具职责：
+        将当前待确认的学习计划草案正式创建为学习计划。
+
+    适用场景：
+        用户针对当前待确认的学习计划草案明确表示确认创建时调用。
+
+    调用约束：
+        1. 必须检查用户当前消息是否明确确认。
+        2. 用户当前消息不是明确确认时，不得执行创建。
+        3. 必须使用 LangGraph State 中保存的原始草案。
+        4. 不接受模型重新传入或重新生成的计划内容。
+        5. 当前没有待确认草案时不得创建。
+        6. 不得根据历史消息或模糊表达推断用户已经确认。
+
+    执行行为：
+        从 State 读取待确认草案，调用业务服务正式创建学习计划。
+        创建成功后清除 pending_learning_plan。
+
+    返回结果：
+        成功时返回已创建的学习计划及阶段信息；
+        确认条件不满足或草案不存在时返回错误信息。
     """
     context = get_runtime_context(runtime)
     user_message = context.get("user_message", "")
@@ -264,6 +367,7 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
         response=response,
     )
 
+@log
 @tool("create_user_memory")
 async def create_user_memory(
         runtime: ToolRuntime,
@@ -273,8 +377,27 @@ async def create_user_memory(
         importance:Annotated[int, Field(description="记忆重要程度，1:最低，5:最高", ge=1, le=5)] = 3
 ) -> str:
     """
-    保存用户明确要求记住的信息
-    只有用户明确要求记住、保存或以后持续使用某项信息时才能调用，不允许将模型推断或普通对话内容自动保存为用户事实
+    工具职责：
+        保存当前用户明确要求记住的信息。
+
+    适用场景：
+        用户明确要求记住、保存或以后持续使用某项信息时调用。
+
+    调用约束：
+        1. 用户只是陈述个人信息、表达观点或进行普通讨论时，不得调用。
+        2. 不得将模型推断、猜测或未经用户确认的信息保存为用户事实。
+        3. 必须明确 memory_type、memory_key 和 memory_content。
+        4. memory_content 必须是结构清晰的 JSON 对象。
+        5. 不得自行编造记忆内容。
+        6. 同一用户、同一记忆类型和同一业务键不得重复创建或覆盖已有记忆。
+
+    执行行为：
+        创建当前用户的长期记忆。
+        记忆来源标记为 explicit，来源会话由运行时上下文提供。
+
+    返回结果：
+        成功时返回创建的记忆信息；
+        失败时返回错误信息。
     """
     context = get_runtime_context(runtime)
     memory_service = UserMemoryService(session=context["session"])
@@ -307,15 +430,36 @@ async def create_user_memory(
         logger.exception("创建记忆异常,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}, importance:{}", user_id, conversation_id,memory_type, memory_key, importance)
         return ToolResponse[UserMemoryData](success=False, error="创建用户记忆时发生异常:" + str(e)).model_dump_json(exclude_none=True)
 
-@tool("get_user_memory")
 @log
+@tool("get_user_memory")
 async def get_user_memory(
         runtime:ToolRuntime,
         memory_type:Annotated[str, Field(description="记忆类型", min_length=1, max_length=32)],
         memory_key:Annotated[str, Field(description="记忆业务键", min_length=1, max_length=128)],
 ) -> str:
     """
-    根据记忆类型和业务键查询当前用户的有效记忆。
+    工具职责：
+        根据记忆类型和业务键查询当前用户的有效长期记忆。
+
+    适用场景：
+        1. 用户明确询问自己以前保存的信息时调用。
+        2. 当前任务确实需要使用某项已保存的长期信息时调用。
+
+    调用约束：
+        1. 必须提供明确的 memory_type 和 memory_key。
+        2. 不得为了普通问题无条件查询用户记忆。
+        3. 只能查询当前用户自己的记忆。
+        4. 不得将归档或过期记忆当作有效记忆返回。
+        5. 不得根据 memory_key 或历史对话推断记忆内容。
+
+    执行行为：
+        查询当前用户指定业务键对应的有效记忆。
+
+    返回结果：
+        success=true、found=true：查询成功且找到有效记忆。
+        success=true、found=false：查询成功但没有找到有效记忆。
+        success=false：查询执行异常。
+        found=false 时不得编造或补充记忆内容。
     """
     context = get_runtime_context(runtime)
     user_id = context["user_id"]
