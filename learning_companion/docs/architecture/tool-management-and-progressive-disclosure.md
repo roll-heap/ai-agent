@@ -144,7 +144,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 - 应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限；工具删除统一通过更新 `status = 'deleted'` 实现。物理删除保护由数据库角色权限承担，不额外设置 DELETE 触发器。
 - `version`、`timeout_seconds` 等字段设置合理默认值和范围约束。
 - V1 的 `executor_type` 仅允许 `internal`。
-- 工具定义每次更新时由数据库触发器递增 `version` 并维护 `updated_at`。
+- 工具定义每次更新时，`trg_lc_tools_before_update` 负责递增 `version`；更新时间复用 `001_create_conversations.sql` 中定义的公共函数 `update_updated_at()`，由 `trg_lc_tools_updated_at` 触发器维护 `updated_at`。
 
 ### 5.2 JSON Schema 是动态工具参数定义的权威来源
 
@@ -409,15 +409,15 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 ### 14.2 修改
 
-修改描述、关键词、Schema 或执行器配置时，由数据库触发器递增 `version` 并更新 `updated_at`，使旧披露失效。修改执行器配置还应验证配置与 Executor 契约兼容。
+修改描述、关键词、Schema 或执行器配置时，由 `trg_lc_tools_before_update` 触发器递增 `version`，并由复用公共函数 `update_updated_at()` 的 `trg_lc_tools_updated_at` 触发器更新 `updated_at`，使旧披露失效。修改执行器配置还应验证配置与 Executor 契约兼容。
 
 ### 14.3 启用与禁用
 
-通过更新 `status` 管理工具状态：`active` 表示正常启用，`disabled` 表示暂停使用。禁用后，后续搜索不再披露该工具；即使模型此前已经获得定义，Dispatcher 也必须拒绝调用。状态更新由数据库触发器自动递增版本并更新修改时间。
+通过更新 `status` 管理工具状态：`active` 表示正常启用，`disabled` 表示暂停使用。禁用后，后续搜索不再披露该工具；即使模型此前已经获得定义，Dispatcher 也必须拒绝调用。状态更新由数据库触发器自动递增版本并更新修改时间：版本由 `trg_lc_tools_before_update` 维护，修改时间由复用公共函数的 `trg_lc_tools_updated_at` 维护。
 
 ### 14.4 删除
 
-采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限，删除操作统一通过状态更新完成，不额外设置物理删除触发器。处于 `deleted` 状态的工具不参与检索和执行；如需恢复，可将状态更新为 `active` 或 `disabled`。状态变更由数据库触发器递增 `version`、更新 `updated_at` 并记录完整审计快照。由于 `name` 全局唯一，工具名称始终不得重复使用。
+采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限，删除操作统一通过状态更新完成，不额外设置物理删除触发器。处于 `deleted` 状态的工具不参与检索和执行；如需恢复，可将状态更新为 `active` 或 `disabled`。状态变更由 `trg_lc_tools_before_update` 递增 `version`、由 `trg_lc_tools_updated_at` 更新 `updated_at`，并由审计触发器记录完整快照。由于 `name` 全局唯一，工具名称始终不得重复使用。
 
 具体 DDL 和可执行管理 SQL 统一维护在 `learning_companion/sql/`，本专题只定义操作语义。
 
