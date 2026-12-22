@@ -140,7 +140,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 约束和索引至少需要考虑：
 
 - 工具名称全局唯一；逻辑删除后仍保留唯一性，不允许创建同名新记录。
-- `status` 只允许 `active`、`disabled`、`deleted`；`deleted` 是终态，不允许恢复。
+- `status` 只允许 `active`、`disabled`、`deleted`；允许通过状态更新将 `deleted` 恢复为 `active` 或 `disabled`。
 - 应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限；工具删除统一通过更新 `status = 'deleted'` 实现。物理删除保护由数据库角色权限承担，不额外设置 DELETE 触发器。
 - `version`、`timeout_seconds` 等字段设置合理默认值和范围约束。
 - V1 的 `executor_type` 仅允许 `internal`。
@@ -417,7 +417,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 ### 14.4 删除
 
-采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限，删除操作统一通过状态更新完成，不额外设置物理删除触发器。删除后不再检索和执行，数据库触发器记录完整变更快照并递增 `version`。`deleted` 是终态，不允许恢复；如需重新提供相同能力，应使用新的工具名称。由于 `name` 全局唯一，已删除工具名称不得复用。
+采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限，删除操作统一通过状态更新完成，不额外设置物理删除触发器。处于 `deleted` 状态的工具不参与检索和执行；如需恢复，可将状态更新为 `active` 或 `disabled`。状态变更由数据库触发器递增 `version`、更新 `updated_at` 并记录完整审计快照。由于 `name` 全局唯一，工具名称始终不得重复使用。
 
 具体 DDL 和可执行管理 SQL 统一维护在 `learning_companion/sql/`，本专题只定义操作语义。
 
