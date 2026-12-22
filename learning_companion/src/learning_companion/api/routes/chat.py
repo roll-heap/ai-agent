@@ -48,6 +48,7 @@ async def chat(
     context = {
         "user_id":user_id,
         "session":session,
+        "conversation_id":conversation.id,
         "user_message":chat_vo.message
     }
     logger.info(f"开始调用模型：conversation_id:{chat_vo.conversation_id}, user_id:{user_id}")
