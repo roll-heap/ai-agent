@@ -6,7 +6,7 @@
 
 > 本节是当前工程实现与验证状态的唯一集中记录。产品目标和长期规划见产品架构文档；不得根据目标架构反推实现状态。
 
-### 7.1 已实现并经用户手工验证
+### 7.1 已实现能力及验证情况
 
 - **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
 - **数据库基础设施**：PostgreSQL / SQLAlchemy 2.0 Async ORM 基础设施已实现。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
@@ -17,26 +17,34 @@
 - **Conversation 会话管理**：会话创建、列表、详情、标题修改和归档 API 已实现；查询按 `conversation_id + user_id` 校验归属，已完成手工验证。
 - **Chat 与 Conversation 关联**：`POST /chat` 接收 `conversation_id` 和 `message`，服务端校验会话归属并读取会话对应的 `thread_id` 后调用 LangGraph；不存在或不属于当前用户返回 HTTP 404，归档会话返回 HTTP 409，拒绝额外请求字段。已完成手工验证。
 - **多轮上下文持久化与隔离**：每个 Conversation 使用独立 `thread_id`；同一会话跨请求及 FastAPI 重启后可恢复上下文，不同会话之间相互隔离，已由用户手工验证。
-- **会话摘要管理**：已实现摘要主表与历史版本表 ORM、ConversationSummaryRepository 和 ConversationSummaryService；支持首次全量摘要、增量摘要、历史消息变化识别、历史 Checkpoint 基准读取、摘要版本追加、当前版本指针推进及并发冲突检测。Chat API 已在 Agent 执行后接入摘要检查与生成；无消息变化时复用当前摘要版本，不调用摘要模型。用户已通过实际 API 调用及数据库记录核对，观察到摘要版本写入和增量摘要记录。
+- **会话摘要管理**：已实现摘要主表与历史版本表 ORM、ConversationSummaryRepository 和 ConversationSummaryService；支持首次全量摘要、增量摘要、历史消息变化识别、历史 Checkpoint 基准读取、摘要版本追加、当前版本指针推进及并发冲突检测。Chat API 曾接入摘要检查与生成，并由用户通过实际 API 调用及数据库记录核对摘要版本写入和增量摘要记录。当前 Chat API 中的自动摘要调用已暂时注释，摘要模块代码仍保留。
 - **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。工具通过 ToolContext 注入可信 `user_id` 和请求级 AsyncSession，经 LearningService / LearningGoalRepository 访问 PostgreSQL。
 - **学习目标业务规则**：列表查询按当前用户过滤并按创建时间倒序；更新按 `goal_id + user_id` 定位，只修改用户明确指定的 `title`、`description`、`target_date`、`status`。状态值为 `active`、`completed`、`paused`；仅在用户明确表达状态变更意图时修改，Agent 不得自行推断。目标不明确时先查询或澄清，不得猜测。创建、查询和更新能力（包括状态修改）已由用户手工验证。
 - **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
 - **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
 - **待确认草案生命周期管理**：已实现并注册 `cancel_pending_learning_plan`。取消时将 State 中的 `pending_learning_plan` 置为 `None`，并通过当前 `tool_call_id` 返回工具消息；没有待确认草案时返回明确提示。该工具不访问业务数据库，不会删除已创建的学习计划。用户已通过实际对话验证取消草案后无法继续确认保存，且学习目标仍保留。
+- **用户长期记忆基础能力**：已实现 `UserMemory`、`UserMemoryVersion` 对应的数据模型及 `UserMemoryService`。Service 支持记忆创建、按用户和记忆 ID 查询、查询当前版本、查询历史版本、更新并追加版本、恢复历史版本、归档、逻辑删除，以及按业务键查询当前有效记忆。
+- **用户长期记忆工具**：已实现并注册 `create_user_memory` 和 `get_user_memory`。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆。
+- **用户长期记忆查询结果语义**：查询工具通过 `success` 和 `found` 区分查询执行状态与数据是否存在；`success=true、found=false` 表示查询成功但没有找到有效记忆，避免模型将无数据误认为工具执行失败。已在实际对话中观察到多条记忆查询及未找到结果的返回行为。
+- **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
+- **工具描述与 System Prompt 规范化**：当前已绑定 8 个工具，工具 Docstring 已按工具职责、适用场景、调用约束、执行行为和返回结果进行规范化。System Prompt 已明确全局行为规则、学习计划协作流程和工具调用通用规则，并增加最终回答约束。最终回答规范仍在根据实际模型输出持续调整，尚未形成最终定稿。
 
 ### 7.2 当前实现边界与未实现能力
 
-- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，已接入学习目标创建、列表查询、更新，以及学习计划草案准备、确认创建和取消草案工具。
-- Conversation 与 Chat 的基础会话管理、归属校验、会话隔离和 Checkpointer 状态恢复已实现；会话摘要 ORM、Repository、Service 及 Chat API 调用已实现。上下文裁剪、Token 控制和完整 Context Builder 尚未实现。
-- 学习目标创建、查询和更新已实现；学习计划创建与阶段拆分、两阶段确认及待确认草案取消已实现并完成用户手工验证。
-- 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动、实践指导和学习记忆领域工具尚未实现。
+- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，静态绑定 8 个工具：学习目标创建、列表查询、更新，学习计划草案准备、确认创建、取消，以及用户长期记忆创建、查询。
+- 当前工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 控制单轮工具调用方式。尚未实现动态工具注册、按需工具绑定和工具权限分组。
+- Conversation 与 Chat 的基础会话管理、归属校验、会话隔离和 Checkpointer 状态恢复已实现。会话摘要 ORM、Repository、Service 已实现，但 Chat API 自动摘要调用当前处于暂时关闭状态。
+- 上下文裁剪、Token 控制和完整 Context Builder 尚未实现。
+- 学习目标创建、查询和更新已实现并完成用户手工验证；学习计划创建与阶段拆分、两阶段确认及待确认草案取消已实现并完成用户手工验证。
+- 用户长期记忆基础数据模型、Service、创建工具和查询工具已实现。Service 已具备版本更新、历史版本恢复、归档和逻辑删除能力，但这些生命周期操作尚未全部通过 Agent 工具对外开放。
+- 用户长期记忆当前通过 PostgreSQL 按业务键查询，不代表已经具备向量语义检索能力。Embedding 生成、Qdrant 向量索引、向量检索及索引一致性处理尚未实现。
+- Outbox 表结构和部分事件生产逻辑已实现；独立 Worker 进程、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现。
+- 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动和实践指导领域工具尚未实现。
 - RAG、文档导入、解析、切分、索引、知识检索和原文来源追踪尚未实现。
-- 用户长期记忆、学习轨迹和业务状态持久化尚未实现。
-- **上下文管理总体架构、数据模型与 PostgreSQL 数据库结构**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `lc_user_memories`；知识 Chunk 使用 `lc_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，已完成全局约束与跨表流程审查、数据库执行，并由用户确认实际数据库结构验证通过。会话摘要 ORM、Repository、Service 和 Chat API 集成已实现；用户长期记忆、知识上下文、Context Builder、Token Budget Manager 和 Worker 尚未实现。
+- **上下文管理总体架构、数据模型与 PostgreSQL 数据库结构**：已确认六类上下文（会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文、当前任务上下文），由 Context Builder 在每次 LLM 调用前构建模型输入。会话原始历史继续由 Checkpointer 保存；摘要存 PostgreSQL、不向量化；用户长期记忆与重要决策统一管理并使用 `lc_user_memories`；知识 Chunk 使用 `lc_knowledge_chunks`；业务事实通过领域 Service 查询；Token Budget Manager 负责预算与安全裁剪。九张表的可执行 DDL 保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`，已完成全局约束与跨表流程审查、数据库执行，并由用户确认实际数据库结构验证通过。会话摘要 ORM、Repository、Service 已实现；用户长期记忆基础 ORM、Repository、Service 已实现；知识上下文、Context Builder、Token Budget Manager 和 Worker 尚未实现。
 - **Multi-Agent 扩展兼容性约束**：已确认上下文工程当前按单 Agent 实施，同时保留共享数据服务、会话级隔离、Agent 工作上下文独立管理和任务上下文受控传递的扩展边界。该项为架构设计约束，不代表多 Agent 协作机制已经设计、实现或验证。
 - 完整单 Agent 业务编排和第一阶段产品闭环尚未完成。
-
-- **向量索引基础设施与 Outbox Worker**：Transactional Outbox PostgreSQL 表结构已执行并由用户确认验证通过；Qdrant 部署、Embedding Provider 抽象、Outbox 事件生产、独立 Worker 进程、事件领取/租约/重试/并发控制尚未实现或验证。
+- **向量索引基础设施与 Outbox Worker**：Transactional Outbox PostgreSQL 表结构已执行并由用户确认验证通过；部分 Outbox 事件生产逻辑已实现。Qdrant 部署、Embedding Provider 抽象、独立 Worker 进程、事件领取/租约/重试/并发控制及向量索引消费流程尚未实现或验证。
 
 ### 7.3 当前后续专题
 
@@ -47,14 +55,16 @@
 3. `006_create_knowledge_base.sql`
 4. `007_create_outbox_events.sql`
 
-以上 SQL 文件为数据库结构的唯一权威定义；数据库执行和结构验证已完成。会话摘要模块的 ORM、Repository、Service 已实现并接入 Chat API；用户长期记忆、知识资产/文档/Chunk 的 ORM、Repository、Service、接口，以及索引 Worker 尚未实现或验证。当前不引入 Alembic，沿用项目 SQL 文件管理方式。
+以上 SQL 文件为数据库结构的唯一权威定义；数据库执行和结构验证已完成。会话摘要模块的 ORM、Repository、Service 已实现；用户长期记忆基础 ORM、Repository、Service，以及创建和查询工具已实现。知识资产/文档/Chunk 的 ORM、Repository、Service、接口，以及索引 Worker 尚未实现或验证。
 
 后续实施顺序：
-1. 用户长期记忆管理；
-2. 知识库导入、解析、切分、索引与检索；
-3. 上下文检索协调；
-4. Context Builder 与 Token 预算；
-5. LangGraph 调用链集成；
-6. 隔离、安全、一致性、故障恢复和检索质量验证。
 
-以上为实施顺序，不代表相关功能已经实现。当前继续以单 Agent 为实施基线。
+1. 完善用户长期记忆管理能力，包括生命周期操作的工具化及相关业务约束；
+2. 知识库导入、解析、切分、索引与检索；
+3. Outbox Worker、Embedding Provider 与 Qdrant 向量索引处理；
+4. 上下文检索协调；
+5. Context Builder 与 Token 预算；
+6. LangGraph 调用链集成；
+7. 隔离、安全、一致性、故障恢复和检索质量验证。
+
+以上为后续实施方向，不代表相关功能已经实现。当前继续以单 Agent 为实施基线。
