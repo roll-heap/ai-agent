@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import ARRAY, CheckConstraint, DateTime, Index, Integer, SmallInteger, String, Text, Uuid, UniqueConstraint, func, text
+from sqlalchemy import ARRAY, CheckConstraint, DateTime, Index, Integer, String, Text, Uuid, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,6 +42,6 @@ class Tool(Base):
     required_permissions: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    timeout_seconds: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=30, server_default="30")
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default="30")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
