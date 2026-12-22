@@ -30,25 +30,25 @@ async def create_learning_goal(
         target_date:Annotated[date|None, Field(description="计划完成日期，格式为 YYYY-MM-DD，可选")] = None
 ) -> str:
     """
-    工具职责：
-        为当前用户创建一个学习目标。
+工具职责：
+    为当前用户创建一个学习目标。
 
-    适用场景：
-        用户明确要求创建、设定或添加学习目标时调用。
+适用场景：
+    用户明确要求创建、设定或添加学习目标时调用。
 
-    调用约束：
-        1. 必须从用户表达中提取明确的目标名称。
-        2. 用户没有提供目标名称时，先询问用户，不得自行编造。
-        3. 用户只是咨询、讨论或请求推荐学习目标时，不得调用。
-        4. 不得自行编造用户没有提供的完成日期。
+调用约束：
+    1. 必须从用户表达中提取明确的目标名称。
+    2. 用户没有提供目标名称时，先询问用户，不得自行编造。
+    3. 用户只是咨询、讨论或请求推荐学习目标时，不得调用。
+    4. 不得自行编造用户没有提供的完成日期。
 
-    执行行为：
-        创建当前用户的学习目标。
+执行行为：
+    根据用户提供的信息创建学习目标，并关联当前用户身份。
 
-    返回结果：
-        成功时返回创建后的学习目标信息；
-        失败时返回错误信息。
-    """
+返回结果：
+    创建成功时返回学习目标信息。
+    业务校验失败时返回错误信息。
+"""
     # 获取Graph注入的可信运行时上下文
     context = get_runtime_context(runtime=runtime)
     user_id = context["user_id"]
@@ -92,13 +92,13 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
         3. 不得将其他用户的学习目标用于当前用户。
 
     执行行为：
-        查询当前用户的学习目标列表。
+        查询当前用户的学习目标列表，按照业务服务定义的规则返回结果。
 
     返回结果：
-        success=true 表示查询成功；
-        found=true 表示查询结果存在；
-        found=false 表示没有查询到学习目标。
-        空列表属于查询成功，不代表执行失败。
+        success=true 表示查询成功。
+        data 为学习目标列表。
+        data 为空列表表示当前用户没有学习目标。
+        success=false 表示查询执行失败。
     """
     # runtime.context 是 LangGraph 运行时注入的上下文，身份来源仍然是 Chat API 的可信身份依赖
     context = get_runtime_context(runtime=runtime)
@@ -152,8 +152,9 @@ async def update_learning_goal(
         仅更新传入的字段。
 
     返回结果：
-        成功时返回更新后的学习目标信息；
-        未找到目标或执行失败时返回错误信息。
+        更新成功时返回更新后的学习目标信息。
+        目标不存在或不属于当前用户时返回错误信息。
+        执行异常时返回错误信息。
     """
     logger.info(f"调用update_learning_goal，开始修改学习计划："
                 f"goal_id={goal_id},title={title},description={description},target_date={target_date},status={status}")
@@ -226,8 +227,8 @@ async def prepare_learning_plan(
         不会创建数据库记录。
 
     返回结果：
-        成功时返回完整草案，并等待用户确认；
-        失败时返回错误信息。
+        成功时返回完整草案，并等待用户确认。
+        业务校验失败时返回错误信息。
     """
     logger.info(f"[prepare_learning_plan] 开始执行学习计划草案:goal_id={goal_id},title={title},stages={stages},description={description}")
     context = get_runtime_context(runtime=runtime)
@@ -323,10 +324,12 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     执行行为：
         从 State 读取待确认草案，调用业务服务正式创建学习计划。
         创建成功后清除 pending_learning_plan。
+        正式创建前由业务服务再次校验学习目标归属和阶段数据。
 
     返回结果：
-        成功时返回已创建的学习计划及阶段信息；
+        创建成功时返回已创建的学习计划及阶段信息。
         确认条件不满足或草案不存在时返回错误信息。
+        业务服务执行异常时由上层异常处理机制处理。
     """
     context = get_runtime_context(runtime)
     user_message = context.get("user_message", "")
@@ -387,17 +390,19 @@ async def create_user_memory(
         1. 用户只是陈述个人信息、表达观点或进行普通讨论时，不得调用。
         2. 不得将模型推断、猜测或未经用户确认的信息保存为用户事实。
         3. 必须明确 memory_type、memory_key 和 memory_content。
-        4. memory_content 必须是结构清晰的 JSON 对象。
+        4. memory_content 必须是结构清晰的非空 JSON 对象。
         5. 不得自行编造记忆内容。
         6. 同一用户、同一记忆类型和同一业务键不得重复创建或覆盖已有记忆。
+        7. importance 必须在 1 到 5 之间。
 
     执行行为：
         创建当前用户的长期记忆。
         记忆来源标记为 explicit，来源会话由运行时上下文提供。
+        同时创建记忆的第一个版本，并写入对应的 Outbox 事件。
 
     返回结果：
-        成功时返回创建的记忆信息；
-        失败时返回错误信息。
+        创建成功时返回记忆信息。
+        创建失败时返回错误信息。
     """
     context = get_runtime_context(runtime)
     memory_service = UserMemoryService(session=context["session"])
@@ -439,27 +444,28 @@ async def get_user_memory(
 ) -> str:
     """
     工具职责：
-        根据记忆类型和业务键查询当前用户的有效长期记忆。
+        查询当前用户指定业务键对应的有效长期记忆。
 
     适用场景：
-        1. 用户明确询问自己以前保存的信息时调用。
-        2. 当前任务确实需要使用某项已保存的长期信息时调用。
+        用户明确询问已保存的信息，
+        或当前任务确实需要使用某项长期记忆时调用。
 
     调用约束：
-        1. 必须提供明确的 memory_type 和 memory_key。
-        2. 不得为了普通问题无条件查询用户记忆。
-        3. 只能查询当前用户自己的记忆。
-        4. 不得将归档或过期记忆当作有效记忆返回。
-        5. 不得根据 memory_key 或历史对话推断记忆内容。
+        1. 必须明确 memory_type 和 memory_key。
+        2. 只能查询当前用户自己的记忆。
+        3. 不得为了普通问题无条件查询记忆。
+        4. 查询不到时不得根据 memory_key 或历史对话自行编造记忆内容。
 
     执行行为：
-        查询当前用户指定业务键对应的有效记忆。
+        根据当前用户身份、记忆类型和业务键查询记忆。
+        仅返回 active 且未过期的记忆及其当前版本。
+        已归档、删除或过期的记忆不会作为有效记忆返回。
 
     返回结果：
-        success=true、found=true：查询成功且找到有效记忆。
-        success=true、found=false：查询成功但没有找到有效记忆。
-        success=false：查询执行异常。
-        found=false 时不得编造或补充记忆内容。
+        success=true、found=true 表示成功找到记忆。
+        success=true、found=false 表示没有找到有效记忆。
+        success=false 表示查询执行失败。
+        未找到记忆时，data 字段可能不会出现在返回 JSON 中。
     """
     context = get_runtime_context(runtime)
     user_id = context["user_id"]
