@@ -1,8 +1,7 @@
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Any
 from pydantic import Field, BaseModel
 from uuid import UUID
-from datetime import date
-
+from datetime import date, datetime
 
 T = TypeVar("T")
 
@@ -48,3 +47,12 @@ class LearningPlanData(BaseModel):
     title: str
     description: str | None = None
     stages: list[LearningPlanStageData]
+
+class UserMemoryData(BaseModel):
+    id:UUID
+    memory_type:str
+    memory_key:str
+    memory_content:dict[str, Any]
+    version:int
+    importance:int
+    expires_at:datetime|None=None

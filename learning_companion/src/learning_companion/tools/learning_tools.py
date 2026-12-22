@@ -1,6 +1,7 @@
 import json
 from datetime import date
-from typing import Annotated, Literal
+from decimal import Decimal
+from typing import Annotated, Literal, Any
 from uuid import UUID
 
 from langchain_core.messages import ToolMessage
@@ -11,8 +12,9 @@ from loguru import logger
 from pydantic import Field
 
 from learning_companion.services.learning.learning_service import LearningService
+from learning_companion.services.memory.user_memory_service import UserMemoryService
 from learning_companion.tools.model.learning_model import ToolResponse, LearningGoalData, LearningPlanStageInput, \
-    LearningPlanData, LearningPlanStageData
+    LearningPlanData, LearningPlanStageData, UserMemoryData
 from learning_companion.tools.utils.tool_utils import get_runtime_context, is_explicit_plan_confirmation, \
     build_state_command
 
@@ -263,3 +265,79 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
         },
         response=response,
     )
+
+@tool("create_user_memory")
+async def create_user_memory(
+        runtime: ToolRuntime,
+        memory_type:Annotated[str, Field(description="记忆类型，例如 profile、preference、learning_style、decision", min_length=1, max_length=32)],
+        memory_key:Annotated[str, Field(description="记忆业务键，用一用户用一类型必须唯一", min_length=1, max_length=128)],
+        memory_content:Annotated[dict[str, Any], Field(description="记忆正文，必须是非空JSON对象")],
+        importance:Annotated[int, Field(description="记忆重要程度，1:最低，5:最高", ge=1, le=5)] = 3
+) -> str:
+    """
+    保存用户明确要求记住的信息
+    只有用户明确要求记住、保存或以后持续使用某项信息时才能调用，不允许将模型推断或普通对话内容自动保存为用户事实
+    """
+    context = get_runtime_context(runtime)
+    memory_service = UserMemoryService(session=context["session"])
+    conversation_id = context["conversation_id"]
+    user_id = context["user_id"]
+    logger.info("创建记忆,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}, importance:{}", user_id, conversation_id, memory_type, memory_key, importance)
+    try:
+        memory, version = await memory_service.create_memory(
+            user_id=user_id,
+            memory_type=memory_type,
+            memory_key=memory_key,
+            memory_content=memory_content,
+            source_type="explicit",
+            confidence=Decimal("1.0"),
+            evidence=[],
+            source_conversation_id=conversation_id,
+            importance=importance
+        )
+        data = UserMemoryData(
+            id=memory.id,
+            memory_type=memory.memory_type,
+            memory_key=memory.memory_key,
+            memory_content=version.memory_content,
+            version=version.version,
+            importance=memory.importance,
+            expires_at=memory.expires_at
+        )
+        return ToolResponse[UserMemoryData](success=True, data=data).model_dump_json(exclude_none=True)
+    except Exception as e:
+        logger.exception("创建记忆异常,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}, importance:{}", user_id, conversation_id,memory_type, memory_key, importance)
+        return ToolResponse[UserMemoryData](success=False, error="创建用户记忆时发生异常:" + str(e)).model_dump_json(exclude_none=True)
+
+@tool("get_user_memory")
+async def get_user_memory(
+        runtime:ToolRuntime,
+        memory_type:Annotated[str, Field(description="记忆类型", min_length=1, max_length=32)],
+        memory_key:Annotated[str, Field(description="记忆业务键", min_length=1, max_length=128)],
+) -> str:
+    """
+    根据记忆类型和业务键查询当前用户的有效记忆。
+    """
+    context = get_runtime_context(runtime)
+    user_id = context["user_id"]
+    conversation_id = context["conversation_id"]
+    logger.info("查询记忆,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}", user_id,conversation_id, memory_type, memory_key)
+    memory_service = UserMemoryService(session=context["session"])
+    try:
+        result = await memory_service.get_memory_by_business_key(user_id, memory_type, memory_key)
+        if result is None:
+            return ToolResponse[UserMemoryData](success=True, data=None).model_dump_json(exclude_none=True)
+        memory, version = result
+        data = UserMemoryData(
+            id=memory.id,
+            memory_type=memory.memory_type,
+            memory_key=memory.memory_key,
+            memory_content=version.memory_content,
+            version=version.version,
+            importance=memory.importance,
+            expires_at=memory.expires_at,
+        )
+        return ToolResponse[UserMemoryData](success=True, data=data,).model_dump_json(exclude_none=True)
+    except Exception as e:
+        logger.exception("查询记忆异常,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}", user_id, conversation_id, memory_type, memory_key)
+        return ToolResponse[UserMemoryData](success=True, error="查询记忆异常" + str(e)).model_dump_json(exclude_none=True)

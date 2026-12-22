@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from uuid import UUID, uuid4
@@ -310,4 +310,18 @@ class UserMemoryService:
         )
         await self.outbox_event_repository.create(event)
         return updated_memory
+
+    async def get_memory_by_business_key(self, user_id:str, memory_type:str, memory_key:str) -> tuple[UserMemory, UserMemoryVersion]|None:
+        """根据业务键查询当前有效的用户记忆及其当前版本"""
+        self._validate_business_key(memory_type, memory_key)
+        memory = await self.user_memory_repository.get_by_business_key(user_id, memory_type, memory_key)
+        if memory is None or memory.status != "active":
+            return None
+        now = datetime.now(timezone.utc)
+        if memory.expires_at is not None and memory.expires_at <= now:
+            return None
+        version = await self.user_memory_repository.get_current_version(memory)
+        if version is None:
+            raise RuntimeError("记忆当前版本指针无效")
+        return memory, version
 

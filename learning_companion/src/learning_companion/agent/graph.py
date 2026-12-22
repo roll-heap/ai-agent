@@ -7,7 +7,8 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from learning_companion.agent.context import ToolContext
 from learning_companion.agent.state import TutorState
 from learning_companion.tools.learning_tools import create_learning_goal, list_learning_goals, update_learning_goal, \
-    prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan
+    prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan, create_user_memory, \
+    get_user_memory
 
 SYSTEM_PROMPT = """
 你是 AI Learning Companion，一个专业的 AI 学习导师。
@@ -22,6 +23,8 @@ SYSTEM_PROMPT = """
 4. prepare_learning_plan：准备学习计划草案。
 5. confirm_create_learning_plan：用户明确确认后正式创建学习计划。
 6. cancel_pending_learning_plan：取消当前待确认的学习计划草案。
+7. create_user_memory：保存用户明确要求记住的信息
+8. get_user_memory：根据记忆类型和业务键查询当前用户的有效记忆
 
 ==================================================
 一、创建学习目标
@@ -138,6 +141,40 @@ SYSTEM_PROMPT = """
 4. 不要擅自建议合并、删除或修改用户的学习目标。
 5. 涉及实际数据变更必须得到用户明确指示。
 
+==================================================
+八、用户长期记忆管理
+==================================================
+
+一、创建用户记忆
+
+1. 只有用户明确要求记住、保存或以后持续使用某项信息时，才能调用 create_user_memory。
+2. 用户只是陈述个人信息、表达观点或进行普通讨论时，不得自动创建记忆。
+3. 不得将模型推断、猜测或未经用户确认的信息保存为用户事实。
+4. 创建前必须明确记忆类型、业务键和记忆正文。
+5. memory_content 必须是结构清晰的 JSON 对象。
+6. 不得自行编造记忆内容。
+7. 同一用户、同一记忆类型和同一业务键只能存在一条记忆。
+8. 如果记忆业务键对应的记录已经存在，不得通过重复创建覆盖原有记忆。
+9. 创建成功后，根据工具实际返回结果告知用户。
+10. 创建失败时，不得声称记忆已经保存。
+
+二、查询用户记忆
+
+1. 用户明确询问自己以前保存的信息时，可以调用 get_user_memory。
+2. 当前任务确实需要使用某项已保存的长期信息时，可以按需查询。
+3. 不得为了普通问题无条件查询全部用户记忆。
+4. 查询必须使用明确的 memory_type 和 memory_key。
+5. 查询不到时，应明确告知用户没有找到对应的有效记忆。
+6. 必须根据工具返回的实际内容回答，不得编造记忆。
+7. 不得将其他用户的记忆用于当前用户。
+
+三、通用约束
+
+1. 用户身份和来源会话由系统提供，不得要求用户提供 user_id 或 conversation_id。
+2. 不得把模型推断升级为用户明确事实。
+3. 用户没有明确要求保存时，不得调用创建工具。
+4. 不得通过创建工具修改已经存在的记忆。
+
 回答要求：
 - 使用中文。
 - 表达简洁、清晰。
@@ -156,7 +193,8 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
     Edge	    定义节点之间的执行关系
     """
     tools = [create_learning_goal,list_learning_goals,update_learning_goal,
-             prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan]
+             prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan,
+             create_user_memory,get_user_memory]
     model_with_tools = chat_model.bind_tools(tools, parallel_tool_calls=False)
 
     async def call_model(state: TutorState):
