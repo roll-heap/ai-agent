@@ -125,12 +125,26 @@ class LogConfig:
             "span_id: {extra[span_id]} | "
             "{name}:{function}:{line} - {message}"
         )
+        def dynamic_formatter(record:dict) -> str:
+            """根据日志中的extra字段动态生成文本格式"""
+            extra = record["extra"]
+            format_string = log_format
+            if "service_args" in extra:
+                format_string += " | args: {extra[service_args]}"
+            if "service_result" in extra:
+                format_string += " | result: {extra[service_result]}"
+            if "elapsed_seconds" in extra:
+                format_string += " | elapsed: {extra[elapsed_seconds]}s"
+                # callable formatter 需要显式保留异常信息占位符
+            format_string += "\n{exception}"
+            return format_string
+
         # 注册控制台日志处理器。
         logger.add(
             # sys.stderr,# 标准错误输出
             sys.stdout, # 标准输出，包括控制台日志输出
             level=settings.level,
-            format=log_format,
+            format=(log_format if settings.output_format=="json" else dynamic_formatter),
             # serialize=True 时输出 JSON 格式；否则使用上面的文本格式。
             serialize=settings.output_format == "json",
             # 启用队列异步写入，降低业务线程直接执行日志 I/O 的开销。
@@ -145,7 +159,7 @@ class LogConfig:
         logger.add(
             str(log_file),
             level=settings.level,
-            format=log_format,
+            format=(log_format if settings.output_format=="json" else dynamic_formatter),
             # 根据配置决定输出普通文本或 JSON。
             serialize=settings.output_format == "json",
             # 触发日志轮转,时间和文件大小。
