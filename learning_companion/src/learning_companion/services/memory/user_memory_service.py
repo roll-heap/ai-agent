@@ -3,7 +3,6 @@ from decimal import Decimal
 from enum import Enum
 from uuid import UUID, uuid4
 
-from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learning_companion.infrastructure.logging_decorator import log
@@ -253,6 +252,7 @@ class UserMemoryService:
         await self._create_upsert_event(updated_memory, version)
         return updated_memory, version
 
+    @log
     async def archive_memory(self, memory_id: UUID, user_id: str,) -> UserMemory:
         """归档记忆，保留历史数据"""
         memory = await self.user_memory_repository.lock_by_id_and_user_id(memory_id, user_id)
@@ -272,6 +272,7 @@ class UserMemoryService:
             raise RuntimeError("归档记忆发生并发冲突")
         return updated_memory
 
+    @log
     async def delete_memory(self, memory_id: UUID, user_id: str,) -> UserMemory:
         """逻辑删除记忆，并写入 Qdrant 清理事件"""
         memory = await self.user_memory_repository.lock_by_id_and_user_id(memory_id, user_id,)
