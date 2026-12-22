@@ -52,9 +52,9 @@ class UserMemoryService:
 
     @staticmethod
     def _validate_business_key(memory_type:str, memory_key:str) -> None:
-        if (not memory_type or not memory_type.strip()) and len(memory_type) > 32:
+        if not memory_type or not memory_type.strip() or len(memory_type) > 32:
             raise ValueError("memory_type 不能为空并且长度不能超过 32")
-        if (not memory_key or not memory_key.strip()) and len(memory_key) > 128:
+        if not memory_key or not memory_key.strip() or len(memory_key) > 128:
             raise ValueError("memory_key 不能为空并且长度不能超过 128")
 
     async def _create_upsert_event(self, memory:UserMemory, version: UserMemoryVersion) -> OutboxEvent:
@@ -177,7 +177,7 @@ class UserMemoryService:
         next_version = memory.current_version + 1
         version_id = uuid4()
         version = UserMemoryVersion(
-            id=uuid4(),
+            id=version_id,
             memory_id=memory.id,
             version=next_version,
             memory_content=memory_content,

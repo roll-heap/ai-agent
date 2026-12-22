@@ -40,6 +40,8 @@ class LogConfig:
         "mobile",
         "email",
         "email_address",
+        "memory_content",
+        "evidence"
     }
 
     @staticmethod
@@ -119,7 +121,7 @@ class LogConfig:
         # 定义普通文本日志格式，包含时间，级别，trace id,span id，代码位置和日志消息
         log_format = (
             "{time:YYYY-MM-DD HH:mm:ss.SSS} | "
-            "{level: <8} | "
+            "{level: <5} | "
             "TID: {extra[trace_id]} | "
             "span_id: {extra[span_id]} | "
             "{name}:{function}:{line} - {message}"
