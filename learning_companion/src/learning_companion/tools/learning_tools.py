@@ -21,8 +21,8 @@ from learning_companion.tools.utils.tool_utils import get_runtime_context, is_ex
 
 LearningGoalStatus = Literal["active", "completed", "paused"]
 
-@log
 @tool("create_learning_goal")
+@log
 async def create_learning_goal(
         title: Annotated[str, Field(description="学习目标名称，必填，最多200个字符", min_length=1, max_length=200)],
         runtime: ToolRuntime,
@@ -75,8 +75,8 @@ async def create_learning_goal(
         # exclude_none序列化时是否排除None值到json中
         return ToolResponse[LearningGoalData](success=False, error=str(e)).model_dump_json(exclude_none=True)
 
-@log
 @tool("list_learning_goals")
+@log
 async def list_learning_goals(runtime: ToolRuntime) -> str:
     """
     工具职责：
@@ -120,8 +120,8 @@ async def list_learning_goals(runtime: ToolRuntime) -> str:
         # exclude_none序列化时是否排除None值到json中
         return ToolResponse[list[LearningGoalData]](success=False, error=str(e), found=False).model_dump_json(exclude_none=True)
 
-@log
 @tool("update_learning_goal")
+@log
 async def update_learning_goal(
     runtime: ToolRuntime,
     goal_id: Annotated[UUID, Field(description="需要修改的学习目标 UUID"),],
@@ -195,9 +195,8 @@ async def update_learning_goal(
         logger.exception("调用update_learning_goal，修改学习计划时报Exception错")
         return ToolResponse[LearningGoalData](success=False, error=f"更新学习目标时发生异常{str(ex)}",).model_dump_json(exclude_none=True)
 
-
-@log
 @tool("prepare_learning_plan")
+@log
 async def prepare_learning_plan(
         runtime: ToolRuntime,
         goal_id:Annotated[UUID, Field(description="该学习计划所属的学习目标 UUID")],
@@ -266,8 +265,8 @@ async def prepare_learning_plan(
         response=response,
     )
 
-@log
 @tool("cancel_pending_learning_plan")
+@log
 async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
     """
     工具职责：
@@ -303,8 +302,8 @@ async def cancel_pending_learning_plan(runtime: ToolRuntime) -> Command:
         }
     )
 
-@log
 @tool("confirm_create_learning_plan")
+@log
 async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
     """
     工具职责：
@@ -370,8 +369,8 @@ async def confirm_create_learning_plan(runtime: ToolRuntime) -> Command|str:
         response=response,
     )
 
-@log
 @tool("create_user_memory")
+@log
 async def create_user_memory(
         runtime: ToolRuntime,
         memory_type:Annotated[str, Field(description="记忆类型，例如 profile、preference、learning_style、decision", min_length=1, max_length=32)],
@@ -435,8 +434,8 @@ async def create_user_memory(
         logger.exception("创建记忆异常,user_id:{}, conversation_id:{}, memory_type:{}, memory_key:{}, importance:{}", user_id, conversation_id,memory_type, memory_key, importance)
         return ToolResponse[UserMemoryData](success=False, error="创建用户记忆时发生异常:" + str(e)).model_dump_json(exclude_none=True)
 
-@log
 @tool("get_user_memory")
+@log
 async def get_user_memory(
         runtime:ToolRuntime,
         memory_type:Annotated[str, Field(description="记忆类型", min_length=1, max_length=32)],
