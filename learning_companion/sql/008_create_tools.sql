@@ -44,12 +44,15 @@ CREATE OR REPLACE FUNCTION lc_tools_before_update()
 RETURNS TRIGGER AS $$
 BEGIN
  NEW.version := OLD.version + 1;
- NEW.updated_at := CURRENT_TIMESTAMP;
  RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_lc_tools_before_update BEFORE UPDATE ON lc_tools
 FOR EACH ROW EXECUTE FUNCTION lc_tools_before_update();
+
+-- 复用 001_create_conversations.sql 中定义的公共更新时间函数
+CREATE TRIGGER trg_lc_tools_updated_at BEFORE UPDATE ON lc_tools
+FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 CREATE OR REPLACE FUNCTION lc_tool_definition_audit_after_change()
 RETURNS TRIGGER AS $$
