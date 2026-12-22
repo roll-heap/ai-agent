@@ -6,6 +6,8 @@ __all__ = [
     "LearningPlanStage",
     "ConversationSummary",
     "ConversationSummaryVersion",
+    "UserMemory",
+    "UserMemoryVersion"
 ]
 
 from learning_companion.infrastructure.persistence.database.model.conversation import Conversation
@@ -16,3 +18,4 @@ from learning_companion.infrastructure.persistence.database.model.learning_plan 
     LearningPlan,
     LearningPlanStage,
 )
+from learning_companion.infrastructure.persistence.database.model.user_memory import UserMemory, UserMemoryVersion
