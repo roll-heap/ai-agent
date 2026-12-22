@@ -16,7 +16,7 @@
 - 支持通过 SQL 新增、修改、启用、禁用和删除工具。
 - 模型始终只看到两个固定入口：`search_tools` 和 `call_tool`。
 - Tool Search 根据当前任务检索工具，并按需向模型披露工具描述和参数 Schema。
-- Tool Dispatcher 统一完成工具存在性、披露资格、启用状态、版本、权限、参数和执行边界检查。
+- Tool Dispatcher 统一完成工具存在性、披露资格、工具状态、版本、权限、参数和执行边界检查。
 - 通过 Executor 抽象隔离工具定义与具体执行方式。
 - 保留 LangGraph StateGraph，不迁移到 `create_agent`。
 - 当前只实现内部工具执行能力，不引入 MCP 依赖；为未来 HTTP、MCP 等执行器保留扩展位置。
@@ -30,7 +30,7 @@ V1 包含：
 - 工具搜索、披露会话、统一 Dispatcher。
 - LangGraph 适配层及两个固定模型工具入口。
 - 现有业务工具向统一调度体系迁移。
-- 通过 SQL 管理工具定义和启用状态。
+- 通过 SQL 管理工具定义及其生命周期状态。
 
 V1 不包含：
 
@@ -139,11 +139,11 @@ System Prompt 只保留工具使用规则，例如先搜索再调用、严格遵
 
 约束和索引至少需要考虑：
 
-- 未删除工具的名称唯一；建议使用基于 `deleted_at IS NULL` 的部分唯一索引。
-- 对启用状态、删除状态和常用分类建立适当索引。
+- 工具名称全局唯一；逻辑删除后仍保留唯一性，不允许创建同名新记录。
+- `status` 只允许 `active`、`disabled`、`deleted`；`deleted` 是终态，不允许恢复。
 - `version`、`timeout_seconds` 等字段设置合理默认值和范围约束。
-- 对 `executor_type` 使用受控值约束或应用层白名单校验。
-- 工具定义修改时递增 `version`。
+- V1 的 `executor_type` 仅允许 `internal`。
+- 工具定义每次更新时由数据库触发器递增 `version` 并维护 `updated_at`。
 
 ### 5.2 JSON Schema 是动态工具参数定义的权威来源
 
@@ -391,11 +391,11 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 ### 14.1 新增
 
-新增工具时插入工具元数据、JSON Schema、Executor 类型和配置、启用状态及初始版本。插入前必须确认目标 Executor 和 Handler Key 已经在应用中注册。
+新增工具时插入工具元数据、JSON Schema、Executor 类型和配置、初始状态及初始版本。插入前必须确认目标 Executor 和 Handler Key 已经在应用中注册。
 
 ### 14.2 修改
 
-修改描述、关键词、Schema 或执行器配置时，必须递增 `version` 和更新 `updated_at`，使旧披露失效。修改执行器配置还应验证配置与 Executor 契约兼容。
+修改描述、关键词、Schema 或执行器配置时，由数据库触发器递增 `version` 并更新 `updated_at`，使旧披露失效。修改执行器配置还应验证配置与 Executor 契约兼容。
 
 ### 14.3 启用与禁用
 
