@@ -415,7 +415,7 @@ def run_agent(client: OpenAI, manager: AdvancedJsonCardMemoryManager, user_input
                 {
                     "role": "tool",
                     "tool_call_id": tool_call.id,
-                    "content": json.dumps(result, ensure_ascii=False,),
+                    "content": json.dumps(result, ensure_ascii=False),
                 }
             )
 

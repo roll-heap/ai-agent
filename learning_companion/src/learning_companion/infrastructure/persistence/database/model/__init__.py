@@ -7,7 +7,8 @@ __all__ = [
     "ConversationSummary",
     "ConversationSummaryVersion",
     "UserMemory",
-    "UserMemoryVersion"
+    "UserMemoryVersion",
+    "OutboxEvent",
 ]
 
 from learning_companion.infrastructure.persistence.database.model.conversation import Conversation
@@ -18,4 +19,5 @@ from learning_companion.infrastructure.persistence.database.model.learning_plan 
     LearningPlan,
     LearningPlanStage,
 )
+from learning_companion.infrastructure.persistence.database.model.outbox_event import OutboxEvent
 from learning_companion.infrastructure.persistence.database.model.user_memory import UserMemory, UserMemoryVersion

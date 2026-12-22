@@ -34,8 +34,8 @@ class ConversationSummaryVersion(Base):
         UniqueConstraint('summary_id', "version", name="uq_lc_conversation_summary_versions_summary_version"),
         CheckConstraint("version > 0", name="ck_lc_conversation_summary_versions_version"),
         CheckConstraint("jsonb_typeof(summary_content) = 'object'", name="ck_lc_conversation_summary_versions_content_object"),
-        CheckConstraint("summary_type IN ('incremental', 'full')", name="summary_type_valid",),
-        CheckConstraint("covered_message_count >= 0", name="message_count_nonnegative",),
+        CheckConstraint("summary_type IN ('incremental', 'full')", name="summary_type_valid"),
+        CheckConstraint("covered_message_count >= 0", name="message_count_nonnegative"),
     )
     id:Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     summary_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
