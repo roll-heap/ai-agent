@@ -49,6 +49,11 @@ class ConversationRepository:
         return conversation
 
     async def lock_conversation(self, conversation_id: UUID, user_id:str) -> Conversation | None:
-        statement = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id).with_for_update()
+        statement = (select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.user_id == user_id
+        ).with_for_update()
+        # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的 UserMemory 对象。
+         .execution_options(populate_existing=True))
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
