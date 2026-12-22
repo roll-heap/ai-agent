@@ -57,9 +57,10 @@ async def chat(
     agent_state = await graph.aget_state(config)
     logger.info(f"当前 pending_learning_plan: {agent_state.values.get("pending_learning_plan")}")
 
-    try:
-        await conversation_summary_service.summarize(conversation_id=conversation.id, user_id=chat_vo.user_id)
-    except Exception as e:
-        logger.exception(f"生成摘要异常，{str(e)}")
+    # 先注释摘要，有点耗时
+    # try:
+    #     await conversation_summary_service.summarize(conversation_id=conversation.id, user_id=chat_vo.user_id)
+    # except Exception as e:
+    #     logger.exception(f"生成摘要异常，{str(e)}")
 
     return {"response": result["messages"][-1].text}
