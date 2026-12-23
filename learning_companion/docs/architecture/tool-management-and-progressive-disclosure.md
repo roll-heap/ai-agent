@@ -378,12 +378,13 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 | `create_user_memory` | `CreateUserMemoryHandler` |
 | `get_user_memory` | `GetUserMemoryHandler` |
 | `update_user_memory` | `UpdateUserMemoryHandler` |
+| `list_user_memories` | `ListUserMemoriesHandler` |
 | `list_user_memory_versions` | `ListUserMemoryVersionHandler` |
 | `restore_user_memory_version` | `RestoreUserMemoryVersionHandler` |
 | `archive_user_memory` | `ArchiveUserMemoryHandler` |
 | `delete_user_memory` | `DeleteUserMemoryHandler` |
 
-当前内置工具迁移清单共 13 个工具，其中用户长期记忆工具已覆盖创建、查询、更新、历史版本查询、历史版本恢复、归档和逻辑删除。相关 Handler 与 SQL 工具定义已提交；代码静态审查通过，运行验证仍待全部阶段实施完成后统一进行。
+当前内置工具迁移清单共 14 个工具，其中用户长期记忆工具已覆盖创建、单条查询、全部记忆列表查询、更新、历史版本查询、历史版本恢复、归档和逻辑删除。相关 Handler 与 SQL 工具定义已提交并完成静态审查；其中 `list_user_memories` 已于 2026-12-23 完成一次端到端实际调用验证，其他工具及边界、异常场景仍待全部阶段实施完成后统一验证。
 
 迁移原则：
 
@@ -443,7 +444,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 阶段 | 建设内容 | 状态 |
 |---|---|---|
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
-| 第一阶段 | 创建 `lc_tools` 与定义审计表、将 13 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
+| 第一阶段 | 创建 `lc_tools` 与定义审计表、将 14 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
 | 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；运行验证待全部阶段实施完成后统一进行 |
 | 第三阶段（暂告一段落） | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 核心链路代码已提交；当前暂不继续推进；日志内容与类型校验顺序问题暂缓修正；运行验证仍待后续统一进行 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
@@ -454,9 +455,9 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 - 已实现 JSON Schema 参数校验，使用 Draft 2020-12；已实现 InternalToolExecutor、HandlerResult / ToolExecutionResult 契约。
 - Handler 已迁移到固定包 `tools/handlers`，由 HandlerDiscovery 通过基础设施 ClassScanner 自动发现，并通过复用基础设施 Registry 的 HandlerRegistry 注册；新增 Handler 无需修改集中注册清单。
 - 已实现 ToolSearch 和 invocation 级 ToolExecutionSession，按关键词检索并记录披露版本；已实现 ToolDispatcher，对工具状态、披露状态、版本和权限要求进行执行前检查。
-- 已实现 LangGraph 的 `search_tools`、`call_tool` 两个固定入口，并在应用启动时完成工具组件装配；现有 13 个内置工具已有对应 Handler 和数据库定义。
+- 已实现 LangGraph 的 `search_tools`、`call_tool` 两个固定入口，并在应用启动时完成工具组件装配；现有 14 个内置工具已有对应 Handler 和数据库定义。
 - 当前工具适配模块实际位于 `learning_companion.tools.tool_adapter`，不再位于 `agent/tool_adapter.py`。
-- 权限服务尚未接入：当前 13 个内置工具的 `required_permissions` 为空；遇到非空权限要求时 Dispatcher 采取拒绝执行策略。工具调用审计也尚未形成完整实现。
+- 权限服务尚未接入：当前 14 个内置工具的 `required_permissions` 为空；遇到非空权限要求时 Dispatcher 采取拒绝执行策略。工具调用审计也尚未形成完整实现。
 - 暂缓修正项：`InternalToolExecutor` 当前在 `HandlerResult` 类型校验前序列化完整结果写日志；后续应先完成类型校验，并只记录必要元数据，避免敏感业务数据进入日志及序列化异常影响执行结果。
 
 每个阶段的实现状态、验证结果和后续决策应在实际完成并由用户验证后更新，不能仅凭代码已提交就标记为运行验证通过。
