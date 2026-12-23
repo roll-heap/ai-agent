@@ -314,7 +314,7 @@ ToolNode 继续负责执行这两个入口对应的 LangChain Tool；入口内�
 
 ### 10.2 LangGraph Adapter
 
-新增 Agent 侧适配模块（建议 `agent/tool_adapter.py`），负责：
+LangGraph 适配代码集中在 `learning_companion.tools.tool_adapter`（文件路径 `tools/tool_adapter.py`），作为工具系统与 LangGraph 的边界适配层，负责：
 
 - 从可信 Runtime Context 获取用户、会话、数据库 Session 和当前 invocation 的 `ToolExecutionSession`。
 - 调用 Tool Search 或 Dispatcher。
@@ -431,10 +431,19 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
 | 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
 | 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；运行验证待全部阶段实施完成后统一进行 |
-| 第三阶段（进行中） | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 部分代码已提交；Handler 自动发现代码已提交，仍在实施；运行验证待全部阶段实施完成后统一进行 |
+| 第三阶段（进行中） | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 核心链路代码已提交，当前仍在静态检查和完善；InternalToolExecutor 尚有日志内容与类型校验顺序问题待修正；运行验证待全部阶段实施完成后统一进行 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
 | 后续扩展 | 按实际需求接入 MCP Executor | 未实现，不纳入当前依赖 |
+
+第三阶段当前代码进度：
+- 已实现 JSON Schema 参数校验，使用 Draft 2020-12；已实现 InternalToolExecutor、HandlerResult / ToolExecutionResult 契约。
+- Handler 已迁移到固定包 `tools/handlers`，由 HandlerDiscovery 通过基础设施 ClassScanner 自动发现，并通过复用基础设施 Registry 的 HandlerRegistry 注册；新增 Handler 无需修改集中注册清单。
+- 已实现 ToolSearch 和 invocation 级 ToolExecutionSession，按关键词检索并记录披露版本；已实现 ToolDispatcher，对工具状态、披露状态、版本和权限要求进行执行前检查。
+- 已实现 LangGraph 的 `search_tools`、`call_tool` 两个固定入口，并在应用启动时完成工具组件装配；现有 8 个内置工具已有对应 Handler 和数据库定义。
+- 当前工具适配模块实际位于 `learning_companion.tools.tool_adapter`，不再位于 `agent/tool_adapter.py`。
+- 权限服务尚未接入：当前 8 个内置工具的 `required_permissions` 为空；遇到非空权限要求时 Dispatcher 采取拒绝执行策略。工具调用审计也尚未形成完整实现。
+- 最近静态检查发现，`InternalToolExecutor` 当前在 `HandlerResult` 类型校验前序列化完整结果写日志；应先完成类型校验，并只记录必要元数据，避免敏感业务数据进入日志及序列化异常影响执行结果。
 
 每个阶段的实现状态、验证结果和后续决策应在实际完成并由用户验证后更新，不能仅凭代码已提交就标记为运行验证通过。
 
