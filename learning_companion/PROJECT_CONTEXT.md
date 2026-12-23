@@ -54,7 +54,7 @@
 - 关联关系使用普通 ID 字段表达，不声明数据库外键，不使用 SQLAlchemy `ForeignKey`。
 - ORM 不使用 `relationship`、`cascade`、`delete-orphan`、`passive_deletes` 等自动关联或级联配置。
 - 新增、查询、修改和删除关联数据时，由 Service / Repository 显式校验记录存在性、用户归属和业务规则。
-- 多条关联操作必须处于同一业务事务；事务边界由统一数据库依赖管理，Service / Repository 不自行 commit/rollback。
+- 多条关联操作必须处于同一业务事务；具体事务边界与生命周期统一见本文件 4.5 节。
 
 ### 4.2 数据库命名与注释
 
