@@ -6,7 +6,7 @@
 
 ## 决策
 
-PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.0 Async ORM，使用 psycopg 3 异步驱动。
+PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x Async ORM，使用 psycopg 3 异步驱动；具体依赖版本由项目 `pyproject.toml` 锁定。
 
 ## 原因
 
