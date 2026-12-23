@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal, Mapping
+from typing import Any, ClassVar, Literal
 from uuid import UUID
 
 from learning_companion.tools.execution.context import HandlerContext
@@ -39,7 +39,7 @@ class ToolHandler(ABC):
     async def execute(
         self,
         *,
-        arguments: Mapping[str, Any],
+        arguments: dict[str, Any],
         context: HandlerContext,
     ) -> HandlerResult:
         """执行工具业务逻辑。"""
