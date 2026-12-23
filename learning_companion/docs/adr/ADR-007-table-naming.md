@@ -2,7 +2,20 @@
 
 - **状态：** 已确认。
 
-- **决策：** 本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
-- **适用范围：** 后续新增的业务表及项目自行定义的基础设施表；现有表不因该决策而要求重命名。
-- **当前表名示例：** `lc_conversation_summaries`、`lc_conversation_summary_versions`、`lc_user_memories`、`lc_user_memory_versions`、`lc_knowledge_assets`、`lc_knowledge_documents`、`lc_knowledge_document_versions`、`lc_knowledge_chunks`、`lc_outbox_events`。
-- **工程细则：** 见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的“数据库表命名规范”章节。
+## 背景
+
+项目需要统一自建 PostgreSQL 表的命名空间，便于区分项目业务表与外部组件或既有数据库对象。
+
+## 决策
+
+本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
+
+## 原因
+
+通过统一前缀降低命名冲突风险，并保持项目数据库对象的可识别性。
+
+## 后果与边界
+
+- 适用于后续新增的业务表及项目自行定义的基础设施表。
+- 现有表不因该决策而要求重命名。
+- 可执行 DDL 和数据库注释规范见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的数据库命名与注释章节。
