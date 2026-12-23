@@ -58,8 +58,7 @@ V1 的内部工具必须引用代码中已注册的 Handler。管理员可以通
 | Tool Execution Session | 保存单次 Graph invocation 内的披露状态 | 不作为长期记忆，不跨请求共享 |
 | Tool Dispatcher | 校验调用并路由到对应 Executor | 不实现具体业务能力 |
 | Tool Executor | 定义统一执行契约并承载具体执行方式 | 不决定模型应该选择哪个工具 |
-| Handler Discovery | 启动时扫描固定 Handler 包，校验并实例化 Handler | 不读取数据库中的模块路径，不执行任意代码 |
-| Handler Registry | 将受控的 Handler 标识映射到 Handler 实例，底层复用基础设施 Registry | 不承载类扫描，不允许任意模块路径动态导入 |
+| Handler Registry | 通过基础设施通用 Registry 和 ClassScanner，在固定包范围内发现、校验并注册受控 Handler；向 Executor 提供按 `handler_key` 获取实例的能力 | 不读取数据库中的模块路径，不执行任意代码，不持有请求级依赖 |
 | LangGraph Adapter | 将固定模型工具入口接入 Search / Dispatcher，并转换消息和受控 State 更新 | 不承载领域业务逻辑 |
 
 工具定义、检索、调度和执行必须保持职责分离。
