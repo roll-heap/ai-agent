@@ -78,6 +78,22 @@
 - **注释与触发器描述差异**：SQL 004～007 部分 `updated_at` 字段注释仍描述为由业务层或 Worker 维护，但同一 DDL 已配置数据库更新时间触发器；应以触发器实际行为为准，字段注释措辞存在过时或不准确之处。
 - **实现与验证边界**：以上均为源码 / DDL 静态核对结果。未执行 SQL 001～008，未查询实际数据库目录（如 `information_schema` / `pg_catalog`），未运行 ORM `metadata.create_all`，也未验证线上或本地数据库实际约束、索引和触发器状态。因此不能据此宣称 ORM 与已部署数据库完全一致。
 
+**全项目 API、工具契约、初始化与测试静态审查**
+
+- **API 身份输入范围**：当前不只是 `POST /chat`，Conversation 创建、列表、详情、标题修改和归档接口也都从请求体接收 `user_id`；服务端尚未接入认证身份依赖，所有这些接口的用户归属校验都依赖客户端提交的标识。该实现是当前阶段性边界，不应描述为可信身份认证或多用户授权已经完成。
+- **API 契约问题**：`GET /conversations` 和 `GET /conversations/{conversation_id}` 使用 Pydantic 请求模型接收请求体中的 `user_id`；GET 请求体的客户端和中间代理兼容性需要专项确认。`POST /conversations/{conversation_id}/archive` 复用 `ConversationUpdateRequest`，因此还要求提供归档操作并不使用的 `title` 字段。当前未发现对应 API 契约测试。
+- **学习目标更新参数边界**：`update_learning_goal` 的数据库工具 Schema 将 `title`、`description`、`target_date` 声明为可接受 null，但 Handler / Service 将 null 与未提供字段同样处理为不更新；其中 `description` 只有传空字符串才能清空，`target_date` 当前没有清空入口。工具 Schema 的可空类型与实际更新语义没有完全对齐，尚无专项测试。
+- **长期记忆列表返回信息**：`list_user_memories` Repository 查询返回当前版本实体，Handler 只返回版本号、正文、来源类型、置信度、变更原因和创建时间，没有返回所属记忆的 `memory_id`、`memory_type`、`memory_key`、重要程度和有效期。列表结果因此不具备直接定位某条记忆以继续更新、归档或删除的完整标识信息；这是当前返回契约的能力缺口，不代表记忆查询过滤逻辑有误。
+- **SQL 初始化顺序**：`001_create_conversations.sql` 创建公共 `update_updated_at()` 函数；002～008 中多个表的更新时间触发器依赖该函数，因此初始化必须先执行 001，再按依赖执行后续 DDL；`009_seed_builtin_tools.sql` 依赖 008 创建的 `lc_tools`。006、007 虽未在文件头完整声明该函数依赖，仍使用该公共函数创建触发器。
+- **初始化可重复执行边界**：SQL 001～008 包含普通 `CREATE TABLE`、索引或触发器创建语句，不是可安全重复执行的迁移脚本；SQL 002 还显式执行 `DROP CONSTRAINT` 后重建状态约束。部分后续 DDL 对触发器使用存在性检查，并不意味着整个文件可重复执行。当前工程未采用 Alembic，应用启动入口也不会自动执行这些 SQL，数据库结构依赖人工按顺序初始化 / 变更。
+- **种子数据重放语义**：009 使用 `ON CONFLICT (name) DO NOTHING`，重复执行不会覆盖已有工具定义。这符合文件注释所述的“不覆盖”行为，但修改种子文件不会自动更新已经存在的数据库工具描述或 Schema；更新既有定义需要明确的 SQL 变更操作。
+- **自动化测试现状**：当前仅发现两个测试文件、四个测试函数，主要覆盖 Conversation Repository 基础行为和应用 lifespan 启动；未发现学习目标、学习计划、用户记忆、工具搜索 / 调度 / Handler、Outbox 事务、API 身份隔离及异常契约的专项自动化测试。
+- **测试代码风险**：`tests/test_main.py` 在模块顶层直接调用 `test_lifespan_loads_settings()`，测试模块导入时即启动完整 FastAPI lifespan，随后 pytest 还会正常收集该测试函数；该测试同时依赖数据库、Checkpointer 和模型配置，缺少隔离。Conversation Repository 的非法状态测试和更新时间测试会提交创建的测试会话记录，未清理测试数据；首个 Repository 测试才通过主动抛出异常回滚清理。
+- **部署与自动化交付现状**：当前仓库树中未发现 Dockerfile、Docker Compose、Worker 独立启动入口、环境变量示例文件或 CI Workflow。ADR 中 API / Worker 共用 Docker Image 是已确认的目标部署约束，不代表这些部署产物或 Worker 已落地。
+- **健康检查范围**：当前仅实现 PostgreSQL 连通性测试与数据库健康接口；未发现模型服务、Checkpointer、Qdrant、文件存储或 Worker 的健康检查。由于后几项基础设施尚未落地，不能将数据库健康接口描述为系统整体健康检查。
+- **配置与依赖边界**：项目要求 Python 3.14（`pyproject.toml` 与项目上下文一致）；`pytest-asyncio` 当前列在运行时依赖，而 `pytest` 列在 dev 可选依赖，且 pyproject 注释建议将二者都放入开发依赖，配置与注释不一致。数据库两个连接池分别使用 psycopg Pool 配置和 SQLAlchemy Pool 配置，不能把其中一组连接池参数理解为整个应用的统一连接上限。
+- **静态审查范围与限制**：本次对照了当前 `chapter3` 下 learning_companion 的项目文档、ADR、专题设计、SQL 001～009、ORM 模型、API、Agent、工具系统、Service、Repository、配置、日志追踪和现有测试。未运行 pytest、未连接数据库、未执行 SQL、未启动应用、未调用模型或外部基础设施；上述代码问题均为静态审查发现，尚未通过运行复现。
+
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
