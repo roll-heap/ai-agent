@@ -28,6 +28,8 @@ class ToolSearch:
     # 字段权重：工具名称 > 关键词 > 描述、分类
     NAME_WEIGHT = 3
     KEYWORD_WEIGHT = 2
+    # 相对于最高相关性分数的最低保留比例
+    MIN_SCORE_RATIO = 0.5
     TOKEN_PATTERN = re.compile(r"[a-zA-Z0-9]+|[\u4e00-\u9fff]+")
 
 
@@ -53,17 +55,30 @@ class ToolSearch:
         # 查询词去重，避免重复词对BM25分数产生额外影响
         query_tokens = list(dict.fromkeys(query_tokens))
         # 将工具内容构建成一个文档
-        corpus = [self._build_document(tool, tokenizer) for tool in tools]
+        documents = [self._build_document(tool, tokenizer) for tool in tools]
         # 先过滤没有任何查询词交集的工具，BM25Plus存在非匹配文档的基础分数，不能直接将所有分数
         # 大于零的文档都视为匹配结果
         query_token_set = set(query_tokens)
 
-        matched_indices = [index for index, document in enumerate(corpus) if query_token_set.intersection(document)]
+        matched_indices = [index for index, document in enumerate(documents) if query_token_set.intersection(document)]
         if not matched_indices:
             return []
-        bm25 = BM25Plus(corpus)
+        bm25 = BM25Plus(documents)
         scores = bm25.get_scores(query_tokens)
-        candidates = [(float(scores[index]), tools[index]) for index in matched_indices]
+
+        # 去除 BM25Plus 为每个文档增加的统一 Delta 基础分数。
+        # 只保留查询词实际匹配产生的贡献。
+        baseline_score = bm25.delta * sum(bm25.idf.get(token, 0.0) for token in query_tokens)
+        relevance_scores = [max(0.0, float(score) - baseline_score) for score in scores]
+        # 获取候选工具中的最高相关性分数
+        best_score = max(relevance_scores[index] for index in matched_indices)
+        if best_score <= 0:
+            return []
+        # 根据最高分进行相对相关性过滤
+        min_score = best_score * self.MIN_SCORE_RATIO
+        candidates = [(relevance_scores[index], tools[index]) for index in matched_indices if relevance_scores[index] >= min_score]
+
+
         candidates.sort(key=lambda item:(
             -item[0],
             item[1].category,
