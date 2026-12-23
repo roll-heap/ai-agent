@@ -44,15 +44,21 @@ class InternalToolExecutor:
                 result = await handler.execute(arguments=validated_arguments, context=context)
 
             logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，success={}", tool.id, tool.name, handler_key, result.success)
-        except Exception as exc:
-            logger.exception("工具执行异常，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
-            # raise ToolExecutionTimeoutError(f"工具执行超时：{tool.name}") from exc
+        except ToolExecutionTimeoutError as exc:
+            logger.exception("工具执行超时，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
             return ToolExecutionResult.fail(
                 tool_id=tool.id,
                 tool_name=tool.name,
                 tool_version=tool.version,
-                error=str(exc),
-                state_updates=result.state_updates,
+                error="工具执行超时，请稍后再试。"
+            )
+        except Exception as exc:
+            logger.exception("工具执行异常，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
+            return ToolExecutionResult.fail(
+                tool_id=tool.id,
+                tool_name=tool.name,
+                tool_version=tool.version,
+                error=str(exc)
             )
 
         if not isinstance(result, HandlerResult):

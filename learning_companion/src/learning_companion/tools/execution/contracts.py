@@ -56,7 +56,5 @@ class ToolExecutionResult:
         return cls(tool_id=tool_id, tool_name=tool_name, tool_version=tool_version, success=True, data=data, state_updates=state_updates)
 
     @classmethod
-    def fail(cls, tool_id: UUID, tool_name: str, tool_version: int, error: str|None = None,
-           state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)):
-        return cls(tool_id=tool_id, tool_name=tool_name, tool_version=tool_version, success=False, error=error,
-                   state_updates=state_updates)
+    def fail(cls, tool_id: UUID, tool_name: str, tool_version: int, error: str|None = None):
+        return cls(tool_id=tool_id, tool_name=tool_name, tool_version=tool_version, success=False, error=error)
