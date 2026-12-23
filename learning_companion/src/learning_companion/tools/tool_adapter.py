@@ -8,6 +8,7 @@ from langgraph.types import Command
 from loguru import logger
 
 from learning_companion.agent.context import ToolContext
+from learning_companion.infrastructure.logging_decorator import log
 from learning_companion.tools.catalog import ToolCatalog
 from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
 from learning_companion.tools.execution import HandlerContext
@@ -65,6 +66,7 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
     """
 
     @tool("search_tools")
+    @log
     async def search_tools(query: str, runtime: ToolRuntime) -> str:
         """
         根据当前用户任务搜索可用业务工具。
@@ -83,6 +85,7 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
         return json.dumps(response, ensure_ascii=False)
 
     @tool("call_tool")
+    @log
     async def call_tool(name: str, arguments: dict[str, Any], runtime: ToolRuntime,):
         """
         调用已经通过 search_tools 披露的业务工具。

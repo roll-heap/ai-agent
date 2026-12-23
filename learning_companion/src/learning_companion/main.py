@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
-from learning_companion.agent.tool_adapter import create_model_tools
+from learning_companion.tools.tool_adapter import create_model_tools
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogConfig
