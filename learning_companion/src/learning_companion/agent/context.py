@@ -2,6 +2,7 @@ from typing import TypedDict, NotRequired
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from learning_companion.tools.search.tool_search import ToolExecutionSession
 
 
 class ToolContext(TypedDict):
@@ -15,3 +16,4 @@ class ToolContext(TypedDict):
     conversation_id:UUID
     # 当前用户原始消息，可选，兼容其他 Graph 调用入口
     user_message: NotRequired[str]
+    tool_execution_session: ToolExecutionSession

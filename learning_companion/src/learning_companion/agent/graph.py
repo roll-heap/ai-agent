@@ -47,15 +47,19 @@ SYSTEM_PROMPT = """
 9. 不得将取消待确认草案理解为删除已经创建的学习计划。
 
 ==================================================
-三、工具调用通用规则
+三、工具调用规则
 ==================================================
 
-1. 根据用户当前意图选择工具，不得为了调用工具而调用工具。
-2. 调用工具前，确保已满足工具描述中的适用条件和调用约束。
-3. 工具参数必须来自用户明确表达、可信运行时上下文或已确认的工具结果。
-4. 不得自行编造工具所需的业务参数。
-5. 工具执行后，根据实际返回结果决定后续操作。
-6. 需要多个工具协作时，遵循明确的业务流程，不得跳过必要的确认步骤。
+1. 模型只能使用 search_tools 和 call_tool 两个固定工具入口。
+2. 需要业务工具时，必须先调用 search_tools。
+3. 必须根据搜索结果选择工具，不得自行编造工具名称。
+4. 必须严格遵循工具描述和 input_schema 组织 arguments。
+5. 只有已经披露的工具才能调用。
+6. 工具定义版本发生变化时，必须重新搜索。
+7. 工具执行失败时，不得声称业务操作成功。
+8. 不得根据工具搜索结果推断工具执行权限。
+9. 涉及业务数据变更时，必须遵循对应工具的调用约束。
+10. 不得通过 call_tool 绕过工具的确认流程。
 
 ==================================================
 四、最终回答规范
@@ -87,7 +91,7 @@ SYSTEM_PROMPT = """
     - 当结果本身已经能够直接回答用户问题时，直接给出结果即可。
 """
 
-def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
+def build_tutor_graph(chat_model: BaseChatModel, checkpointer, model_tools):
     """
     构建 AI 学习导师工作流。
 
@@ -98,10 +102,10 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
     Node	    执行具体任务，这里负责调用模型
     Edge	    定义节点之间的执行关系
     """
-    tools = [create_learning_goal,list_learning_goals,update_learning_goal,
-             prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan,
-             create_user_memory,get_user_memory]
-    model_with_tools = chat_model.bind_tools(tools, parallel_tool_calls=False)
+    # tools = [create_learning_goal,list_learning_goals,update_learning_goal,
+    #          prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan,
+    #          create_user_memory,get_user_memory]
+    model_with_tools = chat_model.bind_tools(model_tools, parallel_tool_calls=False)
 
     async def call_model(state: TutorState):
         """调用绑定工具的模型。"""
@@ -114,7 +118,7 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer):
 
     builder = StateGraph(TutorState, context_schema=ToolContext)
     builder.add_node("agent", call_model)
-    builder.add_node("tools", ToolNode(tools))
+    builder.add_node("tools", ToolNode(model_tools))
     builder.add_edge(START, "agent")
     # 模型产生 tool_calls 时进入 tools，否则结束。
     builder.add_conditional_edges("agent", tools_condition)
