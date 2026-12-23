@@ -64,7 +64,6 @@ async def chat(
     }
     # langGraph运行时上下文，在tool中可以通过此上下文获取对应的信息
     context = {
-        # 可信身份：后续替换为统一身份依赖提供的值
         "user_id":chat_vo.user_id,
         # 当前请求级数据库 Session
         "session":session,
