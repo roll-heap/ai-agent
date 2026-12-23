@@ -72,6 +72,7 @@ class GetUserMemoryHandler(BaseToolHandler):
         })
 
 class ListUserMemoryHandler(BaseToolHandler):
+    """查询用户可用的记忆列表"""
 
     handler_key = "list_user_memories"
 

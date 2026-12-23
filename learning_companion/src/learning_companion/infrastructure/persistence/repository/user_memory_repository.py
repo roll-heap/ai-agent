@@ -28,6 +28,7 @@ class UserMemoryRepository:
         return result.scalar_one_or_none()
 
     async def list_user_memory(self, user_id:str) -> list[UserMemoryVersion]:
+        """查询用户可用的记忆列表"""
         statement = (select(UserMemoryVersion)
                      .join(UserMemory, UserMemory.id == UserMemoryVersion.memory_id)
                      .where(UserMemory.user_id == user_id, UserMemory.status=='active'))
