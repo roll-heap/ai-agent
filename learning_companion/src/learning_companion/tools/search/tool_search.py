@@ -21,18 +21,19 @@ class ToolExecutionSession:
 class ToolSearch:
     MAX_RESULTS = 5
 
-    def __init__(self, catalog:ToolCatalog):
-        self.catalog = catalog
-
-    async def search(self,*,query:str, execution_session:ToolExecutionSession) -> list[dict]:
+    async def search(self,*,query:str, catalog:ToolCatalog, execution_session:ToolExecutionSession) -> list[dict]:
         """
-        搜索工具
+        根据用户当前任务搜索可用工具。
+
+        ToolCatalog 是请求级对象，由调用方传入，
+        ToolSearch 本身不持有数据库 Session。
+
         这是 V1 轻量关键词检索，不引入 Embedding、向量数据库或 Reranker。
         这里有一个明确限制：中文分词效果有限，不能把这个简单 tokenizer 当成成熟中文搜索引擎。V1 先依赖工具名称、关键词和描述中的直接匹配，后续根据实际检索效果再决定是否扩展。
         """
         if not query.strip():
             return []
-        tools = await self.catalog.list_active()
+        tools = await catalog.list_active()
         query_tokens = self._tokenize(query)
         candidates = []
         for tool in tools:

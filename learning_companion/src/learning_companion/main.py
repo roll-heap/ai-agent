@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
+from learning_companion.agent.tool_adapter import create_model_tools
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogConfig
@@ -17,6 +18,10 @@ from learning_companion.infrastructure.persistence.datasource import create_data
     create_checkpointer_pool, create_checkpointer
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
+from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
+from learning_companion.tools.execution import ToolSchemaValidator, InternalToolExecutor
+from learning_companion.tools.handlers.init import create_handler_registry
+from learning_companion.tools.search.tool_search import ToolSearch
 
 
 @asynccontextmanager
@@ -34,7 +39,7 @@ async def lifespan(app: FastAPI):
         settings = get_settings()
         # 将配置对象保存到FastApi应用状态中,后续业务代码就可以通过应用实例访问它，而不需要每个模块都重新初始化配置
         app.state.settings = settings
-        # ====== 日志 ======
+        # ================== 日志 ==================
         # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
         LogConfig.init_logging(settings.logging)
         # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
@@ -47,7 +52,7 @@ async def lifespan(app: FastAPI):
         # 将TracerProvider保存到应用状态，便于后续访问和管理
         app.state.tracer_provider = tracing_provider
 
-        # ====== pgsql/SQLAlchemy ======
+        # ================== pgsql/SQLAlchemy ==================
         # 创建应用级异步数据库引擎
         engine = create_database_engine(settings.pgsql)
         # 创建AsyncSession工厂
@@ -58,7 +63,7 @@ async def lifespan(app: FastAPI):
         # 注册数据库引擎的释放操作
         stack.push_async_callback(engine.dispose)
 
-        # ====== LangGraph checkpointer ======
+        # ================== LangGraph checkpointer ==================
         # 创建 checkpointer 专用连接池
         checkpointer_pool = create_checkpointer_pool(settings=settings.pgsql)
         # 打开连接池
@@ -75,9 +80,28 @@ async def lifespan(app: FastAPI):
         app.state.checkpointer_pool = checkpointer_pool
         app.state.checkpointer = checkpointer
 
-        # ====== 模型 ======
+        # ================== 创建模型 ==================
         app.state.chat_model = create_chat_model()
-        app.state.tutor_graph = build_tutor_graph(app.state.chat_model, checkpointer)
+        # ====== 工具基础设施 ======
+        # 应用级Handler Registry
+        handler_registry = create_handler_registry()
+        # 应用级schema Validator
+        schema_validator = ToolSchemaValidator()
+        # 应用级Internal Tool Executor
+        internal_tool_executor = InternalToolExecutor(registry=handler_registry, schema_validator=schema_validator)
+        # 应用级Tool Search,不持有请求级ToolCatalog/AsyncSession
+        tool_search = ToolSearch()
+        # 应用级Tool Dispatcher，不持有请求级ToolCatalog/AsyncSession
+        tool_dispatcher = ToolDispatcher(internal_executor=internal_tool_executor)
+        app.state.handler_registry=handler_registry
+        app.state.schema_validator = schema_validator
+        app.state.internal_tool_executor = internal_tool_executor
+        app.state.tool_search = tool_search,
+        app.state.tool_dispatcher = tool_dispatcher
+        # 创建固定模型工具
+        model_tools = create_model_tools(tool_search=tool_search, tool_dispatcher=tool_dispatcher)
+        # ================== graph ==================
+        app.state.tutor_graph = build_tutor_graph(app.state.chat_model, checkpointer, model_tools)
 
         logger.info("application started")
         yield

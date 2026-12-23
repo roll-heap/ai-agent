@@ -1,14 +1,11 @@
 """LangGraph workflow definition; graph construction will follow the first use case."""
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import SystemMessage
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import StateGraph, START
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from learning_companion.agent.context import ToolContext
 from learning_companion.agent.state import TutorState
-from learning_companion.tools.learning_tools import create_learning_goal, list_learning_goals, update_learning_goal, \
-    prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan, create_user_memory, \
-    get_user_memory
 
 SYSTEM_PROMPT = """
 你是 AI Learning Companion，一个专业的 AI 学习导师。

@@ -7,18 +7,22 @@ from learning_companion.tools.search.tool_search import ToolExecutionSession
 
 class ToolDispatcher:
     """
+    工具统一调度器。
+
+    Dispatcher 本身不持有请求级数据库 Session。
+    ToolCatalog 在每次 dispatch 时由调用方传入。
+
     当前工程还没有完整的工具权限服务。
     现阶段 8 个内置工具的 required_permissions 都为空，因此可以按当前配置执行。
     以后如果通过 SQL 给工具配置了权限标识，必须先接入真正的授权校验，
     不能只判断配置是否为空就认为完成了权限管理。
     """
 
-    def __init__(self, catalog:ToolCatalog, internal_executor:InternalToolExecutor):
-        self.catalog=catalog
+    def __init__(self, internal_executor:InternalToolExecutor):
         self.internal_executor=internal_executor
 
-    async def dispatch(self, *, tool_name:str, arguments:dict, execution_session:ToolExecutionSession, context:HandlerContext):
-        tool = await self.catalog.get_by_name(tool_name)
+    async def dispatch(self, *, tool_name:str, arguments:dict, catalog:ToolCatalog, execution_session:ToolExecutionSession, context:HandlerContext):
+        tool = await catalog.get_by_name(tool_name)
         if tool is None:
             raise ToolNotAvailableError("工具不存在")
         if tool.status != "active":
