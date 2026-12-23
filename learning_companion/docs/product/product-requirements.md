@@ -52,13 +52,11 @@ AI Learning Companion 是个人专属 AI 学习导师。系统以个人知识资
 - 文档导入、解析和元数据管理；
 - 文档切分与 Chunk 管理；
 - 原始内容、结构化知识和来源定位管理；
-- Dense Retrieval、Sparse Retrieval 与 Hybrid Retrieval；
-- RRF 检索结果融合；
-- Cross-Encoder Reranking；
+- 从个人资料中检索相关知识，并尽可能返回可追溯的原文来源；
 - 知识点关联和跨文档关联；
 - 文档增量更新与索引同步。
 
-检索流程属于目标能力设计，具体检索组件、存储和索引方案应结合实际资料规模与检索效果评估。
+检索能力属于产品需求；具体检索算法、组件、存储和索引策略统一由[向量索引与同步设计](../design/vector-indexing.md)维护，并依据实际检索质量与性能评估逐步确定。
 
 ### 3.3 深度阅读（Deep Reading）
 
