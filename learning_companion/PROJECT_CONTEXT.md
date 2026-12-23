@@ -40,7 +40,7 @@
 - API 与应用生命周期：FastAPI。
 - 模型、Prompt、Tool、Retriever 等组件：LangChain。
 - Agent 执行与状态编排：LangGraph，作为唯一 Agent 执行框架。
-- 数据持久化：PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
+- 数据持久化：PostgreSQL、SQLAlchemy 2.x Async ORM、psycopg 3；具体依赖版本以 `pyproject.toml` 为准。
 - 本地模型服务首选 Ollama。
 - 向量检索基础设施采用 Qdrant；Embedding 使用本地 Ollama 的 `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
 - 第一阶段采用单 Agent + 多领域 Service + Tool Calling。
