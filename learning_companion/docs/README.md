@@ -10,7 +10,7 @@
 | [architecture/system-architecture.md](architecture/system-architecture.md) | 系统总体架构 | 系统分层、Agent/Service 边界、领域模型和总体技术职责 |
 | [architecture/enterprise-capabilities.md](architecture/enterprise-capabilities.md) | 企业级能力总规划 | 企业级能力全景、建设阶段、依赖关系和验收目标 |
 | [design/](design/context-management.md) | 专题技术设计 | 上下文管理、向量索引、工具动态管理与渐进式披露的详细设计 |
-| [adr/](adr/README.md) | 架构决策记录 | 已确认决策、决策背景、约束及历史 |
+| [adr/](adr/README.md) | 架构决策记录 | 决策背景、方案、理由、后果及确认/替代状态 |
 | [implementation/](implementation/IMPLEMENTATION_STATUS.md) | 实施状态 | 实际实现范围、提交状态、验证证据、未实现能力和后续实施方向 |
 | [standards/](standards/documentation-standards.md) | 文档规范 | 文档职责、状态口径、维护流程和链接规范 |
 
