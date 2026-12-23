@@ -63,7 +63,7 @@
 3. `006_create_knowledge_base.sql`
 4. `007_create_outbox_events.sql`
 
-以上 SQL 文件为数据库结构的唯一权威定义；数据库执行和结构验证已完成。会话摘要模块的 ORM、Repository、Service 已实现；用户长期记忆基础 ORM、Repository、Service，以及创建和查询工具已实现。知识资产/文档/Chunk 的 ORM、Repository、Service、接口，以及索引 Worker 尚未实现或验证。
+以上 SQL 文件为数据库结构的唯一权威定义；数据库执行和结构验证已完成。会话摘要模块的 ORM、Repository、Service 已实现；用户长期记忆基础 ORM、Repository、Service，以及 8 个生命周期管理工具（创建、单条查询、全部列表查询、更新、历史版本查询、历史版本恢复、归档、逻辑删除）已实现。知识资产/文档/Chunk 的 ORM、Repository、Service、接口，以及索引 Worker 尚未实现或验证。
 
 后续实施顺序：
 
