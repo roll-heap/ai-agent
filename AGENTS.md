@@ -97,7 +97,9 @@ book 专题文档记录书籍知识、实验和独立实践；learning_companion
 | 任务类型 | 必要资料 |
 |---|---|
 | 书籍知识学习 | 当前章节进度和相关专题文档 |
-| `book/PROJECT_CONTEXT.md` / `learning_companion/PROJECT_CONTEXT.md` | 对应项目自身的背景、技术栈、模块职责和实现 / 学习状态 |
+| `book/PROJECT_CONTEXT.md` | book 项目背景、学习进度、书籍路线和项目入口 |
+| `learning_companion/PROJECT_CONTEXT.md` | 工程边界、核心约束、技术基线和文档导航 |
+| `learning_companion/docs/implementation/IMPLEMENTATION_STATUS.md` | learning_companion 实际实现、提交和验证状态 |
 | 源码分析或代码修改 | 相关源码、调用链及必要的配置 |
 | 技术方案设计 | 相关项目背景、现有设计和已确认决策 |
 | 文档修改 | 目标文档及其关联文档 |
