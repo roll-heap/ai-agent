@@ -344,11 +344,11 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 
 ## 11. 可信执行上下文
 
-现有 `ToolContext` 包含 `user_id`、`session`、`conversation_id` 和可选 `user_message`。其中 `session`、`conversation_id` 由服务端请求流程注入；当前 `user_id` 暂时沿用 Chat API 请求参数传入，属于客户端输入，不能视为可信身份。后续接入统一身份系统后，应由统一身份依赖提供 `user_id`，再注入 `ToolContext`，业务 Handler 始终只从运行时上下文读取身份，不从模型工具参数读取身份。
+工具运行时上下文必须由服务端装配，至少承载当前用户标识、业务会话标识、请求级数据库 Session、当前用户消息和 invocation 级披露状态。身份来源遵循 [项目上下文中的身份与数据隔离约束](../../PROJECT_CONTEXT.md#身份与数据隔离)：当前请求参数中的 `user_id` 是阶段性客户端输入，不是已认证身份；后续由统一身份依赖提供可信标识。业务 Handler 只能从运行时上下文读取用户身份，不得从模型工具参数读取。
 
 工具执行上下文建议在此基础上明确包含：
 
-- `user_id`：当前暂时由 Chat API 请求参数传入，属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供，模型不可指定。
+- `user_id`：由服务端身份上下文提供；当前阶段性来源和后续可信身份接入边界见 [项目上下文](../../PROJECT_CONTEXT.md#身份与数据隔离)，模型不可指定。
 - `conversation_id`：当前业务会话 ID。
 - `request_id`：当前请求关联标识。
 - `tool_call_id`：当前模型工具调用标识。
@@ -381,7 +381,7 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 | `archive_user_memory` | `ArchiveUserMemoryHandler` |
 | `delete_user_memory` | `DeleteUserMemoryHandler` |
 
-当前内置工具迁移清单共 14 个工具，其中用户长期记忆工具已覆盖创建、单条查询、全部记忆列表查询、更新、历史版本查询、历史版本恢复、归档和逻辑删除。相关 Handler 与 SQL 工具定义已提交并完成静态审查；其中 `list_user_memories` 已于 2026-12-23 完成一次端到端实际调用验证，其他工具及边界、异常场景仍待全部阶段实施完成后统一验证。
+迁移范围为表中列出的既有业务工具。工具迁移后的实际代码、提交范围和验证证据统一见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)，本节不维护动态迁移进度。
 
 迁移原则：
 
@@ -461,6 +461,6 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 5. 工具定义并发修改期间的执行快照与一致性边界。
 6. 有副作用工具的幂等键生成和持久化策略。
 
-JSON Schema 参数校验的 Draft 2020-12 约定，以及 invocation 级披露状态的运行时管理，已进入现有实现；具体代码状态和验证情况见 [实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+Draft 2020-12 JSON Schema 和 invocation 级披露状态属于本设计的 V1 约束；当前实现与验证情况见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 这些细节应结合实施时的真实代码、依赖和现有专题文档确定，不在本方案中预设未经验证的实现细节。
