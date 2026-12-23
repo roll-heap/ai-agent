@@ -4,7 +4,7 @@
 
 - [ADR-001：第一阶段采用单 Agent + 多领域 Service](ADR-001-single-agent-architecture.md)
 - [ADR-002：LangGraph 是唯一 Agent 执行与状态编排框架](ADR-002-langgraph.md)
-- [ADR-003：采用 PostgreSQL + SQLAlchemy 2.0 Async ORM](ADR-003-postgresql-sqlalchemy.md)
+- [ADR-003：采用 PostgreSQL + SQLAlchemy 2.x Async ORM](ADR-003-postgresql-sqlalchemy.md)
 - [ADR-004：关联完整性由业务代码显式管理](ADR-004-business-managed-relations.md)
 - [ADR-005：项目与书籍实验严格隔离](ADR-005-project-isolation.md)
 - [ADR-006：实现状态与产品目标分开维护](ADR-006-implementation-status.md)
