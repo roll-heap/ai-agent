@@ -53,6 +53,15 @@
 - **异常处理已实现边界**：会话路由对不存在资源和归档会话显式返回 HTTP 404 / 409；工具执行器对超时和一般执行异常记录异常日志，并向工具调用方返回通用错误信息。当前未发现 FastAPI 全局异常处理器或统一错误响应契约；Chat 路由中的图执行异常没有在路由层统一转换。工具执行器对一般异常采用宽泛捕获，错误分类和可观测指标仍需完善。
 - **尚未验证事项**：未发现日志敏感字段覆盖测试、异常响应契约测试、Trace 导出链路验证、跨层请求关联验证或日志访问控制专项验证。基础日志与请求追踪的用户验证不代表以上能力已验证。
 
+**数据库事务、并发控制与 Outbox 边界**
+
+- **HTTP 请求事务**：`api/dependencies.py` 的 `get_database_session()` 使用 `session.begin()` 创建请求级事务，并以 `scope="function"` 在路由函数结束后完成提交或异常回滚；同一请求中的 Service / Repository 共享该 `AsyncSession`。已检查的 Repository 写操作使用 `flush()`，不自行 `commit()`。学习计划主记录与阶段记录也通过同一 Session 写入。
+- **记忆与 Outbox 原子性**：`UserMemoryService` 的创建、更新、恢复和逻辑删除流程，分别在同一 Session 中写入记忆主记录 / 版本 / 当前版本指针及对应 Outbox 事件；`OutboxEventRepository.create()` 仅执行 `add + flush`，不独立提交。因此，在当前 HTTP 请求事务调用路径下，业务数据与 Outbox 事件由同一 PostgreSQL 事务提交或回滚。该结论是基于源码调用链的静态核对，不代表已完成故障注入或并发集成验证。
+- **事件生产范围**：当前已找到的 Outbox 事件生产者是 `UserMemoryService`，覆盖记忆创建、新版本更新、历史版本恢复和逻辑删除；归档不产生事件。知识数据及知识索引事件生产尚未实现。`OutboxEventRepository` 当前仅提供幂等键查询和事件创建，没有 Worker 领取、租约、重试、完成或失败状态流转实现。
+- **并发控制**：记忆更新、恢复、归档和删除先通过 `SELECT ... FOR UPDATE` 锁定记忆主记录；版本指针更新 / 生命周期状态更新再通过 `WHERE` 条件匹配预期版本号与版本 ID，并检查返回记录是否为空。摘要生成则在模型调用后锁定 Conversation 与摘要主记录，并比较生成前后的摘要指针，检测并发冲突。以上是源码中已实现的控制逻辑，未据此宣称并发压力测试通过。
+- **长事务风险**：`POST /chat` 在执行会话查询后调用 `graph.ainvoke()`，工具 Handler 复用该请求的 `AsyncSession`；请求级事务要到路由函数结束后才退出。因此，模型调用及整个 Graph 执行期间，请求事务可能持续打开并占用数据库连接。当前尚未实施事务缩短、拆分或独立业务操作边界优化，也未验证长耗时请求下的连接池压力。
+- **Checkpointer 事务隔离**：LangGraph Checkpointer 使用独立 psycopg `AsyncConnectionPool`，连接配置 `autocommit=True`，不属于 SQLAlchemy 请求级业务事务。因此，业务数据与 Outbox 事件可以共享 PostgreSQL 原子事务，但业务数据与 LangGraph Checkpoint 不具备跨连接原子提交保证；不能将请求级数据库事务描述为覆盖 Agent State / Checkpoint。跨事务失败窗口及恢复 / 幂等策略仍需专项设计和验证。
+- **验证边界**：现有 `test_conversation_repository.py` 覆盖 Conversation Repository 的基础写入、查询、约束和事务回滚清理；未发现针对记忆数据与 Outbox 原子提交 / 回滚、Outbox 重复事件、并发版本更新、长事务连接占用或 Checkpointer 与业务事务故障窗口的专项测试。当前事务结论以源码静态审查及既有用户验证记录为准。
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
