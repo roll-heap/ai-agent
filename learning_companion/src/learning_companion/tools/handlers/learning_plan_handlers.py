@@ -5,6 +5,7 @@ from learning_companion.tools.execution import (
     HandlerContext,
     HandlerResult,
     StateUpdate,
+    ToolHandler,
 )
 
 
