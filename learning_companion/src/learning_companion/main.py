@@ -94,6 +94,7 @@ async def lifespan(app: FastAPI):
         tool_search = ToolSearch()
         # 应用级Tool Dispatcher，不持有请求级ToolCatalog/AsyncSession
         tool_dispatcher = ToolDispatcher(internal_executor=internal_tool_executor)
+
         app.state.handler_registry=handler_registry
         app.state.schema_validator = schema_validator
         app.state.internal_tool_executor = internal_tool_executor
