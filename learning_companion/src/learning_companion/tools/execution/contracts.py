@@ -37,7 +37,7 @@ class ToolExecutionResult:
     tool_id:UUID
     tool_name:str
     tool_version:int
-    success:int
+    success:bool
     data:Any = None
     error:str|None = None
     state_updates:tuple[StateUpdate, ...] = field(default_factory=tuple)
