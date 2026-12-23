@@ -19,8 +19,7 @@ from learning_companion.infrastructure.persistence.datasource import create_data
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
 from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
-from learning_companion.tools.execution import ToolSchemaValidator, InternalToolExecutor
-from learning_companion.tools.handlers.init import create_handler_registry
+from learning_companion.tools.execution import HandlerDiscovery, ToolSchemaValidator, InternalToolExecutor
 from learning_companion.tools.search.tool_search import ToolSearch
 
 
@@ -85,7 +84,7 @@ async def lifespan(app: FastAPI):
 
         # ================== 工具渐进式披露基础设施 ==================
         # 应用级Handler Registry
-        handler_registry = create_handler_registry()
+        handler_registry = HandlerDiscovery.create_registry()
         # 应用级schema Validator
         schema_validator = ToolSchemaValidator()
         # 应用级Internal Tool Executor
