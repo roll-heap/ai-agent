@@ -104,7 +104,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 - 新增、修改、查询和删除关联数据时，由 Service / Repository 显式校验关联记录存在性、用户归属和业务规则。
 - 删除前由业务代码检查引用关系。
-- 工程细则见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的“数据关联与完整性”章节。
+- 工程细则见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“数据关联与完整性”章节。
 
 
 ---
@@ -186,7 +186,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 - 适用于后续新增的业务表及项目自行定义的基础设施表。
 - 现有表不因该决策而要求重命名。
-- 可执行 DDL 和数据库注释规范见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的数据库命名与注释章节。
+- 可执行 DDL 和数据库注释规范见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的数据库命名与注释章节。
 
 
 ---
@@ -212,7 +212,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 实施边界
 
-Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](technical-design.md#向量索引与同步架构)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](technical-design.md#向量索引与同步架构)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
@@ -244,7 +244,7 @@ Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程�
 
 ## 实施边界
 
-Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
@@ -278,12 +278,12 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ## 实施边界
 
-上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](technical-design.md#上下文管理架构)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](technical-design.md#上下文管理架构)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
-- [项目上下文](../../PROJECT_CONTEXT.md)
-- [系统总体架构](../architecture/system-architecture.md)
+- [项目上下文](../PROJECT_CONTEXT.md)
+- [系统总体架构](architecture/system-architecture.md)
 - [上下文管理架构](technical-design.md#上下文管理架构)
 - [向量索引与同步架构](technical-design.md#向量索引与同步架构)
 - [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
