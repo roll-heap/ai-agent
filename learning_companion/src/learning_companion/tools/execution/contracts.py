@@ -22,7 +22,7 @@ class HandlerResult:
     state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)
 
     @classmethod
-    def success(cls, data: Any = None, state_updates: tuple[StateUpdate, ...] = ()) -> "HandlerResult":
+    def ok(cls, data: Any = None, state_updates: tuple[StateUpdate, ...] = ()) -> "HandlerResult":
         return cls(success=True, data=data, state_updates=state_updates)
 
     @classmethod
@@ -50,3 +50,13 @@ class ToolExecutionResult:
     data: Any = None
     error: str | None = None
     state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)
+
+    @classmethod
+    def ok(cls, tool_id: UUID, tool_name: str, tool_version: int, data: Any = None, state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)):
+        return cls(tool_id=tool_id, tool_name=tool_name, tool_version=tool_version, success=True, data=data, state_updates=state_updates)
+
+    @classmethod
+    def fail(cls, tool_id: UUID, tool_name: str, tool_version: int, error: str|None = None,
+           state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)):
+        return cls(tool_id=tool_id, tool_name=tool_name, tool_version=tool_version, success=False, error=error,
+                   state_updates=state_updates)

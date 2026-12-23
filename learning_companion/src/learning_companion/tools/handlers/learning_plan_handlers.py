@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from learning_companion.infrastructure.logging_decorator import log
 from learning_companion.services.learning.learning_service import LearningService
 from learning_companion.tools.execution import (
     HandlerContext,
@@ -26,46 +27,45 @@ def is_explicit_plan_confirmation(user_message: str) -> bool:
 class PrepareLearningPlanHandler(ToolHandler):
     handler_key = "prepare_learning_plan"
 
+    @log
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = LearningService(session=context.session)
-        try:
-            draft = await service.prepare_learning_plan(
-                goal_id=UUID(arguments["goal_id"]),
-                user_id=context.user_id,
-                title=arguments["title"],
-                description=arguments.get("description"),
-                stages=arguments["stages"],
-            )
+        draft = await service.prepare_learning_plan(
+            goal_id=UUID(arguments["goal_id"]),
+            user_id=context.user_id,
+            title=arguments["title"],
+            description=arguments.get("description"),
+            stages=arguments["stages"],
+        )
 
-            return HandlerResult.success(
-                {
-                    "message": (
-                        "学习计划草案已生成，尚未写入数据库。"
-                        "请向用户展示草案并等待明确确认。"
-                    ),
-                    "draft": draft,
-                },
-                state_updates=(
-                    StateUpdate(
-                        key="pending_learning_plan",
-                        value=draft,
-                    ),
+        return HandlerResult.ok(
+            {
+                "message": (
+                    "学习计划草案已生成，尚未写入数据库。"
+                    "请向用户展示草案并等待明确确认。"
                 ),
-            )
-        except ValueError as exc:
-            return HandlerResult.fail(str(exc))
+                "draft": draft,
+            },
+            state_updates=(
+                StateUpdate(
+                    key="pending_learning_plan",
+                    value=draft,
+                ),
+            ),
+        )
 
 
 class CancelPendingLearningPlanHandler(ToolHandler):
     handler_key = "cancel_pending_learning_plan"
 
+    @log
     async def execute(self, *, arguments: dict, context: HandlerContext):
         draft = context.state.get("pending_learning_plan")
         if draft is None:
             message = "当前没有待确认的学习计划，请先生成计划草案。"
         else:
             message = "已取消当前待确认的学习计划。"
-        return HandlerResult.success(
+        return HandlerResult.ok(
             {"message": message},
             state_updates=(
                 StateUpdate(
@@ -79,6 +79,7 @@ class CancelPendingLearningPlanHandler(ToolHandler):
 class ConfirmCreateLearningPlanHandler(ToolHandler):
     handler_key = "confirm_create_learning_plan"
 
+    @log
     async def execute(self, *, arguments: dict, context: HandlerContext):
         if not is_explicit_plan_confirmation(context.user_message or ""):
             return HandlerResult.fail("当前消息不是明确的计划创建确认，请等待用户明确确认。")
@@ -94,7 +95,7 @@ class ConfirmCreateLearningPlanHandler(ToolHandler):
             stages=pending_plan["stages"],
         )
 
-        return HandlerResult.success(
+        return HandlerResult.ok(
             {
                 "id": str(plan.id),
                 "goal_id": str(plan.goal_id),

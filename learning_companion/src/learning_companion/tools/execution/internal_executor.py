@@ -19,7 +19,6 @@ class InternalToolExecutor:
         self.registry = registry
         self.schema_validator = schema_validator
 
-    @log
     async def execute(self, *, tool:Tool, arguments:dict, context:HandlerContext) -> ToolExecutionResult:
         if tool.status != "active":
             raise ToolNotAvailableError("工具当前不可用")
@@ -45,19 +44,24 @@ class InternalToolExecutor:
                 result = await handler.execute(arguments=validated_arguments, context=context)
 
             logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，success={}", tool.id, tool.name, handler_key, result.success)
-        except TimeoutError as exc:
+        except Exception as exc:
             logger.exception("工具执行异常，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
-            raise ToolExecutionTimeoutError(f"工具执行超时：{tool.name}") from exc
+            # raise ToolExecutionTimeoutError(f"工具执行超时：{tool.name}") from exc
+            return ToolExecutionResult.fail(
+                tool_id=tool.id,
+                tool_name=tool.name,
+                tool_version=tool.version,
+                error=str(exc),
+                state_updates=result.state_updates,
+            )
 
         if not isinstance(result, HandlerResult):
             raise TypeError(f"Handler 必须返回 HandlerResult：{handler_key}")
 
-        return ToolExecutionResult(
+        return ToolExecutionResult.ok(
             tool_id=tool.id,
             tool_name=tool.name,
             tool_version=tool.version,
-            success=result.success,
             data=result.data,
-            error=result.error,
             state_updates=result.state_updates,
         )
