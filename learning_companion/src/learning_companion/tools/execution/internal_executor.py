@@ -1,4 +1,5 @@
 import asyncio
+import json
 from typing import Mapping
 
 from loguru import logger
@@ -32,48 +33,25 @@ class InternalToolExecutor:
         handler = self.registry.get(handler_key)
         if handler is None:
             raise ToolHandlerNotFoundError(f"未注册对应 Handler：{handler_key}")
-        validated_arguments = self.schema_validator.validate(
-            tool.input_schema,
-            arguments,
-        )
+
+        validated_arguments = self.schema_validator.validate(tool.input_schema, arguments,)
         try:
             logger.info("工具开始执行，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
             async with asyncio.timeout(tool.timeout_seconds):
                 result = await handler.execute(arguments=validated_arguments, context=context)
 
-            logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，success={}", tool.id, tool.name, handler_key, result.success)
+            logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，result={}", tool.id, tool.name, handler_key,
+                        json.dumps(result, ensure_ascii=False, default=str))
             if not isinstance(result, HandlerResult):
                 raise TypeError(f"Handler 必须返回 HandlerResult：{handler_key}")
-
             if result.success:
-                return ToolExecutionResult.ok(
-                    tool_id=tool.id,
-                    tool_name=tool.name,
-                    tool_version=tool.version,
-                    data=result.data,
-                    state_updates=result.state_updates,
-                )
+                return ToolExecutionResult.ok(tool_id=tool.id, tool_name=tool.name, tool_version=tool.version, data=result.data, state_updates=result.state_updates,)
             else:
-                return ToolExecutionResult.fail(
-                    tool_id=tool.id,
-                    tool_name=tool.name,
-                    tool_version=tool.version,
-                    error=result.error
-                )
+                return ToolExecutionResult.fail(tool_id=tool.id, tool_name=tool.name, tool_version=tool.version, error=result.error)
 
         except TimeoutError as exc:
             logger.exception("工具执行超时，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
-            return ToolExecutionResult.fail(
-                tool_id=tool.id,
-                tool_name=tool.name,
-                tool_version=tool.version,
-                error="工具执行超时，请稍后再试。"
-            )
+            return ToolExecutionResult.fail(tool_id=tool.id, tool_name=tool.name, tool_version=tool.version, error="工具执行超时，请稍后再试。")
         except Exception as exc:
             logger.exception("工具执行异常，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
-            return ToolExecutionResult.fail(
-                tool_id=tool.id,
-                tool_name=tool.name,
-                tool_version=tool.version,
-                error="工具执行异常，请稍后再试。"
-            )
+            return ToolExecutionResult.fail(tool_id=tool.id, tool_name=tool.name, tool_version=tool.version, error="工具执行异常，请稍后再试。")
