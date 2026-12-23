@@ -281,7 +281,7 @@ V1 实现 `InternalToolExecutor`，通过 `handler_key` 查找启动时注册的
 
 Handler 负责把工具参数转换为领域 Service 调用，不重复实现领域业务规则。Handler 不应直接依赖 LangChain 或 LangGraph；它接收明确的执行上下文和参数，返回明确的结果及受控状态更新。
 
-### 9.3 Handler Discovery 与 Registry
+### 9.3 Handler 自动发现与 Registry
 
 应用启动时自动发现并注册内部 Handler，不再维护手工导入和注册清单：
 
