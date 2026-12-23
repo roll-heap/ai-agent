@@ -105,7 +105,7 @@ class UpdateUserMemoryHandler(BaseToolHandler):
 
 class ListUserMemoryVersionHandler(BaseToolHandler):
 
-    handler_key="list_user_memory_version"
+    handler_key="list_user_memory_versions"
 
     @log
     async def execute(self, *, arguments: dict[str, Any], context: HandlerContext) -> HandlerResult:
@@ -113,24 +113,26 @@ class ListUserMemoryVersionHandler(BaseToolHandler):
         versions = await service.list_versions(memory_id=UUID(arguments["memory_id"]), user_id=context.user_id)
         if versions is None:
             return HandlerResult.fail("记忆不存在或不属于当前用户")
-        return HandlerResult.ok({
-            "version":item.version,
-            "memory_content":item.memory_content,
-            "source_type":item.source_type,
-            "confidence":item.confidence,
-            "change_reason":item.change_reason,
-            "created_at": item.created_at.isoformat()
-        } for item in versions)
+        return HandlerResult.ok([
+            {
+                "version":item.version,
+                "memory_content":item.memory_content,
+                "source_type":item.source_type,
+                "confidence":item.confidence,
+                "change_reason":item.change_reason,
+                "created_at": item.created_at.isoformat()
+            } for item in versions
+        ])
 
 class RestoreUserMemoryVersionHandler(BaseToolHandler):
 
-    handler_key="restore_user_memory"
+    handler_key="restore_user_memory_version"
 
     @log
     async def execute(self, *, arguments: dict[str, Any], context: HandlerContext) -> HandlerResult:
         service = UserMemoryService(session=context.session)
         memory, version = await service.restore_version(
-            memory_id=arguments["memory_id"],
+            memory_id=UUID(arguments["memory_id"]),
             user_id=context.user_id,
             target_version=arguments["target_version"],
         )
@@ -163,6 +165,5 @@ class DeleteUserMemoryHandler(BaseToolHandler):
         memory = await service.delete_memory(memory_id=UUID(arguments["memory_id"]), user_id=context.user_id)
         return HandlerResult.ok({
             "memory_id": str(memory.id),
-            "status": memory.status,
-            "index_cleanup_event_created": True,
+            "status": memory.status
         })
