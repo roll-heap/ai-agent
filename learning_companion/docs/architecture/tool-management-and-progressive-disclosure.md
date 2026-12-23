@@ -337,11 +337,11 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 
 ## 11. 可信执行上下文
 
-现有 `ToolContext` 包含服务端注入的 `user_id`、`session`、`conversation_id` 和可选 `user_message`。
+现有 `ToolContext` 包含 `user_id`、`session`、`conversation_id` 和可选 `user_message`。其中 `session`、`conversation_id` 由服务端请求流程注入；当前 `user_id` 暂时沿用 Chat API 请求参数传入，属于客户端输入，不能视为可信身份。后续接入统一身份系统后，应由统一身份依赖提供 `user_id`，再注入 `ToolContext`，业务 Handler 始终只从运行时上下文读取身份，不从模型工具参数读取身份。
 
 工具执行上下文建议在此基础上明确包含：
 
-- `user_id`：来自统一身份依赖，模型不可指定。
+- `user_id`：当前暂时由 Chat API 请求参数传入，属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供，模型不可指定。
 - `conversation_id`：当前业务会话 ID。
 - `request_id`：当前请求关联标识。
 - `tool_call_id`：当前模型工具调用标识。
@@ -428,7 +428,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
 | 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
 | 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；运行验证待全部阶段实施完成后统一进行 |
-| 后续阶段 | JSON Schema 校验、InternalToolExecutor、Handler Registry、Search、Dispatcher、两个固定入口及现有工具迁移 | 未实现 |
+| 第三阶段（进行中） | JSON Schema 校验、InternalToolExecutor、Handler Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 部分代码已提交，仍在实施；运行验证待全部阶段实施完成后统一进行 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
 | 后续扩展 | 按实际需求接入 MCP Executor | 未实现，不纳入当前依赖 |
