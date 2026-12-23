@@ -314,7 +314,9 @@
 | [系统架构](system-architecture.md) | 系统分层、Agent/Service 边界、技术职责与总体架构 |
 | [上下文管理](../design/context-management.md) | 上下文分类、上下文构建、Token 预算和数据权威 |
 | [向量索引](../design/vector-indexing.md) | Qdrant、Embedding、索引同步、Outbox 和 Worker 设计 |
+| [工具管理与渐进式披露](../design/tool-management-and-progressive-disclosure.md) | 工具目录、检索披露、Dispatcher、Executor 和 LangGraph 接入设计 |
 | [ADR](../adr/README.md) | 已确认且需要保留的架构决策 |
+| [文档规范](../standards/documentation-standards.md) | 文档职责、状态口径和维护规则 |
 | [实施状态](../implementation/IMPLEMENTATION_STATUS.md) | 真实代码实现、提交和用户验证状态 |
 | [PROJECT_CONTEXT](../../PROJECT_CONTEXT.md) | 工程边界、必须遵守的约束、技术基线和文档导航 |
 
