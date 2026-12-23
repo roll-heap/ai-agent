@@ -44,7 +44,7 @@ class InternalToolExecutor:
                 result = await handler.execute(arguments=validated_arguments, context=context)
 
             logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，success={}", tool.id, tool.name, handler_key, result.success)
-        except ToolExecutionTimeoutError as exc:
+        except TimeoutError as exc:
             logger.exception("工具执行超时，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
             return ToolExecutionResult.fail(
                 tool_id=tool.id,
