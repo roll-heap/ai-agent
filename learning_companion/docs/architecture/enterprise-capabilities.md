@@ -87,9 +87,10 @@
 
 ### 5.1 身份认证与用户隔离
 
-- 当前阶段使用统一身份依赖和 Mock 身份；业务层只依赖可信身份上下文。
-- 不信任客户端提交的 `user_id`；所有用户数据读写、检索、文件访问和异步任务执行均校验用户归属。
-- 未来接入 OIDC 等认证机制时，只替换统一身份依赖，不让业务 Service 直接依赖认证供应商。
+- 当前 `POST /chat` 暂通过请求体接收 `user_id`，作为用户系统接入前的阶段性实现和扩展点；该标识尚未经过用户系统或 Token 认证。
+- 当前涉及用户数据的操作仍须按 `user_id` 校验资源归属；请求体中的标识不应被描述为已认证的可信身份。
+- 后续接入用户系统及 OIDC 等 Token 认证机制后，由服务端统一身份依赖解析并提供可信 `user_id`，业务 Service 不直接依赖认证供应商。
+- 当前实现、提交和验证状态以 [实施状态](../implementation/IMPLEMENTATION_STATUS.md) 为准。
 - 权限校验放在服务端可信边界，Qdrant Payload 过滤或前端隐藏不能替代权限校验。
 - 多用户、组织、角色和细粒度授权按产品演进需求规划，不提前将当前个人使用场景复杂化。
 
@@ -288,7 +289,7 @@
 - Embedding 使用 Ollama `qwen3-embedding:4b`，业务层依赖 Embeddings 抽象。
 - PostgreSQL 是业务权威数据源，Qdrant 是可重建索引。
 - 向量同步采用 PostgreSQL Transactional Outbox + 独立 Worker；当前不引入 Celery、Kafka 或 Redis。
-- 当前使用统一身份依赖与 Mock 身份；不信任客户端 `user_id`。
+- 当前 Chat API 暂通过请求体接收 `user_id`，尚未接入用户系统、Token 验证或服务端统一身份依赖；这是为后续身份系统接入预留的阶段性实现。
 - 数据关联由业务代码显式校验；新表遵循 `lc_` 命名和中文注释规范。
 - 事务由统一数据库依赖管理；Service/Repository 不自行 commit/rollback。
 
