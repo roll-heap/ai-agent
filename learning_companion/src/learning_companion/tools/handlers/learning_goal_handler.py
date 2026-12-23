@@ -6,10 +6,12 @@ from learning_companion.services.learning.learning_service import LearningServic
 from learning_companion.tools.execution import (
     HandlerContext,
     HandlerResult,
+    ToolHandler,
 )
 
 
-class CreateLearningGoalHandler:
+class CreateLearningGoalHandler(ToolHandler):
+    handler_key = "create_learning_goal"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = LearningService(session=context.session)
@@ -41,7 +43,8 @@ class CreateLearningGoalHandler:
             return HandlerResult.fail(str(exc))
 
 
-class ListLearningGoalsHandler:
+class ListLearningGoalsHandler(ToolHandler):
+    handler_key = "list_learning_goals"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = LearningService(session=context.session)
@@ -65,7 +68,8 @@ class ListLearningGoalsHandler:
         ])
 
 
-class UpdateLearningGoalHandler:
+class UpdateLearningGoalHandler(ToolHandler):
+    handler_key = "update_learning_goal"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = LearningService(session=context.session)
