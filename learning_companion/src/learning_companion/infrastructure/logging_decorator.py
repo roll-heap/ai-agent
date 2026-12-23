@@ -20,6 +20,7 @@ def log(func):
             start = perf_counter()
             arguments = get_arguments(args, kwargs)
             try:
+                logger.bind(service_args=arguments).info("Service 开始调用 | method={}", method_name)
                 result = await func(*args, **kwargs)
                 (logger.bind(service_args=arguments, service_result=result, elapsed_seconds=round(perf_counter() - start, 3))
                 .info("Service 调用成功 | method={}", method_name))
@@ -35,6 +36,7 @@ def log(func):
         start = perf_counter()
         arguments = get_arguments(args, kwargs)
         try:
+            logger.bind(service_args=arguments).info("Service 开始调用 | method={}", method_name)
             result = func(*args, **kwargs)
             (logger.bind(service_args=arguments, service_result=result, elapsed_seconds=round(perf_counter() - start, 3))
             .info("Service 调用成功 | method={}", method_name,))
