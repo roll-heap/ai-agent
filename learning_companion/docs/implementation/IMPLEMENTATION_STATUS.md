@@ -27,12 +27,19 @@
 - **用户长期记忆工具**：已实现并注册 `create_user_memory` 和 `get_user_memory`。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆。
 - **用户长期记忆查询结果语义**：查询工具通过 `success` 和 `found` 区分查询执行状态与数据是否存在；`success=true、found=false` 表示查询成功但没有找到有效记忆，避免模型将无数据误认为工具执行失败。已在实际对话中观察到多条记忆查询及未找到结果的返回行为。
 - **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
-- **工具描述与 System Prompt 规范化**：当前已绑定 8 个工具，工具 Docstring 已按工具职责、适用场景、调用约束、执行行为和返回结果进行规范化。System Prompt 已明确全局行为规则、学习计划协作流程和工具调用通用规则，并增加最终回答约束。最终回答规范仍在根据实际模型输出持续调整，尚未形成最终定稿。
+- **工具定义与模型入口（代码已提交，待统一验证）**：8 个内置工具的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，相关运行链路尚未统一验证。
 
 ### 7.2 当前实现边界与未实现能力
 
-- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，静态绑定 8 个工具：学习目标创建、列表查询、更新，学习计划草案准备、确认创建、取消，以及用户长期记忆创建、查询。
-- 当前工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 控制单轮工具调用方式。尚未实现动态工具注册、按需工具绑定和工具权限分组。
+- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，模型只绑定 `search_tools`、`call_tool` 两个固定入口；8 个内置业务工具通过数据库工具定义和受控 Handler 提供，不再逐个静态绑定给模型。
+- 工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 保持串行调用。Tool Search、Tool Dispatcher、InternalToolExecutor 和 Handler 自动发现链路已有代码；后台管理 API / 页面、完整权限服务和工具调用审计尚未实现。
+- **工具渐进式披露实施进度**：
+  - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、8 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。
+  - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
+  - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口和现有 8 个工具的 Handler 迁移均已有代码提交。HandlerDiscovery 复用基础设施 `ClassScanner` 和 `Registry`；工具适配模块位于 `tools/tool_adapter.py`，并已由应用启动入口装配。
+  - 当前权限边界：8 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，尚未接入独立授权服务。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
+  - 当前待修正项：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；需要调整为先校验类型，再记录必要元数据，避免敏感业务数据进入日志以及序列化异常干扰工具执行。
+  - **验证状态**：工具渐进式披露各阶段的运行验证按既定约定，待全部阶段实施完成后统一进行；目前不得将代码已提交描述为功能已运行验证。
 - Conversation 与 Chat 的基础会话管理、归属校验、会话隔离和 Checkpointer 状态恢复已实现。会话摘要 ORM、Repository、Service 已实现，但 Chat API 自动摘要调用当前处于暂时关闭状态。
 - 上下文裁剪、Token 控制和完整 Context Builder 尚未实现。
 - 学习目标创建、查询和更新已实现并完成用户手工验证；学习计划创建与阶段拆分、两阶段确认及待确认草案取消已实现并完成用户手工验证。
