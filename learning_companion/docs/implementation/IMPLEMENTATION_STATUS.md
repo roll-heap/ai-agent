@@ -27,7 +27,7 @@
 - **用户长期记忆工具**：已实现并注册 7 个工具：`create_user_memory`、`get_user_memory`、`update_user_memory`、`list_user_memory_versions`、`restore_user_memory_version`、`archive_user_memory`、`delete_user_memory`。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆；更新、历史版本查询与恢复、归档和逻辑删除均通过对应 Handler 调用 UserMemoryService。
 - **用户长期记忆查询结果语义**：查询工具通过 `success` 和 `found` 区分查询执行状态与数据是否存在；`success=true、found=false` 表示查询成功但没有找到有效记忆，避免模型将无数据误认为工具执行失败。已在实际对话中观察到多条记忆查询及未找到结果的返回行为。
 - **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
-- **工具定义与模型入口（代码已提交，待统一验证）**：13 个内置工具（学习目标 3 个、学习计划 3 个、用户长期记忆 7 个）的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，相关运行链路尚未统一验证。
+- **工具定义与模型入口（代码已提交，待统一验证）**：13 个内置工具（学习目标 3 个、学习计划 3 个、用户长期记忆 7 个）的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，整体运行链路尚未统一验证（`list_user_memories` 已单独完成一次端到端实际调用验证）。
 
 ### 7.2 当前实现边界与未实现能力
 
