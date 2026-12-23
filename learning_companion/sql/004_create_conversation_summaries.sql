@@ -58,3 +58,27 @@ COMMENT ON COLUMN lc_conversation_summary_versions.covered_message_count IS '生
 COMMENT ON COLUMN lc_conversation_summary_versions.model_name IS '生成摘要所使用的模型名称';
 COMMENT ON COLUMN lc_conversation_summary_versions.prompt_version IS '生成摘要所使用的 Prompt 版本';
 COMMENT ON COLUMN lc_conversation_summary_versions.created_at IS '摘要版本创建时间';
+
+
+-- ============================================================
+-- 2. 会话摘要主表
+-- ============================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'trg_lc_conversation_summaries_updated_at'
+          AND tgrelid = 'lc_conversation_summaries'::regclass
+          AND NOT tgisinternal
+    ) THEN
+        EXECUTE '
+            CREATE TRIGGER trg_lc_conversation_summaries_updated_at
+            BEFORE UPDATE ON lc_conversation_summaries
+            FOR EACH ROW
+            EXECUTE FUNCTION update_updated_at()
+        ';
+    END IF;
+END;
+$$;

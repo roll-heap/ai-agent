@@ -74,3 +74,28 @@ COMMENT ON COLUMN lc_user_memory_versions.confidence IS '记忆证据置信度�
 COMMENT ON COLUMN lc_user_memory_versions.evidence IS '支撑该记忆的证据和来源说明，JSON 结构由应用层定义';
 COMMENT ON COLUMN lc_user_memory_versions.change_reason IS '创建本记忆版本的业务原因，由应用层维护合法值';
 COMMENT ON COLUMN lc_user_memory_versions.created_at IS '记忆版本创建时间';
+
+
+
+-- ============================================================
+-- 1. 用户记忆主表
+-- ============================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'trg_lc_user_memories_updated_at'
+          AND tgrelid = 'lc_user_memories'::regclass
+          AND NOT tgisinternal
+    ) THEN
+        EXECUTE '
+            CREATE TRIGGER trg_lc_user_memories_updated_at
+            BEFORE UPDATE ON lc_user_memories
+            FOR EACH ROW
+            EXECUTE FUNCTION update_updated_at()
+        ';
+    END IF;
+END;
+$$;

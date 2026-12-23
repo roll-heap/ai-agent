@@ -91,3 +91,28 @@ COMMENT ON COLUMN lc_outbox_events.last_error IS '最近一次处理错误信息
 COMMENT ON COLUMN lc_outbox_events.created_at IS '事件创建时间';
 COMMENT ON COLUMN lc_outbox_events.updated_at IS '事件最近更新时间，由 Worker 在状态变更时维护';
 COMMENT ON COLUMN lc_outbox_events.completed_at IS '事件完成时间；completed 状态写入，其他终态语义由 Worker 状态机维护';
+
+
+
+-- ============================================================
+-- 5. Outbox 事件表
+-- ============================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'trg_lc_outbox_events_updated_at'
+          AND tgrelid = 'lc_outbox_events'::regclass
+          AND NOT tgisinternal
+    ) THEN
+        EXECUTE '
+            CREATE TRIGGER trg_lc_outbox_events_updated_at
+            BEFORE UPDATE ON lc_outbox_events
+            FOR EACH ROW
+            EXECUTE FUNCTION update_updated_at()
+        ';
+    END IF;
+END;
+$$;

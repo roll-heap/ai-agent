@@ -159,3 +159,52 @@ COMMENT ON COLUMN lc_knowledge_chunks.heading_path IS 'Chunk 所属标题层级�
 COMMENT ON COLUMN lc_knowledge_chunks.source_locator IS 'Chunk 在原始资料中的定位信息，JSON 对象';
 COMMENT ON COLUMN lc_knowledge_chunks.chunk_metadata IS 'Chunk 的其他结构化元数据，JSON 对象';
 COMMENT ON COLUMN lc_knowledge_chunks.created_at IS 'Chunk 记录创建时间';
+
+
+
+-- ============================================================
+-- 3. 知识资产表
+-- ============================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'trg_lc_knowledge_assets_updated_at'
+          AND tgrelid = 'lc_knowledge_assets'::regclass
+          AND NOT tgisinternal
+    ) THEN
+        EXECUTE '
+            CREATE TRIGGER trg_lc_knowledge_assets_updated_at
+            BEFORE UPDATE ON lc_knowledge_assets
+            FOR EACH ROW
+            EXECUTE FUNCTION update_updated_at()
+        ';
+    END IF;
+END;
+$$;
+
+
+-- ============================================================
+-- 4. 知识文档表
+-- ============================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_trigger
+        WHERE tgname = 'trg_lc_knowledge_documents_updated_at'
+          AND tgrelid = 'lc_knowledge_documents'::regclass
+          AND NOT tgisinternal
+    ) THEN
+        EXECUTE '
+            CREATE TRIGGER trg_lc_knowledge_documents_updated_at
+            BEFORE UPDATE ON lc_knowledge_documents
+            FOR EACH ROW
+            EXECUTE FUNCTION update_updated_at()
+        ';
+    END IF;
+END;
+$$;
