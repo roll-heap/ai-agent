@@ -57,7 +57,7 @@
 
 - **HTTP 请求事务**：`api/dependencies.py` 的 `get_database_session()` 使用 `session.begin()` 创建请求级事务，并以 `scope="function"` 在路由函数结束后完成提交或异常回滚；同一请求中的 Service / Repository 共享该 `AsyncSession`。已检查的 Repository 写操作使用 `flush()`，不自行 `commit()`。学习计划主记录与阶段记录也通过同一 Session 写入。
 - **记忆与 Outbox 原子性**：`UserMemoryService` 的创建、更新、恢复和逻辑删除流程，分别在同一 Session 中写入记忆主记录 / 版本 / 当前版本指针及对应 Outbox 事件；`OutboxEventRepository.create()` 仅执行 `add + flush`，不独立提交。因此，在当前 HTTP 请求事务调用路径下，业务数据与 Outbox 事件由同一 PostgreSQL 事务提交或回滚。该结论是基于源码调用链的静态核对，不代表已完成故障注入或并发集成验证。
-- **事件生产范围**：当前已找到的 Outbox 事件生产者是 `UserMemoryService`，覆盖记忆创建、新版本更新、历史版本恢复和逻辑删除；归档不产生事件。知识数据及知识索引事件生产尚未实现。`OutboxEventRepository` 当前仅提供幂等键查询和事件创建，没有 Worker 领取、租约、重试、完成或失败状态流转实现。
+- **事件生产范围与幂等边界**：当前已找到的 Outbox 事件生产者是 `UserMemoryService`，覆盖记忆创建、新版本更新、历史版本恢复和逻辑删除；归档不产生事件。知识数据及知识索引事件生产尚未实现。事件幂等键按 `memory_id + event_type + aggregate_version` 生成，数据库唯一约束可阻止相同幂等键重复插入；但当前 Service 未调用 `OutboxEventRepository.get_by_idempotency_key()`，也未发现从 API / Tool 请求传递稳定业务操作幂等键的机制。因此，不能将事件唯一约束等同于业务操作幂等：同一更新操作被重新执行时，可能被当作新版本再次写入。`OutboxEventRepository` 当前仅提供幂等键查询和事件创建，没有 Worker 领取、租约、重试、完成或失败状态流转实现。
 - **并发控制**：记忆更新、恢复、归档和删除先通过 `SELECT ... FOR UPDATE` 锁定记忆主记录；版本指针更新 / 生命周期状态更新再通过 `WHERE` 条件匹配预期版本号与版本 ID，并检查返回记录是否为空。摘要生成则在模型调用后锁定 Conversation 与摘要主记录，并比较生成前后的摘要指针，检测并发冲突。以上是源码中已实现的控制逻辑，未据此宣称并发压力测试通过。
 - **长事务风险**：`POST /chat` 在执行会话查询后调用 `graph.ainvoke()`，工具 Handler 复用该请求的 `AsyncSession`；请求级事务要到路由函数结束后才退出。因此，模型调用及整个 Graph 执行期间，请求事务可能持续打开并占用数据库连接。当前尚未实施事务缩短、拆分或独立业务操作边界优化，也未验证长耗时请求下的连接池压力。
 - **Checkpointer 事务隔离**：LangGraph Checkpointer 使用独立 psycopg `AsyncConnectionPool`，连接配置 `autocommit=True`，不属于 SQLAlchemy 请求级业务事务。因此，业务数据与 Outbox 事件可以共享 PostgreSQL 原子事务，但业务数据与 LangGraph Checkpoint 不具备跨连接原子提交保证；不能将请求级数据库事务描述为覆盖 Agent State / Checkpoint。跨事务失败窗口及恢复 / 幂等策略仍需专项设计和验证。
