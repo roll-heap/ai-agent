@@ -1,6 +1,6 @@
 # 架构决策记录
 
-本目录按决策独立维护 ADR，编号沿用原有编号。专题细节见 [系统架构](../architecture/system-architecture.md)、[上下文管理](../architecture/context-management.md) 和 [向量索引](../architecture/vector-indexing.md)。
+本目录按决策独立维护 ADR，编号沿用原有编号。专题细节见 [系统架构](../architecture/system-architecture.md)、[上下文管理](../design/context-management.md) 和 [向量索引](../design/vector-indexing.md)。
 
 - [ADR-001：第一阶段采用单 Agent + 多领域 Service](ADR-001-single-agent-architecture.md)
 - [ADR-002：LangGraph 是唯一 Agent 执行与状态编排框架](ADR-002-langgraph.md)
