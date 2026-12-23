@@ -11,7 +11,7 @@ from learning_companion.infrastructure.persistence.database.base import Base
 
 class KnowledgeAsset(Base):
     """
-    知识资产，表示拥护管理的书籍、课程、项目或主题
+    知识资产，表示用户管理的书籍、课程、项目或主题
     """
     __tablename__ = "lc_knowledge_assets"
     __table_args__ = (
