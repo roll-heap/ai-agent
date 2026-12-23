@@ -32,16 +32,9 @@
 
 ## 3. 产品业务能力
 
-产品业务以六个领域为边界，由第一阶段的单个 LearningTutorAgent 统一协调，各领域通过 Service 提供业务能力，不将六个领域直接拆成六个 Agent。
+产品业务以学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆六个领域为边界，由第一阶段的单个 LearningTutorAgent 统一协调，各领域通过 Service 提供业务能力，不将六个领域直接拆成六个 Agent。
 
-1. **学习管理**：学习目标、学习计划、阶段、任务、进度、评估和偏差识别。
-2. **知识管理**：个人知识资产、文档导入解析、Chunk、原文定位、检索、知识关联和增量更新。
-3. **深度阅读**：目录与章节识别、章节分析、总结、概念解释、原文问答、阅读进度、笔记和知识关联。
-4. **教学互动**：苏格拉底式提问、概念讲解、回答分析、理解偏差识别、追问答疑和难度调整；用户需要答案时必须适时讲解。
-5. **实践指导**：实践任务、步骤指导、代码分析、调试建议、结果分析和成果关联；运行或测试状态必须有用户反馈或可核验执行结果。
-6. **学习记忆**：学习过程与结果、长期学习背景与偏好、薄弱知识点、复习计划和掌握状态持续更新；一次答对不代表长期掌握。
-
-各领域的完整用户场景和主要能力清单以产品需求文档为准。业务模块是产品职责边界，不是 Agent 数量要求。
+各领域的用户场景、业务行为和完整能力清单统一维护在 [产品需求文档](../product/product-requirements.md)。本文只将六个领域作为企业级能力规划的范围依据，不重复展开产品需求。业务模块是产品职责边界，不是 Agent 数量要求。
 
 ## 4. Agent Runtime 能力
 
@@ -57,19 +50,9 @@
 
 ### 4.2 上下文工程
 
-上下文管理是贯穿每次 LLM 调用的 Agent Runtime 基础能力，不是单次串行业务流程。包括：
+上下文管理是贯穿每次 LLM 调用的 Agent Runtime 基础能力，负责按当前任务组织必要信息，并控制模型输入预算。其设计覆盖会话状态、摘要、用户长期记忆、知识资料、业务事实和当前任务状态，同时要求检索结果在进入模型前完成权限与来源校验。
 
-- 会话工作记忆：由 LangGraph Checkpointer 保存原始消息和工作流 State。
-- 会话摘要：按会话持久化在 PostgreSQL，支持增量更新和全量校准，不向量化。
-- 用户长期记忆：PostgreSQL 保存权威正文与元数据，Qdrant `lc_user_memories` 用于语义召回。
-- 知识上下文：知识正文、元数据和原文定位以 PostgreSQL 为权威，Qdrant `lc_knowledge_chunks` 用于 Dense Retrieval。
-- 业务上下文：通过领域 Service 查询权威业务事实。
-- 当前任务上下文：由 LangGraph Runtime State 管理。
-- Context Builder：每次模型调用前构建模型输入，复用有效检索结果，仅在出现信息缺口时补充检索。
-- Token Budget Manager：管理输入预算、上下文优先级和安全裁剪，保持工具调用链完整。
-- 检索内容注入前回查权威数据，校验用户归属、权限、有效状态、版本和来源。
-
-详细分类、运行流程、数据权威和裁剪规则以 [上下文管理架构](../design/context-management.md) 为准。
+上下文分类、数据权威、Context Builder 流程、检索协调和 Token 裁剪规则统一维护在 [上下文管理架构](../design/context-management.md)，本文不重复维护具体实现机制。
 
 ### 4.3 工具治理
 
@@ -280,18 +263,9 @@
 
 ## 10. 当前技术决策与待评估事项
 
-### 10.1 已确认并继续遵循的决策
+### 10.1 已确认决策索引
 
-- 第一阶段采用单 Agent + 多领域 Service + Tool Calling。
-- LangGraph 是唯一 Agent 执行与状态编排框架，LangChain 提供模型与组件能力。
-- Python 3.14、FastAPI、PostgreSQL、SQLAlchemy 2.0 Async ORM、psycopg 3。
-- Qdrant 是统一向量数据库；自建 Collection 使用 `lc_` 前缀。
-- Embedding 使用 Ollama `qwen3-embedding:4b`，业务层依赖 Embeddings 抽象。
-- PostgreSQL 是业务权威数据源，Qdrant 是可重建索引。
-- 向量同步采用 PostgreSQL Transactional Outbox + 独立 Worker；当前不引入 Celery、Kafka 或 Redis。
-- 当前 Chat API 暂通过请求体接收 `user_id`，尚未接入用户系统、Token 验证或服务端统一身份依赖；这是为后续身份系统接入预留的阶段性实现。
-- 数据关联由业务代码显式校验；新表遵循 `lc_` 命名和中文注释规范。
-- 事务由统一数据库依赖管理；Service/Repository 不自行 commit/rollback。
+已确认的架构决策及其背景、理由和约束统一记录在 [ADR 索引](../adr/README.md)；工程技术基线、数据关联、身份边界和事务约束统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。本文不重复维护决策清单，避免与 ADR 和项目上下文出现多个事实来源。
 
 ### 10.2 待评估而非既定选型
 
