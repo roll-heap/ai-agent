@@ -345,5 +345,43 @@ jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
 }'::jsonb,
 'internal',
 jsonb_build_object('handler_key','delete_user_memory'),
+'[]'::jsonb,'active',1,30),
+(gen_random_uuid(),'list_user_memories',$tool$
+工具职责：
+查询当前用户全部有效的长期记忆。
+
+适用场景：
+1. 用户明确要求查看、查询或列出自己保存的长期记忆时调用。
+2. 当前任务需要了解用户已保存的长期记忆整体情况时调用。
+
+调用约束：
+1. 只能查询当前用户自己的记忆。
+2. 只返回 active 状态且未过期的记忆。
+3. 每条记忆只返回当前有效版本，不返回历史版本。
+4. 不得查询或返回其他用户的记忆。
+5. 不得为了回答普通问题而无条件查询全部记忆。
+
+执行行为：
+查询当前用户全部有效的长期记忆，
+关联当前版本记录并返回记忆正文及相关元数据。
+
+返回结果：
+success=true 表示查询成功。
+data 为记忆列表。
+data 为空列表表示当前用户没有有效记忆。
+success=false 表示查询执行失败。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','长期记忆','全部记忆','记忆列表','列出记忆']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{},
+  "required":[],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','list_user_memories'),
 '[]'::jsonb,'active',1,30)
+
 ON CONFLICT (name) DO NOTHING;

@@ -135,6 +135,10 @@ class UserMemoryService:
         """根据记忆ID和用户ID查询记忆"""
         return await self.user_memory_repository.get_by_id_and_user_id(memory_id, user_id)
 
+    async def list_user_memory(self, user_id:str) -> list[UserMemoryVersion]:
+        """根据用户id查询该用户下的所有记忆"""
+        return await self.user_memory_repository.list_user_memory(user_id)
+
     async def get_current_version(self, memory_id: UUID, user_id: str) -> UserMemoryVersion | None:
         """查询记忆当前版本"""
         memory = await self.user_memory_repository.get_by_id_and_user_id(memory_id, user_id)

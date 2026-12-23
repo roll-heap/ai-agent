@@ -71,6 +71,25 @@ class GetUserMemoryHandler(BaseToolHandler):
             }
         })
 
+class ListUserMemoryHandler(BaseToolHandler):
+
+    handler_key = "list_user_memories"
+
+    async def execute(self, *, arguments: dict[str, Any], context: HandlerContext) -> HandlerResult:
+        service = UserMemoryService(session=context.session)
+        versions = await service.list_user_memory(user_id=context.user_id)
+        return HandlerResult.ok([
+            {
+                "version": item.version,
+                "memory_content": item.memory_content,
+                "source_type": item.source_type,
+                "confidence": item.confidence,
+                "change_reason": item.change_reason,
+                "created_at": item.created_at.isoformat()
+            } for item in versions
+        ])
+
+
 class UpdateUserMemoryHandler(BaseToolHandler):
 
     handler_key="update_user_memory"

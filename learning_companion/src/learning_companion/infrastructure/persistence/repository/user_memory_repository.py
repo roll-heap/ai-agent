@@ -27,6 +27,13 @@ class UserMemoryRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
+    async def list_user_memory(self, user_id:str) -> list[UserMemoryVersion]:
+        statement = (select(UserMemoryVersion)
+                     .join(UserMemory, UserMemory.id == UserMemoryVersion.memory_id)
+                     .where(UserMemory.user_id == user_id, UserMemory.status=='active'))
+        result = await self.session.execute(statement)
+        return list(result.scalars().all())
+
     async def get_by_id_and_user_id(self, memory_id:UUID, user_id:str) -> UserMemory|None:
         """根据记忆ID和用户ID查记忆"""
         statement = select(UserMemory).where(UserMemory.id==memory_id, UserMemory.user_id==user_id)
