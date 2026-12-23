@@ -88,7 +88,7 @@ book 与 learning_companion 项目分别维护自己的项目上下文、入口�
 | 根目录 docs/ | 仅维护必要的跨 book / learning_companion 项目说明 |
 | 源码 | 对应项目当前实际代码实现 |
 
-book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品、架构设计和工程实现状态归入 learning_companion/ 对应文档。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
+book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品需求、总体架构、专题设计、架构决策和工程实现状态分别归入 `learning_companion/docs/` 下的对应文档；实施状态只在 `IMPLEMENTATION_STATUS.md` 维护。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
 
 ### 2.4 资料读取原则
 
