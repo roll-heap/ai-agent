@@ -18,7 +18,7 @@
 
 ### 2.1 已实现能力及验证情况
 
-- **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
+- **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry FastAPI 自动埋点已接入。日志支持控制台和文件输出、文本 / JSON 格式、按文件大小与每日时间轮转、保留期及 gzip 压缩；Loguru Patcher 会将当前 Span 的 `trace_id`、`span_id` 注入结构化日志字段。用户已验证基础请求追踪与日志关联能力。当前未发现配置 Span Exporter / Span Processor 的实现，因此不能据此认定已具备完整链路追踪采集与后端可视化能力。
 - **用户标识传递（阶段性实现）**：当前 `POST /chat` 通过 `ChatRequest.user_id` 接收用户标识，并将其用于 Conversation 归属校验及 LangGraph 工具运行时上下文。该方式是接入用户系统前有意保留的阶段性实现和扩展点，不代表已经完成身份认证或 Token 验证。
 - **数据库基础设施**：PostgreSQL / SQLAlchemy 2.x Async ORM 基础设施已实现，当前 `pyproject.toml` 锁定 SQLAlchemy `2.1.10`。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
 - **请求级事务**：统一数据库依赖通过 `session.begin()` 管理 HTTP 请求事务，正常完成提交、异常回滚；Service / Repository 不管理事务生命周期。用户已完成数据库迁移及相关手工验证。
@@ -46,6 +46,12 @@
 
 - 当前身份接入现状及后续扩展方向见 2.1“用户标识传递（阶段性实现）”；用户系统、Token 验证和服务端统一身份依赖尚未接入。
 
+**日志、追踪与异常处理边界**
+
+- **日志已实现能力**：Loguru 已配置控制台 / 文件 Handler、文本 / JSON 输出、文件大小与每日时间轮转、保留期、gzip 压缩和队列写入；`LogConfig` 对结构化 `extra` 执行递归字段脱敏，并注入当前 OpenTelemetry Span 的 `trace_id`、`span_id`。
+- **追踪已实现边界**：`FastAPIInstrumentor` 为 HTTP 请求创建 Server Span，日志可关联当前 Trace / Span。当前源码未配置 Span Exporter / Span Processor，未发现独立 Trace 后端导出；也未发现统一 Request ID、Conversation ID、Tool Call ID 的跨层关联机制。Conversation ID 仅在部分业务日志中手工输出，不能视为完整请求关联方案。
+- **异常处理已实现边界**：会话路由对不存在资源和归档会话显式返回 HTTP 404 / 409；工具执行器对超时和一般执行异常记录异常日志，并向工具调用方返回通用错误信息。当前未发现 FastAPI 全局异常处理器或统一错误响应契约；Chat 路由中的图执行异常没有在路由层统一转换。工具执行器对一般异常采用宽泛捕获，错误分类和可观测指标仍需完善。
+- **尚未验证事项**：未发现日志敏感字段覆盖测试、异常响应契约测试、Trace 导出链路验证、跨层请求关联验证或日志访问控制专项验证。基础日志与请求追踪的用户验证不代表以上能力已验证。
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
@@ -55,7 +61,7 @@
 - **验证状态**：上述阶段的运行验证尚待统一进行。此前学习目标、学习计划和记忆工具的手工验证，不能直接视为本次动态工具体系迁移后的端到端验证；当前 Handler → InternalToolExecutor → Dispatcher → Adapter → LangGraph 固定入口这条新调用链尚未统一运行验证。`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
 - **权限与审计边界**：已核对 `009_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
-- **日志敏感数据暴露风险（待修复）**：当前 `infrastructure/logging_decorator.py` 的 `@log` 会记录被装饰 Service 方法的完整入参和返回值；`UserMemoryService` 的创建、更新、恢复、归档和删除方法使用该装饰器，日志可能包含用户记忆正文、来源证据及业务对象。`ConversationSummaryService` 直接记录摘要生成的完整消息 payload 和摘要结果；`InternalToolExecutor` 记录 Handler 的完整返回结果。上述实现可能将会话内容、长期记忆和工具业务数据写入日志，与专题设计中的敏感数据最小化要求不一致。当前仅完成源码识别，尚未修复，也没有验证现有日志输出和访问控制；后续应统一改为记录必要标识、状态、耗时和错误分类，并对确需保留的业务字段实施脱敏及访问控制。
+- **日志敏感数据暴露风险（待修复）**：当前 `LogConfig._patch_record()` 只递归脱敏 `record.extra`，不会处理普通日志消息 `record.message`；字段级脱敏名单也只覆盖指定凭据、联系方式、`memory_content` 和 `evidence` 等键，不覆盖 `message`、`content`、`summary_result` 等常见业务字段。因此，结构化日志脱敏并不等于日志内容整体脱敏。`chat.py` 将用户原始消息直接拼入普通日志消息；`ConversationSummaryService` 将完整消息 payload 和摘要结果拼入普通日志消息；`InternalToolExecutor` 将完整 Handler 返回结果序列化后写入普通日志消息；`logging_decorator.py` 的 `@log` 则将 Service 入参和返回值放入 `extra.service_args` / `extra.service_result`，其中常见业务字段仍可能未被识别为敏感字段。上述路径均可能暴露会话、长期记忆和工具业务数据。当前已具备结构化字段的部分递归脱敏，但尚未实现覆盖普通日志消息及完整业务字段的数据最小化策略；该风险未修复，也未完成日志文件访问权限、留存和脱敏效果的专项验证。后续应优先移除原文和完整结果日志，只保留必要标识、状态、耗时和错误分类，并对确需保留的字段实施统一脱敏及访问控制。
 - **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类；`ClassScanner.build_registry()` 仅拒绝 `None` 注册键和重复键，未校验 Handler 类声明的 `handler_key` 是否为字符串、是否为空字符串及是否符合命名格式。`InternalToolExecutor` 会在执行时校验数据库 `executor_config.handler_key` 为非空字符串，但这不能替代启动阶段对 Handler 类注册键的校验；与工具设计文档中的注册键格式及业务契约校验目标仍有差距。
 - **Tool Search 实现边界**：当前使用 Jieba 中文分词与 BM25Plus 稀疏检索；每次搜索从数据库读取 active 工具并重建本次检索索引，最多披露 5 个候选工具，并按工具名称、关键词、描述和分类进行加权匹配。该实现没有语义向量检索或离线评测体系。
 - **已知检索问题**：Tool Search 存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
