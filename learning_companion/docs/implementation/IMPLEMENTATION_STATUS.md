@@ -56,9 +56,9 @@
 **上下文、知识与向量基础设施**
 
 - 上下文管理总体架构和数据模型已确认；九张上下文管理及向量索引相关 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。可执行 DDL 位于 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`。
-- 会话摘要 ORM、Repository、Service，以及用户长期记忆基础 ORM、Repository、Service 已实现；摘要自动调用当前暂时关闭，详细能力和验证证据见本节 2.1。
+- Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
-- Outbox 部分事件生产逻辑已实现；独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现。
+- 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
 - 知识上下文、文档导入、解析、Chunk 切分、索引、检索和原文来源追踪尚未实现；完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
 
 **业务闭环与演进边界**
