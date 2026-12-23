@@ -19,6 +19,7 @@
 ### 2.1 已实现能力及验证情况
 
 - **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
+- **用户标识传递（阶段性实现）**：当前 `POST /chat` 通过 `ChatRequest.user_id` 接收用户标识，并将其用于 Conversation 归属校验及 LangGraph 工具运行时上下文。该方式是接入用户系统前有意保留的阶段性实现和扩展点，不代表已经完成身份认证或 Token 验证。
 - **数据库基础设施**：PostgreSQL / SQLAlchemy 2.0 Async ORM 基础设施已实现。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
 - **请求级事务**：统一数据库依赖通过 `session.begin()` 管理 HTTP 请求事务，正常完成提交、异常回滚；Service / Repository 不管理事务生命周期。用户已完成数据库迁移及相关手工验证。
 - **模型接入**：通过 LangChain 统一模型工厂接入 Ollama，模型调用已验证。
@@ -40,6 +41,11 @@
 
 
 ### 2.2 当前实现边界与未实现能力
+
+**身份认证与可信身份接入**
+
+- 用户系统、Token 验证及服务端统一身份依赖尚未接入；当前 Chat API 暂通过请求体接收 `user_id`，具体实现见 2.1。
+- 后续接入用户系统后，由服务端身份依赖解析并注入可信 `user_id`，再由业务层按用户身份执行数据归属校验。该项属于后续身份接入规划，不代表当前已实现认证能力。
 
 **工具动态管理与渐进式披露**
 
