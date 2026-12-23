@@ -3,7 +3,7 @@ __all__ = [
     "HandlerResult",
     "StateUpdate",
     "ToolExecutionResult",
-    "ToolHandler",
+    "BaseToolHandler",
     "HandlerRegistry",
     "HandlerDiscovery",
     "InternalToolExecutor",
@@ -14,7 +14,7 @@ from learning_companion.tools.execution.contracts import (
     HandlerResult,
     StateUpdate,
     ToolExecutionResult,
-    ToolHandler,
+    BaseToolHandler,
 )
 from learning_companion.tools.execution.context import HandlerContext
 from learning_companion.tools.execution.handler_discovery import HandlerDiscovery

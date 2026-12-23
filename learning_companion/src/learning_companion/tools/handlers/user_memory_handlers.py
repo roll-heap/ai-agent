@@ -9,7 +9,7 @@ from learning_companion.tools.execution import (
 )
 
 
-class CreateUserMemoryHandler(ToolHandler):
+class CreateUserMemoryHandler(BaseToolHandler):
     handler_key = "create_user_memory"
 
     @log
@@ -39,7 +39,7 @@ class CreateUserMemoryHandler(ToolHandler):
         })
 
 
-class GetUserMemoryHandler(ToolHandler):
+class GetUserMemoryHandler(BaseToolHandler):
     handler_key = "get_user_memory"
 
     @log
@@ -67,3 +67,5 @@ class GetUserMemoryHandler(ToolHandler):
                 "expires_at": memory.expires_at.isoformat() if memory.expires_at else None,
             }
         })
+
+# class UpdateUserMemoryHandler(BaseToolHandler):

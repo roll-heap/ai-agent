@@ -24,7 +24,7 @@ def is_explicit_plan_confirmation(user_message: str) -> bool:
     return user_message.strip() in confirmation_phrases
 
 
-class PrepareLearningPlanHandler(ToolHandler):
+class PrepareLearningPlanHandler(BaseToolHandler):
     handler_key = "prepare_learning_plan"
 
     @log
@@ -55,7 +55,7 @@ class PrepareLearningPlanHandler(ToolHandler):
         )
 
 
-class CancelPendingLearningPlanHandler(ToolHandler):
+class CancelPendingLearningPlanHandler(BaseToolHandler):
     handler_key = "cancel_pending_learning_plan"
 
     @log
@@ -76,7 +76,7 @@ class CancelPendingLearningPlanHandler(ToolHandler):
         )
 
 
-class ConfirmCreateLearningPlanHandler(ToolHandler):
+class ConfirmCreateLearningPlanHandler(BaseToolHandler):
     handler_key = "confirm_create_learning_plan"
 
     @log

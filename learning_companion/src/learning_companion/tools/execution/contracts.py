@@ -30,7 +30,7 @@ class HandlerResult:
         return cls(success=False, error=error)
 
 
-class ToolHandler(ABC):
+class BaseToolHandler(ABC):
     """内部工具 Handler 抽象契约。"""
 
     handler_key: ClassVar[str]

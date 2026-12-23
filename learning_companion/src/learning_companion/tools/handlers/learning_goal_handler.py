@@ -6,11 +6,11 @@ from learning_companion.services.learning.learning_service import LearningServic
 from learning_companion.tools.execution import (
     HandlerContext,
     HandlerResult,
-    ToolHandler,
+    BaseToolHandler,
 )
 
 
-class CreateLearningGoalHandler(ToolHandler):
+class CreateLearningGoalHandler(BaseToolHandler):
     handler_key = "create_learning_goal"
 
     @log
@@ -33,7 +33,7 @@ class CreateLearningGoalHandler(ToolHandler):
 
 
 
-class ListLearningGoalsHandler(ToolHandler):
+class ListLearningGoalsHandler(BaseToolHandler):
     handler_key = "list_learning_goals"
 
     @log
@@ -51,7 +51,7 @@ class ListLearningGoalsHandler(ToolHandler):
         ])
 
 
-class UpdateLearningGoalHandler(ToolHandler):
+class UpdateLearningGoalHandler(BaseToolHandler):
     handler_key = "update_learning_goal"
 
     @log

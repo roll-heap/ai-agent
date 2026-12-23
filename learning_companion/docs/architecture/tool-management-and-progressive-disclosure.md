@@ -291,7 +291,7 @@ Handler 负责把工具参数转换为领域 Service 调用，不重复实现领
 
 应用启动时自动发现并注册内部 Handler，不再维护手工导入和注册清单：
 
-- `HandlerDiscovery` 通过基础设施 `ClassScanner` 扫描固定包 `learning_companion.tools.handlers`，只发现 `ToolHandler` 的具体实现类。
+- `HandlerDiscovery` 通过基础设施 `ClassScanner` 扫描固定包 `learning_companion.tools.handlers`，只发现 `BaseToolHandler` 的具体实现类。
 - 每个 Handler 类显式声明唯一的 `handler_key`。发现流程校验注册键并创建应用级实例，再通过业务适配层 `HandlerRegistry` 注册。
 - `HandlerRegistry` 内部复用基础设施通用 `Registry`，额外负责 Handler 注册键格式及业务契约约束；`InternalToolExecutor` 继续通过 `handler_key` 获取实例并调用 `execute()`。
 - 新增内部 Handler 时，只需在固定包下新增实现类并声明 `handler_key`，无需修改集中注册代码；如需新增工具定义，仍通过 SQL 引用该键。
