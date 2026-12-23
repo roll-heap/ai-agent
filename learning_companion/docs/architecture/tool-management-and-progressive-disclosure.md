@@ -456,7 +456,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 - 已实现 ToolSearch 和 invocation 级 ToolExecutionSession，按关键词检索并记录披露版本；已实现 ToolDispatcher，对工具状态、披露状态、版本和权限要求进行执行前检查。
 - 已实现 LangGraph 的 `search_tools`、`call_tool` 两个固定入口，并在应用启动时完成工具组件装配；现有 13 个内置工具已有对应 Handler 和数据库定义。
 - 当前工具适配模块实际位于 `learning_companion.tools.tool_adapter`，不再位于 `agent/tool_adapter.py`。
-- 权限服务尚未接入：当前 8 个内置工具的 `required_permissions` 为空；遇到非空权限要求时 Dispatcher 采取拒绝执行策略。工具调用审计也尚未形成完整实现。
+- 权限服务尚未接入：当前 13 个内置工具的 `required_permissions` 为空；遇到非空权限要求时 Dispatcher 采取拒绝执行策略。工具调用审计也尚未形成完整实现。
 - 暂缓修正项：`InternalToolExecutor` 当前在 `HandlerResult` 类型校验前序列化完整结果写日志；后续应先完成类型校验，并只记录必要元数据，避免敏感业务数据进入日志及序列化异常影响执行结果。
 
 每个阶段的实现状态、验证结果和后续决策应在实际完成并由用户验证后更新，不能仅凭代码已提交就标记为运行验证通过。
