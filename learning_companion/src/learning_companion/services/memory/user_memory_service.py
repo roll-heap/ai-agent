@@ -9,6 +9,8 @@ from learning_companion.infrastructure.logging_decorator import log
 from learning_companion.infrastructure.persistence.database.model import UserMemory, UserMemoryVersion, OutboxEvent
 from learning_companion.infrastructure.persistence.repository import UserMemoryRepository, OutboxEventRepository
 
+_UNSET = object()
+
 class SourceTypeEnum(Enum):
     # 用户明确指定/提供的
     EXPLICIT = "explicit"
@@ -23,6 +25,7 @@ class SourceTypeEnum(Enum):
 
 
 class UserMemoryService:
+
     def __init__(self, session:AsyncSession):
         self.session = session
         self.user_memory_repository = UserMemoryRepository(session)
@@ -158,7 +161,7 @@ class UserMemoryService:
             source_conversation_id: UUID | None = None,
             source_message_id: str | None = None,
             importance: int | None = None,
-            expires_at: datetime | None = None,
+            expires_at: datetime | None | object = _UNSET,
     ) -> tuple[UserMemory, UserMemoryVersion]:
         """更新记忆：创建新版本，不覆盖历史内容"""
         self._validate_content(memory_content)
@@ -191,8 +194,8 @@ class UserMemoryService:
         await self.user_memory_repository.create_version(version)
         if importance is not None:
             memory.importance = importance
-
-        if expires_at is not None:
+        # 默认值是 _UNSET，如果不传值就是 _UNSET
+        if expires_at is not _UNSET:
             memory.expires_at = expires_at
 
         updated_memory = await self.user_memory_repository.advance_current_version(
