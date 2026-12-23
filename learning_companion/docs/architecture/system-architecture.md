@@ -145,4 +145,4 @@ LearningTutorAgent
 
 项目语言、框架、基础设施及其技术基线统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)，本节不重复维护技术选型清单。
 
-在总体架构层面，LangGraph Checkpointer 与业务 ORM 数据访问采用各自的连接管理方式；HTTP 请求级业务事务由 FastAPI 数据库依赖统一管理，Service / Repository 不自行提交或回滚事务。专题实现约束见对应设计文档，架构决策及其状态见 [ADR 索引](../adr/README.md)。
+LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和持久化边界；HTTP 请求事务及非 HTTP 入口的事务生命周期统一遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。专题实现约束见对应设计文档，架构决策及其状态见 [ADR 索引](../adr/README.md)。
