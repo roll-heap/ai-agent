@@ -24,19 +24,19 @@
 - **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
 - **待确认草案生命周期管理**：已实现并注册 `cancel_pending_learning_plan`。取消时将 State 中的 `pending_learning_plan` 置为 `None`，并通过当前 `tool_call_id` 返回工具消息；没有待确认草案时返回明确提示。该工具不访问业务数据库，不会删除已创建的学习计划。用户已通过实际对话验证取消草案后无法继续确认保存，且学习目标仍保留。
 - **用户长期记忆基础能力**：已实现 `UserMemory`、`UserMemoryVersion` 对应的数据模型及 `UserMemoryService`。Service 支持记忆创建、按用户和记忆 ID 查询、查询当前版本、查询历史版本、更新并追加版本、恢复历史版本、归档、逻辑删除，以及按业务键查询当前有效记忆。
-- **用户长期记忆工具**：已实现并注册 `create_user_memory` 和 `get_user_memory`。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆。
+- **用户长期记忆工具**：已实现并注册 7 个工具：`create_user_memory`、`get_user_memory`、`update_user_memory`、`list_user_memory_versions`、`restore_user_memory_version`、`archive_user_memory`、`delete_user_memory`。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆；更新、历史版本查询与恢复、归档和逻辑删除均通过对应 Handler 调用 UserMemoryService。
 - **用户长期记忆查询结果语义**：查询工具通过 `success` 和 `found` 区分查询执行状态与数据是否存在；`success=true、found=false` 表示查询成功但没有找到有效记忆，避免模型将无数据误认为工具执行失败。已在实际对话中观察到多条记忆查询及未找到结果的返回行为。
 - **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
-- **工具定义与模型入口（代码已提交，待统一验证）**：8 个内置工具的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，相关运行链路尚未统一验证。
+- **工具定义与模型入口（代码已提交，待统一验证）**：13 个内置工具（学习目标 3 个、学习计划 3 个、用户长期记忆 7 个）的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，相关运行链路尚未统一验证。
 
 ### 7.2 当前实现边界与未实现能力
 
-- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，模型只绑定 `search_tools`、`call_tool` 两个固定入口；8 个内置业务工具通过数据库工具定义和受控 Handler 提供，不再逐个静态绑定给模型。
+- 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，模型只绑定 `search_tools`、`call_tool` 两个固定入口；13 个内置业务工具通过数据库工具定义和受控 Handler 提供，不再逐个静态绑定给模型。
 - 工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 保持串行调用。Tool Search、Tool Dispatcher、InternalToolExecutor 和 Handler 自动发现链路已有代码；后台管理 API / 页面、完整权限服务和工具调用审计尚未实现。
 - **工具渐进式披露实施进度（当前暂告一段落）**：第一至第三阶段核心代码已提交，本专题暂不继续推进，后续不再作为当前开发任务；代码提交不代表运行验证通过。
   - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、8 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。
   - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
-  - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口和现有 8 个工具的 Handler 迁移均已有代码提交。HandlerDiscovery 复用基础设施 `ClassScanner` 和 `Registry`；工具适配模块位于 `tools/tool_adapter.py`，并已由应用启动入口装配。
+  - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口和现有 13 个工具的 Handler 迁移均已有代码提交。HandlerDiscovery 复用基础设施 `ClassScanner` 和 `Registry`；工具适配模块位于 `tools/tool_adapter.py`，并已由应用启动入口装配。
   - 当前权限边界：8 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，尚未接入独立授权服务。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
   - 暂缓修正项：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续修正时应先校验类型，再记录必要元数据，避免敏感业务数据进入日志以及序列化异常干扰工具执行。
   - Tool Search 当前使用 BM25 稀疏检索，存在操作意图区分不足引发的误召回：例如查询当前用户全部学习目标时，可能同时召回创建、修改学习目标等工具。该问题暂不处理，保留为待解决技术问题；后续专项评估 BM25 + Dense Retrieval 混合检索、RRF 融合、操作意图区分和检索效果评测，具体方案届时再确定。
@@ -44,7 +44,7 @@
 - Conversation 与 Chat 的基础会话管理、归属校验、会话隔离和 Checkpointer 状态恢复已实现。会话摘要 ORM、Repository、Service 已实现，但 Chat API 自动摘要调用当前处于暂时关闭状态。
 - 上下文裁剪、Token 控制和完整 Context Builder 尚未实现。
 - 学习目标创建、查询和更新已实现并完成用户手工验证；学习计划创建与阶段拆分、两阶段确认及待确认草案取消已实现并完成用户手工验证。
-- 用户长期记忆基础数据模型、Service、创建工具和查询工具已实现。Service 已具备版本更新、历史版本恢复、归档和逻辑删除能力，但这些生命周期操作尚未全部通过 Agent 工具对外开放。
+- 用户长期记忆基础数据模型、Service 及 7 个 Agent 工具均已有代码：创建、查询、更新、历史版本查询、历史版本恢复、归档和逻辑删除。生命周期工具代码已提交并完成静态审查；运行验证仍待全部阶段实施完成后统一进行。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询，不代表已经具备向量语义检索能力。Embedding 生成、Qdrant 向量索引、向量检索及索引一致性处理尚未实现。
 - Outbox 表结构和部分事件生产逻辑已实现；独立 Worker 进程、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现。
 - 六个领域 Service 体系尚未完整落地；知识管理、深度阅读、教学互动和实践指导领域工具尚未实现。
@@ -67,7 +67,7 @@
 
 后续实施顺序：
 
-1. 完善用户长期记忆管理能力，包括生命周期操作的工具化及相关业务约束；
+1. 用户长期记忆管理工具化代码已提交，后续在统一验证阶段验证生命周期操作及相关业务约束；
 2. 知识库导入、解析、切分、索引与检索；
 3. Outbox Worker、Embedding Provider 与 Qdrant 向量索引处理；
 4. 上下文检索协调；
