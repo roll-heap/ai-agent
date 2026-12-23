@@ -8,7 +8,7 @@
 - `book/` 用于书籍学习、源码分析和独立实验；其实现不代表本工程已实现。
 - 根目录 `server/` 已作废，不再开发、维护或验证新功能。
 - 两个有效工程独立管理，目录、依赖、配置、运行入口和实现状态不得混淆。
-- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)；工具动态管理与渐进式披露设计见 [工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)。工具渐进式披露总体方案已确认。第一阶段工具目录及定义审计 DDL、8 个内置工具初始化 SQL、Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。第二阶段只读 ToolRepository 和 ToolCatalog 已提交。第三阶段核心代码已提交，包括 Draft 2020-12 JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry（复用基础设施 ClassScanner / Registry）、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 的 search_tools / call_tool 固定入口，以及 8 个内置工具的 Handler 迁移；LangGraph 适配模块位于 tools/tool_adapter.py。工具渐进式披露第一至第三阶段核心代码已提交，当前暂告一段落，不再作为当前开发任务；相关运行验证仍按既定约定待统一进行。工具权限服务和工具调用审计尚未完整实现，InternalToolExecutor 的日志内容与类型校验顺序问题暂缓修正。当前 Tool Search 使用 BM25 稀疏检索，已发现操作意图区分不足导致的误召回问题（例如查询学习目标时可能召回创建、修改工具）；该问题暂不处理，后续再专项评估 BM25 + Dense Retrieval 混合检索、RRF 融合及检索效果评测。具体进度以[工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)和[实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)为准。当前 Chat API 的 user_id 暂时沿用请求参数传入，明确属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供 user_id。
+- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)；工具动态管理与渐进式披露设计见 [工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)。工具渐进式披露总体方案已确认。第一阶段工具目录及定义审计 DDL、8 个内置工具初始化 SQL、Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。第二阶段只读 ToolRepository 和 ToolCatalog 已提交。第三阶段核心代码已提交，包括 Draft 2020-12 JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry（复用基础设施 ClassScanner / Registry）、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 的 search_tools / call_tool 固定入口，以及 13 个内置工具的 Handler 迁移（学习目标 3 个、学习计划 3 个、用户长期记忆 7 个）；LangGraph 适配模块位于 tools/tool_adapter.py。工具渐进式披露第一至第三阶段核心代码已提交，当前暂告一段落，不再作为当前开发任务；用户长期记忆的创建、查询、更新、历史版本查询、历史版本恢复、归档和逻辑删除工具均已有代码，静态审查通过；相关运行验证仍按既定约定待统一进行。工具权限服务和工具调用审计尚未完整实现，InternalToolExecutor 的日志内容与类型校验顺序问题暂缓修正。当前 Tool Search 使用 BM25 稀疏检索，已发现操作意图区分不足导致的误召回问题（例如查询学习目标时可能召回创建、修改工具）；该问题暂不处理，后续再专项评估 BM25 + Dense Retrieval 混合检索、RRF 融合及检索效果评测。具体进度以[工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)和[实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)为准。当前 Chat API 的 user_id 暂时沿用请求参数传入，明确属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供 user_id。
 
 ## 2. 架构与技术基线
 
@@ -86,7 +86,7 @@
 - **Agent 范围**：当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
 - **设计与数据库状态**：上下文总体架构和数据模型已确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认数据库结构验证通过。
 - **会话摘要实现状态**：摘要主表和历史版本表 ORM、Repository、ConversationSummaryService 已实现；Chat API 已接入摘要生成调用。Service 支持首次全量摘要、增量摘要、消息变化识别、历史 Checkpoint 基准读取、版本追加、当前版本指针推进及并发冲突检测。
-- **其他上下文能力状态**：用户长期记忆、知识上下文、Context Builder、Token Budget Manager、Qdrant、Embedding 和 Outbox Worker 尚未实现。
+- **其他上下文能力状态**：用户长期记忆基础模型、Service 及 7 个生命周期管理工具已有代码；Qdrant、Embedding、知识上下文、Context Builder、Token Budget Manager 和 Outbox Worker 尚未实现。
 - **验证状态**：以上实现状态仅表示对应代码已存在，不代表 Chat API、摘要生成及异常场景已经通过运行验证。不得将数据库结构就绪或代码存在描述为功能已验证。
 - **文档依据**：[上下文管理架构](docs/architecture/context-management.md)、[向量索引](docs/architecture/vector-indexing.md)、[ADR-008](docs/adr/ADR-008-transactional-outbox.md)、[ADR-010](docs/adr/ADR-010-qdrant.md)、[ADR-011](docs/adr/ADR-011-context-management-principles.md)。
 
