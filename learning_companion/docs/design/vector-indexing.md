@@ -262,7 +262,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - 表命名、中文注释及关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范。
 
 事件约定：
-- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `(current_version or 0) + 1`，即当前记忆版本号加 1。
+- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `current_version + 1`，即当前记忆版本号加 1；记忆主表的 `current_version` 为非空字段。
 - 知识索引事件以 Document 为聚合对象。索引事件的 `aggregate_version` 使用对应文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
 - `aggregate_version` 表示同一 Document 聚合对象的 Outbox 事件顺序，不应简单等同于所有事件对应的文档内容版本号。`knowledge.index.delete` 删除事件的版本号统一取 `(current_version or 0) + 1`：已有当前版本时取当前文档版本号加 1；文档从未创建过版本（`current_version` 为空）时取 1。该规则保证删除事件版本号大于此前已发布的文档索引事件，并满足 `aggregate_version > 0`。
 - 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，并在同一 PostgreSQL 事务中写入 Outbox；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
