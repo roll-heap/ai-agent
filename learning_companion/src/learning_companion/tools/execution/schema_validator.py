@@ -27,10 +27,7 @@ class ToolSchemaValidator:
         if not isinstance(arguments, dict):
             raise ToolParameterValidationError(["arguments 必须是 JSON 对象"])
         validator = Draft202012Validator(schema, format_checker=self.format_checker)
-        errors = sorted(
-            validator.iter_errors(arguments),
-            key=lambda error: list(error.absolute_path),
-        )
+        errors = sorted(validator.iter_errors(arguments), key=lambda error: list(error.absolute_path),)
         if errors:
             messages = [self._format_error(error) for error in errors[:self.MAX_ERRORS]]
             raise ToolParameterValidationError(messages)

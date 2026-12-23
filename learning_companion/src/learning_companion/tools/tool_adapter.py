@@ -117,4 +117,5 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
                 runtime=runtime,
                 content=json.dumps(response, ensure_ascii=False)
             )
+
     return [search_tools, call_tool]

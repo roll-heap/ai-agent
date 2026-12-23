@@ -34,7 +34,7 @@ class InternalToolExecutor:
         if handler is None:
             raise ToolHandlerNotFoundError(f"未注册对应 Handler：{handler_key}")
 
-        validated_arguments = self.schema_validator.validate(tool.input_schema, arguments,)
+        validated_arguments = self.schema_validator.validate(tool.input_schema, arguments)
         try:
             logger.info("工具开始执行，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
             async with asyncio.timeout(tool.timeout_seconds):

@@ -211,7 +211,7 @@ class UserMemoryService:
         return updated_memory, version
 
     @log
-    async def restore_version(self, memory_id: UUID, user_id: str, target_version: int,) -> tuple[UserMemory, UserMemoryVersion]:
+    async def restore_version(self, memory_id: UUID, user_id: str, target_version: int) -> tuple[UserMemory, UserMemoryVersion]:
         """恢复历史内容：复制历史内容创建一个新版本"""
         memory = await self.user_memory_repository.lock_by_id_and_user_id(memory_id, user_id,)
         if memory is None:

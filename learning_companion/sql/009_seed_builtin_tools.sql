@@ -188,5 +188,162 @@ success=true、found=true 表示成功找到记忆。
 success=true、found=false 表示没有找到有效记忆。
 success=false 表示查询执行失败。
 未找到记忆时，data 字段可能不会出现在返回 JSON 中。
-$tool$,'user_memory',ARRAY['用户记忆','查询','读取','查看','获取']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键","minLength":1,"maxLength":128}},"required":["memory_type","memory_key"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','get_user_memory'),'[]'::jsonb,'active',1,30)
+$tool$,'user_memory',ARRAY['用户记忆','查询','读取','查看','获取']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键","minLength":1,"maxLength":128}},"required":["memory_type","memory_key"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','get_user_memory'),'[]'::jsonb,'active',1,30),
+(gen_random_uuid(), 'update_user_memory', $tool$
+工具职责：
+更新当前用户已有的长期记忆。
+
+调用约束：
+1. 只能更新当前用户自己的记忆。
+2. 只能更新 active 状态的记忆。
+3. memory_content 必须提供完整的新版本正文。
+4. importance 不传时保持原值。
+5. expires_at 不传时保持原值，传 null 时清除有效期。
+6. 不得覆盖历史版本。
+
+执行行为：
+创建新的记忆版本，更新当前版本指针，并写入 Outbox 事件。
+
+返回结果：
+返回记忆 ID、新版本号、记忆正文及有效期。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','更新记忆','修改记忆']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{
+    "memory_id":{"type":"string","format":"uuid"},
+    "memory_content":{"type":"object","minProperties":1},
+    "importance":{"type":"integer","minimum":1,"maximum":5},
+    "expires_at":{"type":["string","null"],"format":"date-time"}
+  },
+  "required":["memory_id","memory_content"],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','update_user_memory'),
+'[]'::jsonb,'active',1,30),
+
+(gen_random_uuid(), 'list_user_memory_versions', $tool$
+工具职责：
+查询当前用户指定记忆的全部历史版本。
+
+调用约束：
+1. 只能查询当前用户自己的记忆。
+2. 不得修改任何记忆数据。
+
+执行行为：
+按照版本号降序返回历史版本。
+
+返回结果：
+返回版本号、正文、来源、置信度、变更原因和创建时间。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','历史版本','版本记录']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{
+    "memory_id":{"type":"string","format":"uuid"}
+  },
+  "required":["memory_id"],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','list_user_memory_versions'),
+'[]'::jsonb,'active',1,30),
+
+(gen_random_uuid(), 'restore_user_memory_version', $tool$
+工具职责：
+恢复当前用户指定记忆的历史版本。
+
+调用约束：
+1. 只能恢复当前用户自己的记忆。
+2. 只能恢复 active 状态的记忆。
+3. 目标版本必须存在。
+4. 恢复操作必须追加新版本，不得覆盖历史版本。
+
+执行行为：
+复制目标历史版本内容，创建新的记忆版本并更新当前版本指针。
+
+返回结果：
+返回目标版本号和恢复后生成的新版本号。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','恢复版本','回滚记忆']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{
+    "memory_id":{"type":"string","format":"uuid"},
+    "target_version":{"type":"integer","minimum":1}
+  },
+  "required":["memory_id","target_version"],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','restore_user_memory_version'),
+'[]'::jsonb,'active',1,30),
+
+(gen_random_uuid(), 'archive_user_memory', $tool$
+工具职责：
+归档当前用户指定的长期记忆。
+
+调用约束：
+1. 只能归档当前用户自己的记忆。
+2. deleting 状态的记忆不允许归档。
+3. 已归档记忆重复归档应保持幂等。
+
+执行行为：
+将记忆状态修改为 archived，不创建新版本，不产生向量删除事件。
+
+返回结果：
+返回记忆 ID 和最新状态。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','归档记忆']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{
+    "memory_id":{"type":"string","format":"uuid"}
+  },
+  "required":["memory_id"],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','archive_user_memory'),
+'[]'::jsonb,'active',1,30),
+
+(gen_random_uuid(), 'delete_user_memory', $tool$
+工具职责：
+逻辑删除当前用户指定的长期记忆。
+
+调用约束：
+1. 只能删除当前用户自己的记忆。
+2. 重复删除应保持幂等。
+3. 不得直接删除历史版本。
+4. 不得声称向量数据库中的数据已经清理。
+
+执行行为：
+将记忆状态修改为 deleting，并写入 Outbox 删除事件。
+
+返回结果：
+返回记忆 ID 和删除状态。
+$tool$,
+'user_memory',
+ARRAY['用户记忆','删除记忆']::text[],
+jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') ||
+'{
+  "type":"object",
+  "properties":{
+    "memory_id":{"type":"string","format":"uuid"}
+  },
+  "required":["memory_id"],
+  "additionalProperties":false
+}'::jsonb,
+'internal',
+jsonb_build_object('handler_key','delete_user_memory'),
+'[]'::jsonb,'active',1,30)
 ON CONFLICT (name) DO NOTHING;
