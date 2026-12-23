@@ -23,7 +23,8 @@ def is_explicit_plan_confirmation(user_message: str) -> bool:
     return user_message.strip() in confirmation_phrases
 
 
-class PrepareLearningPlanHandler:
+class PrepareLearningPlanHandler(ToolHandler):
+    handler_key = "prepare_learning_plan"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = LearningService(session=context.session)
@@ -57,7 +58,8 @@ class PrepareLearningPlanHandler:
             return HandlerResult.fail(str(exc))
 
 
-class CancelPendingLearningPlanHandler:
+class CancelPendingLearningPlanHandler(ToolHandler):
+    handler_key = "cancel_pending_learning_plan"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
 
@@ -79,7 +81,8 @@ class CancelPendingLearningPlanHandler:
         )
 
 
-class ConfirmCreateLearningPlanHandler:
+class ConfirmCreateLearningPlanHandler(ToolHandler):
+    handler_key = "confirm_create_learning_plan"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
 
