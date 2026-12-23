@@ -20,7 +20,7 @@
 
 - **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
 - **用户标识传递（阶段性实现）**：当前 `POST /chat` 通过 `ChatRequest.user_id` 接收用户标识，并将其用于 Conversation 归属校验及 LangGraph 工具运行时上下文。该方式是接入用户系统前有意保留的阶段性实现和扩展点，不代表已经完成身份认证或 Token 验证。
-- **数据库基础设施**：PostgreSQL / SQLAlchemy 2.0 Async ORM 基础设施已实现。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
+- **数据库基础设施**：PostgreSQL / SQLAlchemy 2.x Async ORM 基础设施已实现，当前 `pyproject.toml` 锁定 SQLAlchemy `2.1.10`。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
 - **请求级事务**：统一数据库依赖通过 `session.begin()` 管理 HTTP 请求事务，正常完成提交、异常回滚；Service / Repository 不管理事务生命周期。用户已完成数据库迁移及相关手工验证。
 - **模型接入**：通过 LangChain 统一模型工厂接入 Ollama，模型调用已验证。
 - **LangGraph 状态与执行图**：已定义 `TutorState`，使用 `messages` 和 `add_messages`；已实现包含 `agent` 与 `tools` 节点的 Tool Calling 图，通过条件边执行受控工具调用循环。
