@@ -34,10 +34,10 @@
 - 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，模型只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置业务工具通过数据库工具定义和受控 Handler 提供，不再逐个静态绑定给模型。
 - 工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 保持串行调用。Tool Search、Tool Dispatcher、InternalToolExecutor 和 Handler 自动发现链路已有代码；后台管理 API / 页面、完整权限服务和工具调用审计尚未实现。
 - **工具渐进式披露实施进度（当前暂告一段落）**：第一至第三阶段核心代码已提交，本专题暂不继续推进，后续不再作为当前开发任务；代码提交不代表运行验证通过。
-  - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、8 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。
+  - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、14 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但 DDL 尚未执行。
   - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
   - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口和现有 14 个工具的 Handler 迁移均已有代码提交。HandlerDiscovery 复用基础设施 `ClassScanner` 和 `Registry`；工具适配模块位于 `tools/tool_adapter.py`，并已由应用启动入口装配。
-  - 当前权限边界：8 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，尚未接入独立授权服务。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
+  - 当前权限边界：14 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，尚未接入独立授权服务。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
   - 暂缓修正项：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续修正时应先校验类型，再记录必要元数据，避免敏感业务数据进入日志以及序列化异常干扰工具执行。
   - Tool Search 当前使用 BM25 稀疏检索，存在操作意图区分不足引发的误召回：例如查询当前用户全部学习目标时，可能同时召回创建、修改学习目标等工具。该问题暂不处理，保留为待解决技术问题；后续专项评估 BM25 + Dense Retrieval 混合检索、RRF 融合、操作意图区分和检索效果评测，具体方案届时再确定。
   - **验证状态**：工具渐进式披露各阶段的运行验证仍按既定约定，待后续统一进行；目前不得将代码已提交描述为功能已运行验证。
