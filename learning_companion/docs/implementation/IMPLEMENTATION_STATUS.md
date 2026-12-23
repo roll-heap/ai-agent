@@ -29,7 +29,7 @@
 - **Chat 与 Conversation 关联**：`POST /chat` 接收 `conversation_id` 和 `message`，服务端校验会话归属并读取会话对应的 `thread_id` 后调用 LangGraph；不存在或不属于当前用户返回 HTTP 404，归档会话返回 HTTP 409，拒绝额外请求字段。已完成手工验证。
 - **多轮上下文持久化与隔离**：每个 Conversation 使用独立 `thread_id`；同一会话跨请求及 FastAPI 重启后可恢复上下文，不同会话之间相互隔离，已由用户手工验证。
 - **会话摘要管理**：已实现摘要主表与历史版本表 ORM、ConversationSummaryRepository 和 ConversationSummaryService；支持首次全量摘要、增量摘要、历史消息变化识别、历史 Checkpoint 基准读取、摘要版本追加、当前版本指针推进及并发冲突检测。Chat API 曾接入摘要检查与生成，并由用户通过实际 API 调用及数据库记录核对摘要版本写入和增量摘要记录。第 2 版摘要覆盖 4 条消息，第 3 版覆盖 12 条消息，两版均记录为 `incremental`，对应 Checkpoint 的 `messages` Blob 存在且类型为 `msgpack`；该核对未解码 Blob 独立比较消息 ID，因此不能据此证明 8 条消息严格属于追加关系。自动化测试按用户决定暂不安排。当前 Chat API 中的自动摘要调用已暂时注释，摘要模块代码仍保留。
-- **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。工具通过 ToolContext 注入可信 `user_id` 和请求级 AsyncSession，经 LearningService / LearningGoalRepository 访问 PostgreSQL。
+- **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。工具通过 ToolContext 注入当前请求上下文中的 `user_id` 和请求级 AsyncSession，经 LearningService / LearningGoalRepository 访问 PostgreSQL。
 - **学习目标业务规则**：列表查询按当前用户过滤并按创建时间倒序；更新按 `goal_id + user_id` 定位，只修改用户明确指定的 `title`、`description`、`target_date`、`status`。状态值为 `active`、`completed`、`paused`；仅在用户明确表达状态变更意图时修改，Agent 不得自行推断。目标不明确时先查询或澄清，不得猜测。创建、查询和更新能力（包括状态修改）已由用户手工验证。
 - **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
 - **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
