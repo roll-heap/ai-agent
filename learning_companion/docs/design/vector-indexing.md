@@ -103,7 +103,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 3. 在同一 PostgreSQL 事务中插入版本记录并更新主表当前版本指针、状态和更新时间。
 4. 通过 `WHERE current_version = expected_version` 实施乐观并发控制，并检查受影响行数；冲突时重新读取并处理，不允许静默覆盖。
 5. `current_version_id` 必须指向属于该 `memory_id` 的版本记录；由于不使用数据库外键，该关系由 Service 显式校验。主表 `current_version > 0`，版本表 `version > 0`，`confidence` 必须在 0～1 之间。
-6. 记忆主表与版本表更新必须处于同一个业务事务；事务边界由统一数据库依赖管理。
+6. 记忆主表与版本表更新必须处于同一个业务事务；事务生命周期遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的统一数据库事务约束。
 
 **6. 记忆恢复、失效与彻底删除**
 
@@ -124,7 +124,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **8. 数据库约束**
 
-两张表均使用 `lc_` 前缀；表和所有字段必须添加中文数据库注释。关联仅使用普通 ID，不声明数据库外键，也不使用 ORM 自动关系或级联配置。
+表命名、中文注释、关联字段及 ORM 约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范；本节仅补充记忆模型自身的字段与业务约束。
 
 
 
@@ -224,7 +224,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - Chunk：唯一 `(document_version_id, chunk_index)`。
 - 第一阶段不额外建立全文检索、JSONB GIN 或正文索引；先采用 Qdrant Dense Retrieval，后续按实际查询与性能数据评估。
 
-所有四张表及字段均须添加中文数据库 COMMENT；关联仅使用普通 ID，不声明外键。
+四张表的命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范；本节维护知识资产模型自身的字段与业务约束。
 
 
 
@@ -259,7 +259,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；`status != processing` 时三者必须全部为空。该组合通过 CHECK 约束保证。
 - Worker 完成、失败或释放任务时清理租约字段；租约过期后重新领取会生成新的 `lease_token`，旧 Worker 的状态更新必须因令牌不匹配而被拒绝。
 - 索引：`(status, available_at, created_at)`、`(aggregate_type, aggregate_id, aggregate_version)`、`(status, locked_until)`。
-- 表和字段必须添加中文数据库 COMMENT；不声明数据库外键。
+- 表命名、中文注释及关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范。
 
 事件约定：
 - 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `(current_version or 0) + 1`，即当前记忆版本号加 1。
