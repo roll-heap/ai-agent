@@ -362,7 +362,7 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 
 ## 12. 现有工具迁移
 
-当前直接绑定给模型的业务工具迁移到 Handler Registry，并通过数据库 Tool Catalog 暴露。
+既有业务工具统一通过 Handler Registry 和数据库 Tool Catalog 向 Agent 暴露。
 
 | 现有工具 | 目标 Handler |
 |---|---|
@@ -375,7 +375,7 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 | `create_user_memory` | `CreateUserMemoryHandler` |
 | `get_user_memory` | `GetUserMemoryHandler` |
 | `update_user_memory` | `UpdateUserMemoryHandler` |
-| `list_user_memories` | `ListUserMemoriesHandler` |
+| `list_user_memories` | `ListUserMemoryHandler` |
 | `list_user_memory_versions` | `ListUserMemoryVersionHandler` |
 | `restore_user_memory_version` | `RestoreUserMemoryVersionHandler` |
 | `archive_user_memory` | `ArchiveUserMemoryHandler` |
