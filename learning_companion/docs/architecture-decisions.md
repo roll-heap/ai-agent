@@ -158,3 +158,134 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 - 实现状态必须分别说明实现、提交和验证证据。
 - 其他文档只引用实施状态，不复制动态进度清单。
 
+
+## 决策索引
+
+当前收录 ADR-001～ADR-008、ADR-010～ADR-011。ADR-009 为历史编号空缺，不代表漏载决策。所有收录决策当前状态均为已确认。
+
+---
+
+## ADR-007：新建 PostgreSQL 表统一使用 lc_ 前缀
+
+
+- **状态：** 已确认。
+
+## 背景
+
+项目需要统一自建 PostgreSQL 表的命名空间，便于区分项目业务表与外部组件或既有数据库对象。
+
+## 决策
+
+本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
+
+## 原因
+
+通过统一前缀降低命名冲突风险，并保持项目数据库对象的可识别性。
+
+## 后果与边界
+
+- 适用于后续新增的业务表及项目自行定义的基础设施表。
+- 现有表不因该决策而要求重命名。
+- 可执行 DDL 和数据库注释规范见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的数据库命名与注释章节。
+
+
+---
+
+## ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker
+
+
+- **状态：** 已确认。
+
+## 背景
+
+业务数据保存在 PostgreSQL，向量索引保存在 Qdrant。两者不支持同一原子事务，直接在业务请求中同步外部索引会引入跨存储失败窗口。
+
+## 决策
+
+需要同步到 Qdrant 的业务数据采用 PostgreSQL Transactional Outbox；Worker 从一开始采用独立进程部署，与 API 共用项目代码和 Docker Image，但独立启动、扩缩容及管理资源生命周期。
+
+## 原因与后果
+
+- **原因：** 将业务数据提交与待处理索引事件放入同一 PostgreSQL 事务，避免业务数据成功而事件丢失。
+- **后果：** 独立 Worker 异步执行索引操作，并通过幂等、重试、版本顺序和对账机制实现最终一致性。
+- **约束：** PostgreSQL 始终是权威数据源，Qdrant 仅作为可重建索引；不引入 Celery、Kafka 或 Redis 作为消息中间件。
+
+## 实施边界
+
+Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](../design/vector-indexing.md)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [向量索引与同步架构](../design/vector-indexing.md)
+- [上下文管理架构](../design/context-management.md)
+- [ADR-010：Qdrant](ADR-010-qdrant.md)
+
+
+---
+
+## ADR-010：采用 Qdrant 作为统一向量检索基础设施
+
+
+- **状态：** 已确认。
+
+## 背景
+
+上下文管理与知识库需要语义向量检索，同时必须保留 PostgreSQL 权威数据源和索引可重建能力。
+
+## 决策
+
+采用一个 Qdrant 实例作为统一向量检索基础设施。当前规划两个 Collection：`lc_user_memories` 和 `lc_knowledge_chunks`。项目自建 Collection 统一使用 `lc_` 前缀。
+
+## 原因与后果
+
+- **原因：** 统一向量检索基础设施，避免用户记忆和知识检索各自引入不同向量数据库。
+- **后果：** 用户长期记忆与知识 Chunk 共用 Qdrant 基础设施，但使用独立 Collection；业务正文和元数据留在 PostgreSQL，检索命中后必须回查并执行用户归属、权限、版本和有效状态校验。
+- **约束：** Qdrant Payload 过滤不能替代服务端权限校验；更换 Embedding 模型时必须评估向量空间兼容性。
+
+## 实施边界
+
+Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](../design/vector-indexing.md)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [上下文管理架构](../design/context-management.md)
+- [向量索引与同步架构](../design/vector-indexing.md)
+- [ADR-008：Transactional Outbox 与独立 Worker](ADR-008-transactional-outbox.md)
+
+
+---
+
+## ADR-011：上下文管理总体架构
+
+
+- **状态：** 已确认。
+
+## 背景
+
+原始会话历史、业务事实、长期记忆和知识资料具有不同的数据权威、生命周期与检索方式，不能混为单一消息历史或统一向量索引。
+
+## 决策
+
+上下文管理按会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文和当前任务上下文六类组织，由 Context Builder 在每次 LLM 调用前按当前任务构建模型输入。
+
+Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qdrant 只承担需要语义召回的数据索引。
+
+## 原因与后果
+
+- **原因：** 将不同生命周期和权威来源的数据分开管理，避免摘要、记忆或向量召回替代业务事实。
+- **后果：** 模型输入按需构建并受 Token 预算约束；业务事实通过领域 Service 查询；检索结果注入模型前完成用户归属、权限、状态、版本和来源校验。
+- **约束：** 当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
+
+## 实施边界
+
+上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](../design/context-management.md)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](../design/vector-indexing.md)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [项目上下文](../../PROJECT_CONTEXT.md)
+- [系统总体架构](../architecture/system-architecture.md)
+- [上下文管理架构](../design/context-management.md)
+- [向量索引与同步架构](../design/vector-indexing.md)
+- [ADR-008：Transactional Outbox 与独立 Worker](ADR-008-transactional-outbox.md)
+- [ADR-010：Qdrant](ADR-010-qdrant.md)
+
