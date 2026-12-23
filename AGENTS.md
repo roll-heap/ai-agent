@@ -82,8 +82,8 @@ book 与 learning_companion 项目分别维护自己的项目上下文、入口�
 | 根目录 readMe.md | 仓库入口和两个项目导航 |
 | 根目录 conda.md | 通用 Conda 命令说明 |
 | book/PROJECT_CONTEXT.md、book/README.md | book 项目背景、学习进度、书籍路线和项目入口 |
-| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 项目背景、业务模块、架构决策、实现状态和项目入口 |
-| learning_companion/docs/ | 产品需求、总体架构和 Agent 演进设计 |
+| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 工程边界、核心约束、技术基线和项目入口 |
+| learning_companion/docs/ | 产品需求、总体架构、专题设计、ADR、实施状态和文档规范；各类事实按专题唯一维护 |
 | book/chapterN/ | 对应章节的书籍知识、实验、独立实践和学习进度 |
 | 根目录 docs/ | 仅维护必要的跨 book / learning_companion 项目说明 |
 | 源码 | 对应项目当前实际代码实现 |
