@@ -110,7 +110,7 @@
 - 恢复旧摘要时，不回退 `current_version`，而是创建一个新的版本，将选定历史版本的内容复制为新版本内容；可在后续模型/操作元数据中记录恢复来源。
 - 摘要仅作为会话历史压缩结果，不替代 Checkpointer 原始消息，也不作为业务事实权威来源。
 - 摘要不写入 Qdrant，不产生向量索引 Outbox 事件。
-- 两张表均使用 `lc_` 前缀；所有字段和表必须添加中文数据库注释；关联仅使用普通 ID，不声明数据库外键。
+- 两张表的字段与约束以对应 SQL DDL 为准；工程统一的表命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程约束。
 
 **6. 增量摘要游标与原始消息追溯**
 
@@ -275,4 +275,4 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
-所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释；可执行 DDL 统一维护在 `learning_companion/sql/`。具体数据库结构、应用代码和运行验证状态统一见 [实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+数据库表命名、中文注释和 DDL 存放规则统一见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)；具体数据库结构、应用代码和运行验证状态见 [实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
