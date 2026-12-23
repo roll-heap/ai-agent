@@ -5,7 +5,7 @@ from learning_companion.services.memory.user_memory_service import UserMemorySer
 from learning_companion.tools.execution import (
     HandlerContext,
     HandlerResult,
-    ToolHandler,
+    BaseToolHandler,
 )
 
 
