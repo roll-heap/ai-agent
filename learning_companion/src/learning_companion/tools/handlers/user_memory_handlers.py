@@ -4,10 +4,12 @@ from learning_companion.services.memory.user_memory_service import UserMemorySer
 from learning_companion.tools.execution import (
     HandlerContext,
     HandlerResult,
+    ToolHandler,
 )
 
 
-class CreateUserMemoryHandler:
+class CreateUserMemoryHandler(ToolHandler):
+    handler_key = "create_user_memory"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = UserMemoryService(session=context.session)
@@ -45,7 +47,8 @@ class CreateUserMemoryHandler:
             )
 
 
-class GetUserMemoryHandler:
+class GetUserMemoryHandler(ToolHandler):
+    handler_key = "get_user_memory"
 
     async def execute(self, *, arguments: dict, context: HandlerContext):
         service = UserMemoryService(session=context.session)
