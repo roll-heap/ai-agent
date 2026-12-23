@@ -53,9 +53,11 @@
 - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
 - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口及现有 14 个工具的 Handler 迁移均已有代码并已提交。`HandlerRegistry` 通过基础设施 `Registry` 复用 `ClassScanner` 完成 Handler 自动发现与注册；工具适配模块位于 `tools/tool_adapter.py`，并由应用启动入口装配。
 - **验证状态**：上述阶段的运行验证尚待统一进行；`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
-- **权限与审计边界**：14 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
+- **权限与审计边界**：已核对 `009_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
-- **已知检索问题**：Tool Search 当前使用 BM25 稀疏检索，存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
+- **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类，`Registry` 检查注册键非空及重复键；当前实现尚未校验 `handler_key` 的字符串类型和命名格式，与工具设计文档中“注册键格式校验”的目标要求尚有差距。
+- **Tool Search 实现边界**：当前使用 Jieba 中文分词与 BM25Plus 稀疏检索；每次搜索从数据库读取 active 工具并重建本次检索索引，最多披露 5 个候选工具，并按工具名称、关键词、描述和分类进行加权匹配。该实现没有语义向量检索或离线评测体系。
+- **已知检索问题**：Tool Search 存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
 - 工具渐进式披露第一至第三阶段核心代码已提交，当前暂告一段落，不再作为当前开发任务；代码提交不代表运行验证通过。
 
 **上下文、知识与向量基础设施**
