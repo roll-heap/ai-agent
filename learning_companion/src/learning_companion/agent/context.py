@@ -22,7 +22,3 @@ class ToolContext(TypedDict):
     # 请求级工具依赖
     tool_catalog: ToolCatalog
     tool_execution_session: ToolExecutionSession
-
-    # 应用级无状态服务
-    tool_search:ToolSearch
-    tool_dispatcher: ToolDispatcher

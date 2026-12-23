@@ -1,10 +1,6 @@
 from learning_companion.tools.execution import HandlerRegistry
-
-from learning_companion.tools.handlers.learning_goal_handlers import (
-    CreateLearningGoalHandler,
-    ListLearningGoalsHandler,
-    UpdateLearningGoalHandler,
-)
+from learning_companion.tools.handlers.learning_goal_handler import CreateLearningGoalHandler, ListLearningGoalsHandler, \
+    UpdateLearningGoalHandler
 
 from learning_companion.tools.handlers.learning_plan_handlers import (
     PrepareLearningPlanHandler,

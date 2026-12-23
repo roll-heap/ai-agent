@@ -96,7 +96,7 @@ async def lifespan(app: FastAPI):
         app.state.handler_registry=handler_registry
         app.state.schema_validator = schema_validator
         app.state.internal_tool_executor = internal_tool_executor
-        app.state.tool_search = tool_search,
+        app.state.tool_search = tool_search
         app.state.tool_dispatcher = tool_dispatcher
         # 创建固定模型工具
         model_tools = create_model_tools(tool_search=tool_search, tool_dispatcher=tool_dispatcher)

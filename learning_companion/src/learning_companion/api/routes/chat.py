@@ -79,10 +79,6 @@ async def chat(
         "tool_catalog":tool_catalog,
         # 当前 invocation 独立的披露状态
         "tool_execution_session":too_execution_session,
-        # 应用级无状态服务
-        "tool_search":request.app.state.tool_search,
-        "tool_dispatcher":request.app.state.tool_dispatcher
-
     }
     logger.info(f"开始调用模型：conversation_id:{chat_vo.conversation_id}, user_id:{chat_vo.user_id}")
     graph = request.app.state.tutor_graph
