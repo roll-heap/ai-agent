@@ -97,13 +97,8 @@
 ### 5.4 异步任务与可靠性
 
 - 将耗时或可重试任务与同步 API 请求解耦，例如文档解析、Embedding、向量索引同步和批量复核。
-- 当前已确认 PostgreSQL Transactional Outbox + 独立 Worker 的索引同步模式：业务数据与事件同事务写入，Worker 独立领取、租约管理、重试和恢复。
-- 不引入 Celery、Kafka 或 Redis 作为当前消息中间件。
-- 任务需要明确状态、尝试次数、下次执行时间、租约/所有权、错误信息和人工处理入口。
-- 重试必须区分临时错误与永久错误，采用有上限的退避策略；处理过程具备幂等性。
-- API 与 Worker 独立进程部署，可共用代码和镜像；Worker 生命周期与资源独立管理。
+- 向量索引同步采用 PostgreSQL Transactional Outbox + 独立 Worker；事件模型、处理顺序、租约、重试、幂等和恢复规则统一见 [向量索引设计](../design/vector-indexing.md) 与 [ADR-008](../adr/ADR-008-transactional-outbox.md)。
 - 长时间任务的用户可见进度、取消、恢复和超时策略需结合实际任务设计。
-- PostgreSQL 与 Qdrant 不构成分布式事务；通过版本核验、对账和重建最终收敛。
 
 ### 5.5 API 与集成边界
 
