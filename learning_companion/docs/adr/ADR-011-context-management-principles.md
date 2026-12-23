@@ -32,8 +32,8 @@
 
 - [项目上下文](../../PROJECT_CONTEXT.md)
 - [系统总体架构](system-architecture.md)
-- [上下文管理架构](../architecture/context-management.md)
-- [向量索引与同步架构](../architecture/vector-indexing.md)
+- [上下文管理架构](../design/context-management.md)
+- [向量索引与同步架构](../design/vector-indexing.md)
 - [ADR-008：Transactional Outbox 与独立 Worker](ADR-008-transactional-outbox.md)
 - [ADR-010：Qdrant](ADR-010-qdrant.md)
 - [实施状态](../implementation/IMPLEMENTATION_STATUS.md)
