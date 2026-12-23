@@ -46,9 +46,7 @@ def _build_command(runtime: ToolRuntime, content: str, state_updates=(),) -> Com
             )
         ]
     }
-    allowed_keys = {
-        "pending_learning_plan",
-    }
+    allowed_keys = {"pending_learning_plan",}
     for state_update in state_updates:
         if state_update.key not in allowed_keys:
             raise ValueError(f"不允许修改 LangGraph State：{state_update.key}")
