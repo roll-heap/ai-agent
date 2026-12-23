@@ -3,12 +3,10 @@ from typing import Mapping
 
 from loguru import logger
 
-from learning_companion.infrastructure.logging_decorator import log
 from learning_companion.infrastructure.persistence.database.model import Tool
 from learning_companion.tools.execution.context import HandlerContext
 from learning_companion.tools.execution.contracts import ToolExecutionResult, HandlerResult
-from learning_companion.tools.execution.exceptions import ToolNotAvailableError, ToolHandlerNotFoundError, \
-    ToolExecutionTimeoutError
+from learning_companion.tools.execution.exceptions import ToolNotAvailableError, ToolHandlerNotFoundError
 from learning_companion.tools.execution.handler_registry import HandlerRegistry
 from learning_companion.tools.execution.schema_validator import ToolSchemaValidator
 
@@ -44,6 +42,25 @@ class InternalToolExecutor:
                 result = await handler.execute(arguments=validated_arguments, context=context)
 
             logger.info("工具执行完成，tool_id={}，tool_name={}，handler_key={}，success={}", tool.id, tool.name, handler_key, result.success)
+            if not isinstance(result, HandlerResult):
+                raise TypeError(f"Handler 必须返回 HandlerResult：{handler_key}")
+
+            if result.success:
+                return ToolExecutionResult.ok(
+                    tool_id=tool.id,
+                    tool_name=tool.name,
+                    tool_version=tool.version,
+                    data=result.data,
+                    state_updates=result.state_updates,
+                )
+            else:
+                return ToolExecutionResult.fail(
+                    tool_id=tool.id,
+                    tool_name=tool.name,
+                    tool_version=tool.version,
+                    error=result.error
+                )
+
         except TimeoutError as exc:
             logger.exception("工具执行超时，tool_id={}，tool_name={}，handler_key={}", tool.id, tool.name, handler_key)
             return ToolExecutionResult.fail(
@@ -58,24 +75,5 @@ class InternalToolExecutor:
                 tool_id=tool.id,
                 tool_name=tool.name,
                 tool_version=tool.version,
-                error=str(exc)
-            )
-
-        if not isinstance(result, HandlerResult):
-            raise TypeError(f"Handler 必须返回 HandlerResult：{handler_key}")
-
-        if result.success:
-            return ToolExecutionResult.ok(
-                tool_id=tool.id,
-                tool_name=tool.name,
-                tool_version=tool.version,
-                data=result.data,
-                state_updates=result.state_updates,
-            )
-        else:
-            return ToolExecutionResult.fail(
-                tool_id=tool.id,
-                tool_name=tool.name,
-                tool_version=tool.version,
-                error=result.error
+                error="工具执行异常，请稍后再试。"
             )
