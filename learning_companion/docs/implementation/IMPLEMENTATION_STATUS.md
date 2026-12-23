@@ -73,6 +73,7 @@
 - **索引定义差异**：`ConversationSummaryVersion.summary_id` 在 ORM 中声明了单列索引；SQL 004 未创建该独立索引，但已有 `(summary_id, version)` 唯一约束索引覆盖其前导列。若使用 ORM 元数据另行建表，可能额外产生冗余索引；当前可执行 DDL 未包含该独立索引。
 - **更新时间机制**：SQL 001～008 对带有 `updated_at` 的主表配置了数据库触发器，调用公共 `update_updated_at()`；工具表另有版本递增触发器。ORM 字段主要声明 `server_default`，未声明统一的 ORM `onupdate`。当前更新时间依赖数据库触发器，不应将 ORM 的 `server_default` 误解为更新时自动刷新。
 - **关联完整性**：检查到的 ORM 关联字段使用普通 UUID / 字符串列，没有实际声明 SQLAlchemy `ForeignKey` 或 `relationship`；与工程约定的 Service / Repository 显式校验关联一致。学习计划模型中未使用的 `ForeignKey`、`relationship` import 不构成实际关联映射。
+- **缺少审计表 ORM 模型**：SQL 008 创建了 `lc_tool_definition_audits` 并定义完整审计字段、约束和索引，但当前 ORM 模型目录未发现对应的 `ToolDefinitionAudit` 模型；当前 `Tool` ORM 只映射 `lc_tools`。数据库审计由 SQL 触发器写入，因此这不等于审计功能没有 DDL 实现，但 ORM 元数据未覆盖该审计表。
 - **DDL 注释规范**：SQL 001～003 的表定义未包含中文 `COMMENT ON TABLE` / `COMMENT ON COLUMN`；SQL 004～008 已有对应注释。该现状与当前 `PROJECT_CONTEXT.md` 的新表注释规范不一致，旧 DDL 尚未补齐。
 - **注释与触发器描述差异**：SQL 004～007 部分 `updated_at` 字段注释仍描述为由业务层或 Worker 维护，但同一 DDL 已配置数据库更新时间触发器；应以触发器实际行为为准，字段注释措辞存在过时或不准确之处。
 - **实现与验证边界**：以上均为源码 / DDL 静态核对结果。未执行 SQL 001～008，未查询实际数据库目录（如 `information_schema` / `pg_catalog`），未运行 ORM `metadata.create_all`，也未验证线上或本地数据库实际约束、索引和触发器状态。因此不能据此宣称 ORM 与已部署数据库完全一致。
