@@ -24,8 +24,8 @@
 | 能力层 | 主要职责 | 详细依据 |
 |---|---|---|
 | 产品业务能力 | 学习管理、知识管理、深度阅读、教学互动、实践指导、学习记忆 | [产品需求](../product/product-requirements.md) |
-| Agent Runtime | 意图识别、任务规划、上下文管理、工具调度、执行控制、会话恢复 | [系统架构](system-architecture.md)、[上下文管理](context-management.md) |
-| 知识与记忆基础设施 | 文档资产、解析切分、知识检索、长期记忆、学习记录、向量索引 | [上下文管理](context-management.md)、[向量索引](vector-indexing.md) |
+| Agent Runtime | 意图识别、任务规划、上下文管理、工具调度、执行控制、会话恢复 | [系统架构](system-architecture.md)、[上下文管理](../design/context-management.md) |
+| 知识与记忆基础设施 | 文档资产、解析切分、知识检索、长期记忆、学习记录、向量索引 | [上下文管理](../design/context-management.md)、[向量索引](../design/vector-indexing.md |
 | 企业级平台基础能力 | 身份认证、授权隔离、文件存储、异步任务、事务一致性、可靠性 | 本文第 5 节 |
 | 质量与安全治理 | 测试评估、可观测性、安全隐私、审计、备份恢复 | 本文第 6、7 节 |
 | 交付与运维能力 | API 契约、配置管理、部署、容量、性能、升级和故障处理 | 本文第 8 节 |
@@ -69,7 +69,7 @@
 - Token Budget Manager：管理输入预算、上下文优先级和安全裁剪，保持工具调用链完整。
 - 检索内容注入前回查权威数据，校验用户归属、权限、有效状态、版本和来源。
 
-详细分类、运行流程、数据权威和裁剪规则以 [上下文管理架构](context-management.md) 为准。
+详细分类、运行流程、数据权威和裁剪规则以 [上下文管理架构](../design/context-management.md) 为准。
 
 ### 4.3 工具治理
 
@@ -312,8 +312,8 @@
 | 本文：企业级能力总规划 | 企业级能力全景、建设阶段、依赖关系和验收目标 |
 | [产品需求](../product/product-requirements.md) | 产品定位、用户场景、六大业务领域和业务行为 |
 | [系统架构](system-architecture.md) | 系统分层、Agent/Service 边界、技术职责与总体架构 |
-| [上下文管理](context-management.md) | 上下文分类、上下文构建、Token 预算和数据权威 |
-| [向量索引](vector-indexing.md) | Qdrant、Embedding、索引同步、Outbox 和 Worker 设计 |
+| [上下文管理](../design/context-management.md) | 上下文分类、上下文构建、Token 预算和数据权威 |
+| [向量索引](../design/vector-indexing.md | Qdrant、Embedding、索引同步、Outbox 和 Worker 设计 |
 | [ADR](../adr/README.md) | 已确认且需要保留的架构决策 |
 | [实施状态](../implementation/IMPLEMENTATION_STATUS.md) | 真实代码实现、提交和用户验证状态 |
 | [PROJECT_CONTEXT](../../PROJECT_CONTEXT.md) | 工程边界、必须遵守的约束、技术基线和文档导航 |
