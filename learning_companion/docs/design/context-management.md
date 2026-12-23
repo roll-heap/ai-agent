@@ -252,12 +252,7 @@ Token Budget Manager
 
 Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识后回查 PostgreSQL 获取正文并执行权限校验。Payload 过滤不是唯一安全边界。
 
-保留已确认的基础设施：
-- Qdrant 作为统一向量检索基础设施，自建 Collection 使用 `lc_` 前缀。
-- Embedding 使用本地 Ollama `qwen3-embedding:4b`，业务层依赖 `langchain_core.embeddings.Embeddings` 抽象。
-- Dense Vector，2560 维，Cosine 距离；更换模型时评估向量空间兼容性，必要时重建索引。
-- PostgreSQL Transactional Outbox + 独立 Worker 负责需要向量化对象的索引同步。
-- PostgreSQL 与 Qdrant 不组成分布式事务；索引失败通过重试、对账和重建收敛。
+向量基础设施、Embedding 参数、Collection、索引映射和 Outbox / Worker 的详细规则统一见[向量索引与同步架构](vector-indexing.md)及 [ADR-008](../adr/ADR-008-transactional-outbox.md)、[ADR-010](../adr/ADR-010-qdrant.md)。本节只维护上下文数据的权威性分类和运行时使用原则。
 
 ## 6. 安全、隔离与可靠性
 
