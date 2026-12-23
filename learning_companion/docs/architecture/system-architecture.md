@@ -87,7 +87,7 @@ LearningTutorAgent
 
 第一阶段不引入 Multi-Agent，也不另行实现平行的自定义 Agent Loop。LangGraph 的图结构、State 定义、节点与边、Checkpointer 和持久化策略在具体功能设计阶段确定。六个业务领域仍然是 Service 边界，不拆分为六个 Agent。
 
-**上下文准备与检索增强：** Context Builder 是 Agent Runtime 的上下文准备入口，每次 LLM 调用前构建模型输入。上下文由会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文和当前任务上下文组成。Checkpointer 保存完整原始消息与工作流 State；摘要存 PostgreSQL；用户长期记忆和知识 Chunk 分别通过 Qdrant `lc_user_memories`、`lc_knowledge_chunks` 进行语义召回；业务事实通过领域 Service 查询。Context Builder 负责按任务选择上下文来源、复用有效检索结果、按需补充检索、执行权限和来源校验，并通过 Token Budget Manager 控制预算和裁剪。工具执行后结合最新结果重建模型输入，但不无条件重复全部检索。裁剪不得破坏工具调用链，也不得修改 Checkpointer 保存的原始消息历史。详细设计见 [上下文管理架构](../design/context-management.md)。
+**上下文管理：** Agent Runtime 在每次 LLM 调用前准备与当前任务相关的上下文，协调会话状态、摘要、长期记忆、知识检索、业务事实和任务状态，并控制模型输入预算。上下文分类、数据权威、检索流程、权限校验及裁剪规则统一见 [上下文管理架构](../design/context-management.md)。
 
 ### 2.2 领域 Service 与候选工具
 
