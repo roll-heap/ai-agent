@@ -36,12 +36,7 @@ class ToolHandler(ABC):
     handler_key: ClassVar[str]
 
     @abstractmethod
-    async def execute(
-        self,
-        *,
-        arguments: dict[str, Any],
-        context: HandlerContext,
-    ) -> HandlerResult:
+    async def execute(self, *, arguments: dict[str, Any], context: HandlerContext,) -> HandlerResult:
         """执行工具业务逻辑。"""
         raise NotImplementedError
 
