@@ -8,7 +8,7 @@
 - `book/` 用于书籍学习、源码分析和独立实验；其实现不代表本工程已实现。
 - 根目录 `server/` 已作废，不再开发、维护或验证新功能。
 - 两个有效工程独立管理，目录、依赖、配置、运行入口和实现状态不得混淆。
-- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)；工具动态管理与渐进式披露设计见 [工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)。工具渐进式披露总体方案已确认；第一阶段工具目录 DDL、包含 8 个内置工具完整模型侧描述及参数 Schema 的初始化 SQL、Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但尚未执行 DDL 或完成运行验证。第二阶段 ToolRepository 和 ToolCatalog 已提交。第三阶段工具执行链路正在实施：JSON Schema 校验、InternalToolExecutor、Handler Registry、Tool Search、Tool Dispatcher、LangGraph 固定入口及现有工具迁移已有部分代码提交，具体进度以[工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)为准；所有阶段实施完成后再统一进行运行验证。当前 Chat API 的 user_id 暂时沿用请求参数传入，明确属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供 user_id。
+- 产品需求见 [产品需求](docs/product/product-requirements.md)，总体架构见 [系统架构](docs/architecture/system-architecture.md)，企业级能力范围、建设阶段和验收目标统一见 [企业级能力总规划](docs/architecture/enterprise-capabilities.md)；工具动态管理与渐进式披露设计见 [工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)。工具渐进式披露总体方案已确认；第一阶段工具目录 DDL、包含 8 个内置工具完整模型侧描述及参数 Schema 的初始化 SQL、Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但尚未执行 DDL 或完成运行验证。第二阶段 ToolRepository 和 ToolCatalog 已提交。第三阶段工具执行链路正在实施：JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 固定入口及现有工具迁移已有部分代码提交；Handler 自动发现已复用基础设施 ClassScanner 和 Registry，运行验证仍待全部阶段实施完成后统一进行，具体进度以[工具管理与渐进式披露](docs/architecture/tool-management-and-progressive-disclosure.md)为准；所有阶段实施完成后再统一进行运行验证。当前 Chat API 的 user_id 暂时沿用请求参数传入，明确属于客户端输入，不能视为可信身份；后续接入统一身份系统后，改由统一身份依赖提供 user_id。
 
 ## 2. 架构与技术基线
 
