@@ -21,7 +21,7 @@
 | 上下文管理设计 | [上下文管理](docs/design/context-management.md) |
 | 向量检索与索引同步设计 | [向量索引](docs/design/vector-indexing.md) |
 | 工具动态管理与渐进式披露设计 | [工具管理与渐进式披露](docs/design/tool-management-and-progressive-disclosure.md) |
-| 已确认的架构决策及其历史 | [架构决策记录](docs/adr/README.md) |
+| 架构决策记录及其历史 | [架构决策记录](docs/adr/README.md) |
 | 实际实现、提交与验证状态 | [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md) |
 | 文档职责、结构和维护规则 | [文档规范](docs/standards/documentation-standards.md) |
 | 文档总导航 | [docs/README.md](docs/README.md) |
