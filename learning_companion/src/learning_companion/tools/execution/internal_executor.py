@@ -64,10 +64,18 @@ class InternalToolExecutor:
         if not isinstance(result, HandlerResult):
             raise TypeError(f"Handler 必须返回 HandlerResult：{handler_key}")
 
-        return ToolExecutionResult.ok(
-            tool_id=tool.id,
-            tool_name=tool.name,
-            tool_version=tool.version,
-            data=result.data,
-            state_updates=result.state_updates,
-        )
+        if result.success:
+            return ToolExecutionResult.ok(
+                tool_id=tool.id,
+                tool_name=tool.name,
+                tool_version=tool.version,
+                data=result.data,
+                state_updates=result.state_updates,
+            )
+        else:
+            return ToolExecutionResult.fail(
+                tool_id=tool.id,
+                tool_name=tool.name,
+                tool_version=tool.version,
+                error=result.error
+            )
