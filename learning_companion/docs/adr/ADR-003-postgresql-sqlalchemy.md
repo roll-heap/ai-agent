@@ -1,7 +1,5 @@
 # ADR-003：采用 PostgreSQL + SQLAlchemy 2.0 Async ORM
 
-- **状态：** 已确认。
-
 ## 背景
 
 工程需要支持异步 API、事务化业务数据访问，以及与 LangGraph Checkpointer 协同的持久化能力。
