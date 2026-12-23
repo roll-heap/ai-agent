@@ -5,6 +5,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from langgraph.prebuilt import ToolRuntime
 from langgraph.types import Command
+from loguru import logger
 
 from learning_companion.agent.context import ToolContext
 from learning_companion.tools.catalog import ToolCatalog
@@ -107,10 +108,10 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
                 state_updates=result.state_updates,
             )
 
-        except Exception:
+        except Exception as e:
+            logger.exception("call_tool工具执行失败,user_id:{}, conversation_id:{},失败信息：{}", context["user_id"], context["conversation_id"], str(e))
             # 不把 str(exc) 直接返回给模型，避免数据库错误、内部路径等实现细节泄露。
             response = {"success": False, "error": "工具执行失败，请稍后重试。"}
-
             return _build_command(
                 runtime=runtime,
                 content=json.dumps(response, ensure_ascii=False)
