@@ -270,7 +270,7 @@ Token Budget Manager
 
 Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识后回查 PostgreSQL 获取正文并执行权限校验。Payload 过滤不是唯一安全边界。
 
-向量基础设施、Embedding 参数、Collection、索引映射和 Outbox / Worker 的详细规则统一见[向量索引与同步架构](technical-design.md#向量索引与同步架构)及 [ADR-008](../adr/ADR-008-transactional-outbox.md)、[ADR-010](../adr/ADR-010-qdrant.md)。本节只维护上下文数据的权威性分类和运行时使用原则。
+向量基础设施、Embedding 参数、Collection、索引映射和 Outbox / Worker 的详细规则统一见[向量索引与同步架构](technical-design.md#向量索引与同步架构)及 [ADR-008](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)、[ADR-010](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)。本节只维护上下文数据的权威性分类和运行时使用原则。
 
 ## 6. 安全、隔离与可靠性
 
@@ -783,7 +783,7 @@ Draft 2020-12 JSON Schema 和 invocation 级披露状态属于本设计的 V1 �
 
 ## 向量索引与同步架构
 
-> 本文定义向量基础设施、索引同步和 Worker 处理规则。上下文分类与运行时流程见 [上下文管理](technical-design.md#上下文管理架构)；实际实现状态见 [实施状态](implementation/IMPLEMENTATION_STATUS.md)；决策见 [ADR-008](../adr/ADR-008-transactional-outbox.md) 和 [ADR-010](../adr/ADR-010-qdrant.md)。
+> 本文定义向量基础设施、索引同步和 Worker 处理规则。上下文分类与运行时流程见 [上下文管理](technical-design.md#上下文管理架构)；实际实现状态见 [实施状态](implementation/IMPLEMENTATION_STATUS.md)；决策见 [ADR-008](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker) 和 [ADR-010](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)。
 
 ## 文档属性与验收边界
 
