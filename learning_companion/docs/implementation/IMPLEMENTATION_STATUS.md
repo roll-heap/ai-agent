@@ -62,6 +62,7 @@
 - **长事务风险**：`POST /chat` 在执行会话查询后调用 `graph.ainvoke()`，工具 Handler 复用该请求的 `AsyncSession`；请求级事务要到路由函数结束后才退出。因此，模型调用及整个 Graph 执行期间，请求事务可能持续打开并占用数据库连接。当前尚未实施事务缩短、拆分或独立业务操作边界优化，也未验证长耗时请求下的连接池压力。
 - **Checkpointer 事务隔离**：LangGraph Checkpointer 使用独立 psycopg `AsyncConnectionPool`，连接配置 `autocommit=True`，不属于 SQLAlchemy 请求级业务事务。因此，业务数据与 Outbox 事件可以共享 PostgreSQL 原子事务，但业务数据与 LangGraph Checkpoint 不具备跨连接原子提交保证；不能将请求级数据库事务描述为覆盖 Agent State / Checkpoint。跨事务失败窗口及恢复 / 幂等策略仍需专项设计和验证。
 - **验证边界**：现有 `test_conversation_repository.py` 覆盖 Conversation Repository 的基础写入、查询、约束和事务回滚清理；未发现针对记忆数据与 Outbox 原子提交 / 回滚、Outbox 重复事件、并发版本更新、长事务连接占用或 Checkpointer 与业务事务故障窗口的专项测试。当前事务结论以源码静态审查及既有用户验证记录为准。
+
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
