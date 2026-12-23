@@ -212,13 +212,13 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 实施边界
 
-Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](../design/vector-indexing.md)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](technical-design.md#向量索引与同步架构)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
-- [向量索引与同步架构](../design/vector-indexing.md)
-- [上下文管理架构](../design/context-management.md)
-- [ADR-010：Qdrant](ADR-010-qdrant.md)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
 
 
 ---
@@ -244,13 +244,13 @@ Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程�
 
 ## 实施边界
 
-Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](../design/vector-indexing.md)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
-- [上下文管理架构](../design/context-management.md)
-- [向量索引与同步架构](../design/vector-indexing.md)
-- [ADR-008：Transactional Outbox 与独立 Worker](ADR-008-transactional-outbox.md)
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
 
 
 ---
@@ -278,14 +278,14 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ## 实施边界
 
-上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](../design/context-management.md)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](../design/vector-indexing.md)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](technical-design.md#上下文管理架构)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 ## 关联文档
 
 - [项目上下文](../../PROJECT_CONTEXT.md)
 - [系统总体架构](../architecture/system-architecture.md)
-- [上下文管理架构](../design/context-management.md)
-- [向量索引与同步架构](../design/vector-indexing.md)
-- [ADR-008：Transactional Outbox 与独立 Worker](ADR-008-transactional-outbox.md)
-- [ADR-010：Qdrant](ADR-010-qdrant.md)
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
 
