@@ -250,16 +250,14 @@ disclosed_tools = {
 
 模型通过 `call_tool` 提交工具名称和 arguments。Dispatcher 按以下顺序执行：
 
-1. 从 Tool Catalog 查询工具定义。
-2. 检查工具是否存在且 status 为 active。
-3. 检查工具是否在当前 `ToolExecutionSession` 中披露。
-4. 检查披露时版本与当前定义版本是否一致；不一致时拒绝执行并要求重新搜索。
-5. 检查工具 status 是否为 active。
-6. 根据可信服务端上下文重新检查用户权限和工具使用范围。
-7. 使用当前数据库定义的 JSON Schema 校验 arguments。
-8. 根据 `executor_type` 选择受控 Executor。
-9. 执行超时控制、异常归一化和审计记录。
-10. 返回统一执行结果。
+1. 从 Tool Catalog 查询工具定义，并检查工具存在且 status 为 active。
+2. 检查工具是否在当前 `ToolExecutionSession` 中披露。
+3. 检查披露时版本与当前定义版本是否一致；不一致时拒绝执行并要求重新搜索。
+4. 根据可信服务端上下文重新检查用户权限和工具使用范围。
+5. 使用当前数据库定义的 JSON Schema 校验 arguments。
+6. 根据 `executor_type` 选择受控 Executor。
+7. 执行超时控制、异常归一化和审计记录。
+8. 返回统一执行结果。
 
 执行前必须重新检查数据库中的状态和权限。不能因为工具此前被披露，就跳过禁用、删除、版本或权限检查。
 
