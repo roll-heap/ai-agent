@@ -1,6 +1,6 @@
 # ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker
 
-- **状态：** 已确认；尚未实现或验证。
+- **状态：** 决策已确认；Outbox 事件生产部分已实现，事件消费与独立 Worker 尚未实现。具体实现、提交和验证状态以 [实施状态](../implementation/IMPLEMENTATION_STATUS.md) 为准。
 - **决策：** 需要同步到 Qdrant 的业务数据采用 PostgreSQL Transactional Outbox；Worker 从一开始采用独立进程部署，与 API 共用项目代码和 Docker Image，但独立启动、扩缩容及管理资源生命周期。
 
 ## 决策细节
