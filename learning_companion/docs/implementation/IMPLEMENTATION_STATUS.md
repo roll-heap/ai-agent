@@ -55,6 +55,7 @@
 - **验证状态**：上述阶段的运行验证尚待统一进行。此前学习目标、学习计划和记忆工具的手工验证，不能直接视为本次动态工具体系迁移后的端到端验证；当前 Handler → InternalToolExecutor → Dispatcher → Adapter → LangGraph 固定入口这条新调用链尚未统一运行验证。`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
 - **权限与审计边界**：已核对 `009_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
+- **日志敏感数据暴露风险（待修复）**：当前 `infrastructure/logging_decorator.py` 的 `@log` 会记录被装饰 Service 方法的完整入参和返回值；`UserMemoryService` 的创建、更新、恢复、归档和删除方法使用该装饰器，日志可能包含用户记忆正文、来源证据及业务对象。`ConversationSummaryService` 直接记录摘要生成的完整消息 payload 和摘要结果；`InternalToolExecutor` 记录 Handler 的完整返回结果。上述实现可能将会话内容、长期记忆和工具业务数据写入日志，与专题设计中的敏感数据最小化要求不一致。当前仅完成源码识别，尚未修复，也没有验证现有日志输出和访问控制；后续应统一改为记录必要标识、状态、耗时和错误分类，并对确需保留的业务字段实施脱敏及访问控制。
 - **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类；`ClassScanner.build_registry()` 仅拒绝 `None` 注册键和重复键，未校验 Handler 类声明的 `handler_key` 是否为字符串、是否为空字符串及是否符合命名格式。`InternalToolExecutor` 会在执行时校验数据库 `executor_config.handler_key` 为非空字符串，但这不能替代启动阶段对 Handler 类注册键的校验；与工具设计文档中的注册键格式及业务契约校验目标仍有差距。
 - **Tool Search 实现边界**：当前使用 Jieba 中文分词与 BM25Plus 稀疏检索；每次搜索从数据库读取 active 工具并重建本次检索索引，最多披露 5 个候选工具，并按工具名称、关键词、描述和分类进行加权匹配。该实现没有语义向量检索或离线评测体系。
 - **已知检索问题**：Tool Search 存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
