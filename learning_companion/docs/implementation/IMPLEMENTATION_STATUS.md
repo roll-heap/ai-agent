@@ -1,12 +1,22 @@
 # 实施状态
 
-> 本文集中记录实际实现、提交和用户验证情况。目标架构不代表功能已经落地。
+> 本文是实际实现、提交和验证状态的唯一权威来源。目标架构不代表功能已经落地。
 
-## 7. 当前实现状态
+## 1. 状态口径
+
+每项能力分别记录以下维度，禁止用其中一个维度替代另一个维度：
+
+- **实现状态**：未实现、部分实现、已实现、已暂停。
+- **验证状态**：未验证、静态检查、单元测试通过、集成验证、用户实际验证。只有存在对应证据时才能升级验证状态。
+- **提交状态**：未提交或已提交；已提交时记录目标分支，必要时记录 commit SHA。
+
+“已实现”只表示代码能力已经落地；“已提交”只表示代码进入 Git 历史；两者均不自动代表运行验证通过。暂缓事项、已知问题和后续计划应明确标识，不得写成已解决能力。
+
+## 2. 当前实现状态
 
 > 本节是当前工程实现与验证状态的唯一集中记录。产品目标和长期规划见产品架构文档；不得根据目标架构反推实现状态。
 
-### 7.1 已实现能力及验证情况
+### 2.1 已实现能力及验证情况
 
 - **应用与可观测性**：FastAPI 应用启动入口已实现；Loguru 日志与 OpenTelemetry 请求追踪已接入并验证。
 - **数据库基础设施**：PostgreSQL / SQLAlchemy 2.0 Async ORM 基础设施已实现。使用 psycopg 3 异步驱动、SQLAlchemy AsyncEngine 和连接池；FastAPI lifespan 管理 Engine 生命周期，统一数据库依赖提供请求级 AsyncSession 和事务边界。数据库连通性、健康检查正常与异常场景、连接恢复行为均已由用户验证。
@@ -17,7 +27,7 @@
 - **Conversation 会话管理**：会话创建、列表、详情、标题修改和归档 API 已实现；查询按 `conversation_id + user_id` 校验归属，已完成手工验证。
 - **Chat 与 Conversation 关联**：`POST /chat` 接收 `conversation_id` 和 `message`，服务端校验会话归属并读取会话对应的 `thread_id` 后调用 LangGraph；不存在或不属于当前用户返回 HTTP 404，归档会话返回 HTTP 409，拒绝额外请求字段。已完成手工验证。
 - **多轮上下文持久化与隔离**：每个 Conversation 使用独立 `thread_id`；同一会话跨请求及 FastAPI 重启后可恢复上下文，不同会话之间相互隔离，已由用户手工验证。
-- **会话摘要管理**：已实现摘要主表与历史版本表 ORM、ConversationSummaryRepository 和 ConversationSummaryService；支持首次全量摘要、增量摘要、历史消息变化识别、历史 Checkpoint 基准读取、摘要版本追加、当前版本指针推进及并发冲突检测。Chat API 曾接入摘要检查与生成，并由用户通过实际 API 调用及数据库记录核对摘要版本写入和增量摘要记录。当前 Chat API 中的自动摘要调用已暂时注释，摘要模块代码仍保留。
+- **会话摘要管理**：已实现摘要主表与历史版本表 ORM、ConversationSummaryRepository 和 ConversationSummaryService；支持首次全量摘要、增量摘要、历史消息变化识别、历史 Checkpoint 基准读取、摘要版本追加、当前版本指针推进及并发冲突检测。Chat API 曾接入摘要检查与生成，并由用户通过实际 API 调用及数据库记录核对摘要版本写入和增量摘要记录。第 2 版摘要覆盖 4 条消息，第 3 版覆盖 12 条消息，两版均记录为 `incremental`，对应 Checkpoint 的 `messages` Blob 存在且类型为 `msgpack`；该核对未解码 Blob 独立比较消息 ID，因此不能据此证明 8 条消息严格属于追加关系。自动化测试按用户决定暂不安排。当前 Chat API 中的自动摘要调用已暂时注释，摘要模块代码仍保留。
 - **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。工具通过 ToolContext 注入可信 `user_id` 和请求级 AsyncSession，经 LearningService / LearningGoalRepository 访问 PostgreSQL。
 - **学习目标业务规则**：列表查询按当前用户过滤并按创建时间倒序；更新按 `goal_id + user_id` 定位，只修改用户明确指定的 `title`、`description`、`target_date`、`status`。状态值为 `active`、`completed`、`paused`；仅在用户明确表达状态变更意图时修改，Agent 不得自行推断。目标不明确时先查询或澄清，不得猜测。创建、查询和更新能力（包括状态修改）已由用户手工验证。
 - **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
@@ -29,7 +39,7 @@
 - **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
 - **工具定义与模型入口（代码已提交，待统一验证）**：14 个内置工具（学习目标 3 个、学习计划 3 个、用户长期记忆 8 个）的完整模型侧描述和参数 JSON Schema 已写入初始化 SQL；Agent 图已调整为只绑定 `search_tools`、`call_tool` 两个固定入口。System Prompt 保留通用工具调用规则，不再静态绑定全部业务工具。工具目录 DDL 尚未执行，整体运行链路尚未统一验证（`list_user_memories` 已单独完成一次端到端实际调用验证）。
 
-### 7.2 当前实现边界与未实现能力
+### 2.2 当前实现边界与未实现能力
 
 - 当前 Agent 图已具备基础模型调用和 Tool Calling 循环，模型只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置业务工具通过数据库工具定义和受控 Handler 提供，不再逐个静态绑定给模型。
 - 工具调用通过 LangGraph ToolNode 执行，使用 `parallel_tool_calls=False` 保持串行调用。Tool Search、Tool Dispatcher、InternalToolExecutor 和 Handler 自动发现链路已有代码；后台管理 API / 页面、完整权限服务和工具调用审计尚未实现。
@@ -54,7 +64,7 @@
 - 完整单 Agent 业务编排和第一阶段产品闭环尚未完成。
 - **向量索引基础设施与 Outbox Worker**：Transactional Outbox PostgreSQL 表结构已执行并由用户确认验证通过；部分 Outbox 事件生产逻辑已实现。Qdrant 部署、Embedding Provider 抽象、独立 Worker 进程、事件领取/租约/重试/并发控制及向量索引消费流程尚未实现或验证。
 
-### 7.3 当前后续专题
+## 3. 后续实施方向
 
 摘要、用户长期记忆、知识资产/文档/Chunk 和 Outbox 的数据模型设计、PostgreSQL DDL 编写与全局审查均已完成。九张表的 DDL 已执行，并由用户确认数据库结构验证通过。可执行 DDL 按模块保存在 `learning_companion/sql/`，文件为：
 
