@@ -1,6 +1,6 @@
 # 工具动态管理与渐进式披露架构
 
-## 0. 文档属性与验收边界
+## 文档属性与验收边界
 
 - **文档类型**：工具动态管理与渐进式披露的目标技术设计。
 - **适用范围**：Tool Catalog、Search、披露状态、Dispatcher、Executor、Handler Registry 和 LangGraph Adapter。
