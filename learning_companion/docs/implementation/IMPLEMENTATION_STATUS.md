@@ -52,7 +52,7 @@
 - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、14 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但工具目录 DDL 尚未执行。
 - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
 - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口及现有 14 个工具的 Handler 迁移均已有代码并已提交。`HandlerRegistry` 通过基础设施 `Registry` 复用 `ClassScanner` 完成 Handler 自动发现与注册；工具适配模块位于 `tools/tool_adapter.py`，并由应用启动入口装配。
-- **验证状态**：上述阶段的运行验证尚待统一进行；`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
+- **验证状态**：上述阶段的运行验证尚待统一进行。此前学习目标、学习计划和记忆工具的手工验证，不能直接视为本次动态工具体系迁移后的端到端验证；当前 Handler → InternalToolExecutor → Dispatcher → Adapter → LangGraph 固定入口这条新调用链尚未统一运行验证。`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
 - **权限与审计边界**：已核对 `009_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
 - **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类，`Registry` 检查注册键非空及重复键；当前实现尚未校验 `handler_key` 的字符串类型和命名格式，与工具设计文档中“注册键格式校验”的目标要求尚有差距。
