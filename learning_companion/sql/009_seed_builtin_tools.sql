@@ -21,7 +21,7 @@ VALUES
 返回结果：
 创建成功时返回学习目标信息。
 业务校验失败时返回错误信息。
-$tool$,'learning_goal',ARRAY['学习目标','创建目标','新增目标']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"title":{"type":"string","description":"学习目标名称，必填，最多200个字符","minLength":1,"maxLength":200},"description":{"type":["string","null"],"description":"学习目标描述，可选"},"target_date":{"type":["string","null"],"format":"date","description":"计划完成日期，格式为 YYYY-MM-DD，可选"}},"required":["title"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','create_learning_goal'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_goal',ARRAY['学习目标','创建','新增','添加','设定']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"title":{"type":"string","description":"学习目标名称，必填，最多200个字符","minLength":1,"maxLength":200},"description":{"type":["string","null"],"description":"学习目标描述，可选"},"target_date":{"type":["string","null"],"format":"date","description":"计划完成日期，格式为 YYYY-MM-DD，可选"}},"required":["title"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','create_learning_goal'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'list_learning_goals',$tool$
 工具职责：
 查询当前用户的全部学习目标。
@@ -43,7 +43,7 @@ success=true 表示查询成功。
 data 为学习目标列表。
 data 为空列表表示当前用户没有学习目标。
 success=false 表示查询执行失败。
-$tool$,'learning_goal',ARRAY['学习目标','查询目标','目标列表']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','list_learning_goals'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_goal',ARRAY['学习目标','查询','查看','列出','获取']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','list_learning_goals'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'update_learning_goal',$tool$
 工具职责：
 修改当前用户指定的学习目标。
@@ -69,7 +69,7 @@ $tool$,'learning_goal',ARRAY['学习目标','查询目标','目标列表']::text
 更新成功时返回更新后的学习目标信息。
 目标不存在或不属于当前用户时返回错误信息。
 执行异常时返回错误信息。
-$tool$,'learning_goal',ARRAY['学习目标','修改目标','更新目标']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"goal_id":{"type":"string","format":"uuid","description":"需要修改的学习目标 UUID"},"title":{"type":["string","null"],"description":"新的学习目标名称，最多200个字符；不修改时不传","maxLength":200},"description":{"type":["string","null"],"description":"新的学习目标描述；不修改时不传，传空字符串可清空描述"},"target_date":{"type":["string","null"],"format":"date","description":"新的计划完成日期，格式 YYYY-MM-DD；不修改时不传"},"status":{"type":["string","null"],"enum":["active","completed","paused",null],"description":"目标状态：active=进行中，completed=已完成，paused=已暂停"}},"required":["goal_id"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','update_learning_goal'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_goal',ARRAY['学习目标','修改','更新','编辑','调整']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"goal_id":{"type":"string","format":"uuid","description":"需要修改的学习目标 UUID"},"title":{"type":["string","null"],"description":"新的学习目标名称，最多200个字符；不修改时不传","maxLength":200},"description":{"type":["string","null"],"description":"新的学习目标描述；不修改时不传，传空字符串可清空描述"},"target_date":{"type":["string","null"],"format":"date","description":"新的计划完成日期，格式 YYYY-MM-DD；不修改时不传"},"status":{"type":["string","null"],"enum":["active","completed","paused",null],"description":"目标状态：active=进行中，completed=已完成，paused=已暂停"}},"required":["goal_id"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','update_learning_goal'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'prepare_learning_plan',$tool$
 工具职责：
 根据指定学习目标准备学习计划草案。
@@ -94,7 +94,7 @@ pending_learning_plan 中。
 返回结果：
 成功时返回完整草案，并等待用户确认。
 业务校验失败时返回错误信息。
-$tool$,'learning_plan',ARRAY['学习计划','制定计划','计划草案']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"goal_id":{"type":"string","format":"uuid","description":"该学习计划所属的学习目标 UUID"},"title":{"type":"string","description":"学习计划名称","minLength":1,"maxLength":200},"stages":{"type":"array","description":"学习计划阶段列表，必须按学习顺序排列，stage_order 从1开始连续递增","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"stage_name":{"type":"string","description":"阶段名称","minLength":1,"maxLength":200},"learning_content":{"type":"string","description":"本阶段具体学习内容","minLength":1},"expected_outcome":{"type":"string","description":"本阶段预期达到的学习成果","minLength":1},"stage_order":{"type":"integer","description":"阶段顺序，从1开始连续递增","minimum":1}},"required":["stage_name","learning_content","expected_outcome","stage_order"],"additionalProperties":false}},"description":{"type":["string","null"],"description":"学习计划描述，可选"}},"required":["goal_id","title","stages"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','prepare_learning_plan'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_plan',ARRAY['学习计划','制定','生成','规划','拆分']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"goal_id":{"type":"string","format":"uuid","description":"该学习计划所属的学习目标 UUID"},"title":{"type":"string","description":"学习计划名称","minLength":1,"maxLength":200},"stages":{"type":"array","description":"学习计划阶段列表，必须按学习顺序排列，stage_order 从1开始连续递增","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"stage_name":{"type":"string","description":"阶段名称","minLength":1,"maxLength":200},"learning_content":{"type":"string","description":"本阶段具体学习内容","minLength":1},"expected_outcome":{"type":"string","description":"本阶段预期达到的学习成果","minLength":1},"stage_order":{"type":"integer","description":"阶段顺序，从1开始连续递增","minimum":1}},"required":["stage_name","learning_content","expected_outcome","stage_order"],"additionalProperties":false}},"description":{"type":["string","null"],"description":"学习计划描述，可选"}},"required":["goal_id","title","stages"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','prepare_learning_plan'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'confirm_create_learning_plan',$tool$
 工具职责：
 将当前待确认的学习计划草案正式创建为学习计划。
@@ -119,7 +119,7 @@ $tool$,'learning_plan',ARRAY['学习计划','制定计划','计划草案']::text
 创建成功时返回已创建的学习计划及阶段信息。
 确认条件不满足或草案不存在时返回错误信息。
 业务服务执行异常时由上层异常处理机制处理。
-$tool$,'learning_plan',ARRAY['确认计划','创建学习计划','正式创建']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','confirm_create_learning_plan'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_plan',ARRAY['学习计划','确认','保存','正式创建']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','confirm_create_learning_plan'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'cancel_pending_learning_plan',$tool$
 工具职责：
 取消当前等待用户确认的学习计划草案。
@@ -138,7 +138,7 @@ $tool$,'learning_plan',ARRAY['确认计划','创建学习计划','正式创建']
 
 返回结果：
 返回取消结果；没有待确认草案时返回相应提示。
-$tool$,'learning_plan',ARRAY['取消计划','放弃草案','取消待确认计划']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','cancel_pending_learning_plan'),'[]'::jsonb,'active',1,30),
+$tool$,'learning_plan',ARRAY['待确认计划','取消','放弃','撤销']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{},"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','cancel_pending_learning_plan'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'create_user_memory',$tool$
 工具职责：
 保存当前用户明确要求记住的信息。
@@ -163,7 +163,7 @@ $tool$,'learning_plan',ARRAY['取消计划','放弃草案','取消待确认计�
 返回结果：
 创建成功时返回记忆信息。
 创建失败时返回错误信息。
-$tool$,'user_memory',ARRAY['用户记忆','保存记忆','记住信息']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型，例如 profile、preference、learning_style、decision","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键，同一用户同一类型必须唯一","minLength":1,"maxLength":128},"memory_content":{"type":"object","description":"记忆正文，必须是非空 JSON 对象","minProperties":1},"importance":{"type":"integer","description":"记忆重要程度，1:最低，5:最高","minimum":1,"maximum":5,"default":3}},"required":["memory_type","memory_key","memory_content"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','create_user_memory'),'[]'::jsonb,'active',1,30),
+$tool$,'user_memory',ARRAY['用户记忆','保存','记住','记录','创建']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型，例如 profile、preference、learning_style、decision","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键，同一用户同一类型必须唯一","minLength":1,"maxLength":128},"memory_content":{"type":"object","description":"记忆正文，必须是非空 JSON 对象","minProperties":1},"importance":{"type":"integer","description":"记忆重要程度，1:最低，5:最高","minimum":1,"maximum":5,"default":3}},"required":["memory_type","memory_key","memory_content"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','create_user_memory'),'[]'::jsonb,'active',1,30),
 (gen_random_uuid(),'get_user_memory',$tool$
 工具职责：
 查询当前用户指定业务键对应的有效长期记忆。
@@ -188,5 +188,5 @@ success=true、found=true 表示成功找到记忆。
 success=true、found=false 表示没有找到有效记忆。
 success=false 表示查询执行失败。
 未找到记忆时，data 字段可能不会出现在返回 JSON 中。
-$tool$,'user_memory',ARRAY['用户记忆','查询记忆','读取记忆']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键","minLength":1,"maxLength":128}},"required":["memory_type","memory_key"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','get_user_memory'),'[]'::jsonb,'active',1,30)
+$tool$,'user_memory',ARRAY['用户记忆','查询','读取','查看','获取']::text[],jsonb_build_object('$schema','https://json-schema.org/draft/2020-12/schema') || '{"type":"object","properties":{"memory_type":{"type":"string","description":"记忆类型","minLength":1,"maxLength":32},"memory_key":{"type":"string","description":"记忆业务键","minLength":1,"maxLength":128}},"required":["memory_type","memory_key"],"additionalProperties":false}'::jsonb,'internal',jsonb_build_object('handler_key','get_user_memory'),'[]'::jsonb,'active',1,30)
 ON CONFLICT (name) DO NOTHING;
