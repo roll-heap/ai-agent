@@ -63,6 +63,20 @@
 - **Checkpointer 事务隔离**：LangGraph Checkpointer 使用独立 psycopg `AsyncConnectionPool`，连接配置 `autocommit=True`，不属于 SQLAlchemy 请求级业务事务。因此，业务数据与 Outbox 事件可以共享 PostgreSQL 原子事务，但业务数据与 LangGraph Checkpoint 不具备跨连接原子提交保证；不能将请求级数据库事务描述为覆盖 Agent State / Checkpoint。跨事务失败窗口及恢复 / 幂等策略仍需专项设计和验证。
 - **验证边界**：现有 `test_conversation_repository.py` 覆盖 Conversation Repository 的基础写入、查询、约束和事务回滚清理；未发现针对记忆数据与 Outbox 原子提交 / 回滚、Outbox 重复事件、并发版本更新、长事务连接占用或 Checkpointer 与业务事务故障窗口的专项测试。当前事务结论以源码静态审查及既有用户验证记录为准。
 
+**数据库 DDL 与 ORM 静态一致性核对**
+
+- **核对范围**：静态对照 `sql/001` 至 `sql/008` 的建表语句、列类型 / 长度 / 可空性 / 默认值、主键、唯一约束、检查约束、索引及更新时间触发器，并检查对应 SQLAlchemy ORM 模型和 `Base.metadata` 命名约定。该核对不执行 SQL、不连接数据库，也不等同于数据库实际结构比对。
+- **字段定义**：已检查的表字段在 SQL 与 ORM 中整体匹配，包括 UUID、字符串长度、数值精度、JSONB、数组、时间戳、可空性及服务端默认值。未发现足以据此认定列类型或长度存在普遍性偏差的问题。
+- **明确的 ORM 类型标注问题**：`LearningPlan.user_id` 标注为 `Mapped[UUID]`，但映射列为 `String(128)`，SQL DDL 也是 `VARCHAR(128)`。数据库列定义一致，Python 类型标注不一致；当前仅记录，不在文档审查中直接修改业务源码。
+- **缺失的 ORM 检查约束**：`lc_conversation_summary_versions` 的 SQL DDL 对 `covered_checkpoint_id`、`model_name`、`prompt_version` 分别有非空白 CHECK 约束，但 `ConversationSummaryVersion` ORM 未声明这三项约束。若仅依赖 ORM 元数据建表或做 ORM 层结构对照，这三项规则不会从该模型定义中体现；当前 SQL DDL 仍包含约束。
+- **约束与索引命名差异**：`Base` 使用统一命名约定，部分早期 SQL 文件（001～003）使用不带 `lc_` 表名前缀的历史约束 / 索引名称；对应 ORM 元数据按命名约定生成的名称不同。该差异不代表约束语义不同，但会影响按名称进行的结构比对及后续迁移管理。其他显式命名约束也需以数据库实际名称为准，不能仅凭 ORM 代码推断现存数据库名称。
+- **索引定义差异**：`ConversationSummaryVersion.summary_id` 在 ORM 中声明了单列索引；SQL 004 未创建该独立索引，但已有 `(summary_id, version)` 唯一约束索引覆盖其前导列。若使用 ORM 元数据另行建表，可能额外产生冗余索引；当前可执行 DDL 未包含该独立索引。
+- **更新时间机制**：SQL 001～008 对带有 `updated_at` 的主表配置了数据库触发器，调用公共 `update_updated_at()`；工具表另有版本递增触发器。ORM 字段主要声明 `server_default`，未声明统一的 ORM `onupdate`。当前更新时间依赖数据库触发器，不应将 ORM 的 `server_default` 误解为更新时自动刷新。
+- **关联完整性**：检查到的 ORM 关联字段使用普通 UUID / 字符串列，没有实际声明 SQLAlchemy `ForeignKey` 或 `relationship`；与工程约定的 Service / Repository 显式校验关联一致。学习计划模型中未使用的 `ForeignKey`、`relationship` import 不构成实际关联映射。
+- **DDL 注释规范**：SQL 001～003 的表定义未包含中文 `COMMENT ON TABLE` / `COMMENT ON COLUMN`；SQL 004～008 已有对应注释。该现状与当前 `PROJECT_CONTEXT.md` 的新表注释规范不一致，旧 DDL 尚未补齐。
+- **注释与触发器描述差异**：SQL 004～007 部分 `updated_at` 字段注释仍描述为由业务层或 Worker 维护，但同一 DDL 已配置数据库更新时间触发器；应以触发器实际行为为准，字段注释措辞存在过时或不准确之处。
+- **实现与验证边界**：以上均为源码 / DDL 静态核对结果。未执行 SQL 001～008，未查询实际数据库目录（如 `information_schema` / `pg_catalog`），未运行 ORM `metadata.create_all`，也未验证线上或本地数据库实际约束、索引和触发器状态。因此不能据此宣称 ORM 与已部署数据库完全一致。
+
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
