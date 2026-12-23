@@ -324,6 +324,18 @@ PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知�
 
 第一阶段先实现基础 Dense Retrieval 和来源追溯。关键词检索、混合检索、RRF 和 Cross-Encoder Reranking 根据实际质量和性能评估后决定，不作为当前前置要求。Agentic RAG、RAPTOR、GraphRAG 不属于当前实施前置范围。
 
+## 0. 文档属性与验收边界
+
+- **文档类型**：目标技术设计，定义 PostgreSQL、Outbox、Worker、Embedding 与 Qdrant 的协作规则。
+- **权威边界**：PostgreSQL 保存业务权威数据；Qdrant 只保存可重建索引；当前实现状态以[实施状态](../implementation/IMPLEMENTATION_STATUS.md)为准。
+- **设计验收条件**：
+  1. 业务数据与 Outbox 事件在同一 PostgreSQL 事务提交或回滚。
+  2. Worker 具备并发安全的事件领取、租约、重试、失败处置和可恢复状态迁移。
+  3. 重复投递、乱序事件和旧版本事件不会覆盖较新索引状态。
+  4. 删除、归档、过期和权限变化能够阻止无效数据进入检索结果；检索命中后回查 PostgreSQL。
+  5. 支持从 PostgreSQL 权威数据重建 Qdrant 索引，并通过集成测试验证故障恢复与最终一致性。
+- **变更维护**：可执行 DDL 只维护在 `sql/`；架构决策维护在 ADR；实际实现与验证只维护在实施状态文档。
+
 ## 6. DDL 文件与部署约定
 
 - 九张上下文管理及向量索引相关表的完整 PostgreSQL DDL 统一保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
