@@ -89,7 +89,7 @@
 
 - 业务数据与 Outbox 事件必须在同一 PostgreSQL 事务中写入。
 - API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动，独立管理资源生命周期。
-- Worker 的事件领取、租约、重试、版本顺序和外部索引一致性规则以 [向量索引设计](docs/technical-design.md#向量索引与同步架构) 与 [ADR-008](docs/adr/ADR-008-transactional-outbox.md) 为准。
+- Worker 的事件领取、租约、重试、版本顺序和外部索引一致性规则以 [向量索引设计](docs/technical-design.md#向量索引与同步架构) 与 [ADR-008](docs/architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker) 为准。
 - 不引入 Celery、Kafka 或 Redis 作为消息中间件。
 
 ## 5. 工程协作约束
