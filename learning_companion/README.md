@@ -14,7 +14,7 @@ AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资
 - [系统架构](docs/architecture/system-architecture.md)：总体业务架构、Agent 架构和领域模型。
 - [企业级能力总规划](docs/architecture/enterprise-capabilities.md)：企业级能力全景、建设阶段、依赖关系和验收目标。
 - [专题设计](docs/README.md#专题设计)：上下文管理、向量索引、工具管理与渐进式披露。
-- [架构决策记录](docs/adr/README.md)：已确认的 ADR-001～ADR-008、ADR-010～ADR-011。
+- [架构决策记录](docs/adr/README.md)：ADR-001～ADR-008、ADR-010～ADR-011 的决策背景、方案与历史记录。
 - [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md)：实际实现范围与用户验证结果。
 - 仓库根目录 [AGENTS.md](../AGENTS.md)：全仓库协作规范。
 
