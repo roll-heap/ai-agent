@@ -17,11 +17,11 @@
 | 工程边界、协作约束、技术基线 | 本文 |
 | 产品定位、用户需求、业务领域 | [产品需求](docs/product/product-requirements.md) |
 | 总体分层、Agent/Service 边界、领域模型 | [系统架构](docs/architecture/system-architecture.md) |
-| 企业级能力全景、建设阶段和验收目标 | [企业级能力总规划](docs/architecture/enterprise-capabilities.md) |
-| 上下文管理设计 | [上下文管理](docs/design/context-management.md) |
-| 向量检索与索引同步设计 | [向量索引](docs/design/vector-indexing.md) |
-| 工具动态管理与渐进式披露设计 | [工具管理与渐进式披露](docs/design/tool-management-and-progressive-disclosure.md) |
-| 架构决策记录及其历史 | [架构决策记录](docs/adr/README.md) |
+| 系统总体架构与企业级能力规划 | [系统架构](docs/architecture/system-architecture.md) |
+| 技术专题设计 | [技术专题设计](docs/technical-design.md) |
+
+
+| 架构决策记录及其历史 | [架构决策记录](docs/architecture-decisions.md) |
 | 实际实现、提交与验证状态 | [实施状态](docs/implementation/IMPLEMENTATION_STATUS.md) |
 | 文档职责、结构和维护规则 | [文档规范](docs/standards/documentation-standards.md) |
 | 文档总导航 | [docs/README.md](docs/README.md) |
@@ -89,7 +89,7 @@
 
 - 业务数据与 Outbox 事件必须在同一 PostgreSQL 事务中写入。
 - API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动，独立管理资源生命周期。
-- Worker 的事件领取、租约、重试、版本顺序和外部索引一致性规则以 [向量索引设计](docs/design/vector-indexing.md) 与 [ADR-008](docs/adr/ADR-008-transactional-outbox.md) 为准。
+- Worker 的事件领取、租约、重试、版本顺序和外部索引一致性规则以 [向量索引设计](docs/technical-design.md#向量索引与同步架构) 与 [ADR-008](docs/adr/ADR-008-transactional-outbox.md) 为准。
 - 不引入 Celery、Kafka 或 Redis 作为消息中间件。
 
 ## 5. 工程协作约束
