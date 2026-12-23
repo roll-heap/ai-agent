@@ -114,10 +114,10 @@
 
 **6. 增量摘要游标与原始消息追溯**
 
-已结合当前工程源码确认以下设计：
+以下内容是上下文管理必须遵循的设计约束：
 
-- 当前工程使用 `langgraph-checkpoint-postgres` 的 `AsyncPostgresSaver`，并将其作为 Graph Checkpointer；`TutorState.messages` 使用 LangGraph 的 `add_messages` reducer。
-- 业务会话模型 `lc_conversations` 同时具有 `id UUID` 和 `thread_id UUID`，二者是不同字段。摘要表 `conversation_id UUID` 关联 `lc_conversations.id`；读取 Checkpointer 原始 State 时，先查询业务会话记录，再使用其 `thread_id`。不得混用业务 Conversation ID 与 LangGraph Thread ID。
+- Graph Checkpointer 使用 LangGraph PostgreSQL Checkpointer；消息 State 采用追加/按消息 ID 更新的语义，增量摘要必须识别消息内容变化。
+- 业务 Conversation ID 与 LangGraph Thread ID 是不同标识。摘要通过业务 Conversation ID 定位，再由会话记录取得 Thread ID 读取 Checkpointer；不得混用两种标识。
 - `covered_checkpoint_id` 记录生成该摘要版本时实际采用的 Checkpoint 快照标识。它用于定位摘要处理基准快照，不代表单条消息 ID，也不应解释为完整消息列表。
 - 增量摘要以“上次摘要基准快照”和“本次待处理的当前快照”之间的消息 State 差异为处理依据。比较时不能只比较消息数量或消息 ID：`add_messages` 允许相同 ID 的消息被更新，因此还要识别同一消息 ID 对应内容的变化。
 - 不在摘要版本表中保存完整消息 ID 列表，也不额外增加 `covered_message_id` 字段。保留 `covered_message_count` 作为辅助校验信息，不将其作为增量游标。
@@ -128,45 +128,18 @@
 
 摘要 Service 使用请求级 `AsyncSession`，Repository 通过 `flush()` 写入，不自行提交事务；Checkpointer 使用独立连接池，与业务 ORM 事务不构成同一个原子事务。二者是不同持久化边界，不应假设摘要写入与 Checkpoint 更新天然原子一致。摘要自动调用的启用状态及实际验证情况统一见实施状态文档。
 
-实现调用链：
-```text
-Chat API
-   │
-   ▼
-LangGraph Agent 执行并读取最新 State
-   │
-   ▼
-ConversationSummaryService.summarize()
-   ├─ 校验 Conversation 与用户归属
-   ├─ 读取最新 Checkpoint
-   ├─ 读取当前摘要及历史基准 Checkpoint
-   ├─ 识别消息变化并生成全量/增量摘要
-   ├─ 锁定 Conversation 和摘要主记录，检查版本指针
-   ├─ 创建不可变摘要版本
-   └─ 更新当前摘要版本指针
-```
+**持久化与事务边界**
 
-事务边界说明：摘要 Service 使用请求级 `AsyncSession`，Repository 通过 `flush()` 写入，不自行提交事务；Checkpointer 使用独立连接池，与业务 ORM 事务不构成同一个原子事务。当前阶段暂不引入 Savepoint 或独立事务隔离方案。历史接入期间，Chat API 捕获摘要异常仅表示异常不会在该调用点继续向外传播，不代表数据库事务失败状态一定不会影响请求最终提交；当前自动摘要调用已暂时注释。
-
-上述实现状态不代表摘要功能已经通过运行验证。
+摘要数据通过业务 PostgreSQL 事务持久化；Checkpointer 使用独立连接管理，与业务 ORM 事务不构成同一个原子事务。摘要版本写入与 Checkpoint 更新之间不具备跨存储原子性，设计必须保留失败检测、旧版本保护和后续校准能力。具体代码实现、启用状态及验证证据统一见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 
 ### 2.3 用户长期记忆
 
-统一由 User Memory Service 管理，包含：
-- 用户稳定背景、技术能力与知识水平；
-- 学习偏好、长期目标和经验证的学习特点；
-- 用户明确表达或确认的重要决策；
-- 其他经业务场景确认需要跨会话保留的信息。
+用户长期记忆用于跨会话保留稳定背景、学习偏好、长期目标和经用户明确表达或确认的重要信息。记忆必须区分来源与可信度，不能将模型推断直接升级为用户事实。
 
-生命周期要求：
-- 记录记忆类型、业务键、内容、来源、置信度/确认状态、创建与更新时间、版本和有效状态。
-- 用户明确表达或确认的信息优先；模型推断不能直接作为用户事实。
-- 记忆主表统一管理整条记忆的生命周期状态；版本表只追加完整、不可变的历史内容，不设置状态字段。主表的 `current_version`、`current_version_id` 指向当前版本，旧版本自然成为历史版本，不标记为 `superseded`。
-- 同一用户、同一记忆类型和同一业务键唯一：`UNIQUE (user_id, memory_type, memory_key)`。
-- 检索只允许注入主表状态为 `active` 且当前有效的版本。
-- PostgreSQL 保存权威正文和元数据；Qdrant 用于语义召回。召回后必须回查 PostgreSQL，校验用户归属、有效状态、版本和来源。
-- 重要决策作为长期记忆的一种类型管理，不另建独立向量 Collection。
+上下文注入只允许使用当前用户归属正确、生命周期状态有效、未过期且指向当前版本的记忆。PostgreSQL 保存记忆正文和权威元数据，Qdrant 只负责语义召回；召回结果必须回查 PostgreSQL 完成归属、状态、版本和来源校验。
+
+记忆数据模型、版本管理、生命周期和索引映射统一见[向量索引与同步架构](vector-indexing.md)，本节不重复维护字段级模型。
 
 ### 2.4 知识上下文
 
