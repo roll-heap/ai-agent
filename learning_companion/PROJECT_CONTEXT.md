@@ -85,9 +85,9 @@
 - **向量索引同步**：需要向量化的记忆和知识 Chunk 通过 PostgreSQL Transactional Outbox 与独立 Worker 同步；摘要不向量化。
 - **Agent 范围**：当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
 - **设计与数据库状态**：上下文总体架构和数据模型已确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认数据库结构验证通过。
-- **会话摘要实现状态**：摘要主表和历史版本表 ORM、Repository、ConversationSummaryService 已实现；Chat API 已接入摘要生成调用。Service 支持首次全量摘要、增量摘要、消息变化识别、历史 Checkpoint 基准读取、版本追加、当前版本指针推进及并发冲突检测。
+- **会话摘要实现状态**：摘要主表和历史版本表 ORM、Repository、ConversationSummaryService 已实现；Chat API 曾接入摘要生成调用，但当前自动摘要调用已暂时注释。Service 支持首次全量摘要、增量摘要、消息变化识别、历史 Checkpoint 基准读取、版本追加、当前版本指针推进及并发冲突检测。
 - **其他上下文能力状态**：用户长期记忆基础模型、Service 及 8 个管理工具已有代码；Qdrant、Embedding、知识上下文、Context Builder、Token Budget Manager 和 Outbox Worker 尚未实现。
-- **验证状态**：以上实现状态仅表示对应代码已存在，不代表 Chat API、摘要生成及异常场景已经通过运行验证。不得将数据库结构就绪或代码存在描述为功能已验证。
+- **验证状态**：以上实现状态仅表示对应代码存在或保留了历史验证记录，不代表当前自动摘要调用处于启用状态，也不代表所有异常场景均已通过运行验证。不得将数据库结构就绪或代码存在描述为功能已验证。
 - **文档依据**：[上下文管理架构](docs/architecture/context-management.md)、[向量索引](docs/architecture/vector-indexing.md)、[ADR-008](docs/adr/ADR-008-transactional-outbox.md)、[ADR-010](docs/adr/ADR-010-qdrant.md)、[ADR-011](docs/adr/ADR-011-context-management-principles.md)。
 
 
