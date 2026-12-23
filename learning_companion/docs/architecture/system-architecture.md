@@ -104,7 +104,7 @@ LearningTutorAgent
 
 第一阶段不引入 Multi-Agent，也不另行实现平行的自定义 Agent Loop。LangGraph 的图结构、State 定义、节点与边、Checkpointer 和持久化策略在具体功能设计阶段确定。六个业务领域仍然是 Service 边界，不拆分为六个 Agent。
 
-**上下文管理：** Agent Runtime 在每次 LLM 调用前准备与当前任务相关的上下文，协调会话状态、摘要、长期记忆、知识检索、业务事实和任务状态，并控制模型输入预算。上下文分类、数据权威、检索流程、权限校验及裁剪规则统一见 [上下文管理架构](../design/context-management.md)。
+**上下文管理：** Agent Runtime 在每次 LLM 调用前准备与当前任务相关的上下文，协调会话状态、摘要、长期记忆、知识检索、业务事实和任务状态，并控制模型输入预算。上下文分类、数据权威、检索流程、权限校验及裁剪规则统一见 [上下文管理架构](../technical-design.md#上下文管理架构)。
 
 ### 2.2 领域 Service 与候选工具
 
@@ -162,7 +162,7 @@ LearningTutorAgent
 
 项目语言、框架、基础设施及其技术基线统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)，本节不重复维护技术选型清单。
 
-LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和持久化边界；HTTP 请求事务及非 HTTP 入口的事务生命周期统一遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。专题实现约束见对应设计文档，架构决策及其状态见 [ADR 索引](../adr/README.md)。
+LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和持久化边界；HTTP 请求事务及非 HTTP 入口的事务生命周期统一遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。专题实现约束见对应设计文档，架构决策及其状态见 [ADR 索引](../architecture-decisions.md)。
 
 
 ---
@@ -193,8 +193,8 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 | 能力层 | 主要职责 | 详细依据 |
 |---|---|---|
 | 产品业务能力 | 学习管理、知识管理、深度阅读、教学互动、实践指导、学习记忆 | [产品需求](../product/product-requirements.md) |
-| Agent Runtime | 意图识别、任务规划、上下文管理、工具调度、执行控制、会话恢复 | [系统架构](system-architecture.md#系统总体架构)、[上下文管理](../design/context-management.md) |
-| 知识与记忆基础设施 | 文档资产、解析切分、知识检索、长期记忆、学习记录、向量索引 | [上下文管理](../design/context-management.md)、[向量索引](../design/vector-indexing.md) |
+| Agent Runtime | 意图识别、任务规划、上下文管理、工具调度、执行控制、会话恢复 | [系统架构](system-architecture.md#系统总体架构)、[上下文管理](../technical-design.md#上下文管理架构) |
+| 知识与记忆基础设施 | 文档资产、解析切分、知识检索、长期记忆、学习记录、向量索引 | [上下文管理](../technical-design.md#上下文管理架构)、[向量索引](../technical-design.md#向量索引与同步架构) |
 | 企业级平台基础能力 | 身份认证、授权隔离、文件存储、异步任务、事务一致性、可靠性 | 本文第 5 节 |
 | 质量与安全治理 | 测试评估、可观测性、安全隐私、审计、备份恢复 | 本文第 6、7 节 |
 | 交付与运维能力 | API 契约、配置管理、部署、容量、性能、升级和故障处理 | 本文第 8 节 |
@@ -221,7 +221,7 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 
 上下文管理是贯穿每次 LLM 调用的 Agent Runtime 基础能力，负责按当前任务组织必要信息，并控制模型输入预算。其设计覆盖会话状态、摘要、用户长期记忆、知识资料、业务事实和当前任务状态，同时要求检索结果在进入模型前完成权限与来源校验。
 
-上下文分类、数据权威、Context Builder 流程、检索协调和 Token 裁剪规则统一维护在 [上下文管理架构](../design/context-management.md)，本文不重复维护具体实现机制。
+上下文分类、数据权威、Context Builder 流程、检索协调和 Token 裁剪规则统一维护在 [上下文管理架构](../technical-design.md#上下文管理架构)，本文不重复维护具体实现机制。
 
 ### 4.3 工具治理
 
@@ -266,7 +266,7 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 ### 5.4 异步任务与可靠性
 
 - 将耗时或可重试任务与同步 API 请求解耦，例如文档解析、Embedding、向量索引同步和批量复核。
-- 向量索引同步采用 PostgreSQL Transactional Outbox + 独立 Worker；事件模型、处理顺序、租约、重试、幂等和恢复规则统一见 [向量索引设计](../design/vector-indexing.md) 与 [ADR-008](../adr/ADR-008-transactional-outbox.md)。
+- 向量索引同步采用 PostgreSQL Transactional Outbox + 独立 Worker；事件模型、处理顺序、租约、重试、幂等和恢复规则统一见 [向量索引设计](../technical-design.md#向量索引与同步架构) 与 [ADR-008](../architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)。
 - 长时间任务的用户可见进度、取消、恢复和超时策略需结合实际任务设计。
 
 ### 5.5 API 与集成边界
@@ -428,7 +428,7 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 
 ### 10.1 架构决策索引
 
-架构决策的背景、方案、理由和约束统一记录在 [ADR 索引](../adr/README.md)；各项决策的确认状态以对应 ADR 的明确记录为准。工程技术基线、数据关联、身份边界和事务约束统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。本文不重复维护决策清单，避免与 ADR 和项目上下文出现多个事实来源。
+架构决策的背景、方案、理由和约束统一记录在 [ADR 索引](../architecture-decisions.md)；各项决策的确认状态以对应 ADR 的明确记录为准。工程技术基线、数据关联、身份边界和事务约束统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)。本文不重复维护决策清单，避免与 ADR 和项目上下文出现多个事实来源。
 
 ### 10.2 待评估而非既定选型
 
@@ -450,10 +450,10 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 | 本文：企业级能力总规划 | 企业级能力全景、建设阶段、依赖关系和验收目标 |
 | [产品需求](../product/product-requirements.md) | 产品定位、用户场景、六大业务领域和业务行为 |
 | [系统架构](system-architecture.md#系统总体架构) | 系统分层、Agent/Service 边界、技术职责与总体架构 |
-| [上下文管理](../design/context-management.md) | 上下文分类、上下文构建、Token 预算和数据权威 |
-| [向量索引](../design/vector-indexing.md) | Qdrant、Embedding、索引同步、Outbox 和 Worker 设计 |
-| [工具管理与渐进式披露](../design/tool-management-and-progressive-disclosure.md) | 工具目录、检索披露、Dispatcher、Executor 和 LangGraph 接入设计 |
-| [ADR](../adr/README.md) | 已确认且需要保留的架构决策 |
+| [上下文管理](../technical-design.md#上下文管理架构) | 上下文分类、上下文构建、Token 预算和数据权威 |
+| [向量索引](../technical-design.md#向量索引与同步架构) | Qdrant、Embedding、索引同步、Outbox 和 Worker 设计 |
+| [工具管理与渐进式披露](../technical-design.md#工具管理与渐进式披露) | 工具目录、检索披露、Dispatcher、Executor 和 LangGraph 接入设计 |
+| [ADR](../architecture-decisions.md) | 已确认且需要保留的架构决策 |
 | [文档规范](../standards/documentation-standards.md) | 文档职责、状态口径和维护规则 |
 | [实施状态](../implementation/IMPLEMENTATION_STATUS.md) | 真实代码实现、提交和用户验证状态 |
 | [PROJECT_CONTEXT](../../PROJECT_CONTEXT.md) | 工程边界、必须遵守的约束、技术基线和文档导航 |
