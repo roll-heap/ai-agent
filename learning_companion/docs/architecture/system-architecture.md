@@ -141,17 +141,8 @@ LearningTutorAgent
 
 企业级能力全景、建设阶段、依赖关系和验收目标统一维护在 [企业级能力总规划](enterprise-capabilities.md)。本文件只维护系统分层、Agent/Service 边界、领域模型和总体技术架构，不重复维护企业级能力清单、版本路线图或跨领域验收计划。
 
-## 5. 已确认的技术职责
+## 5. 技术职责与工程约束
 
-| 技术 | 在本项目中的职责 |
-|---|---|
-| Python 3.14 | 项目开发语言与运行环境 |
-| FastAPI | HTTP API 与应用生命周期管理 |
-| LangChain | 模型接入、Prompt、Tool、Retriever 和 RAG 组件 |
-| LangGraph | Agent 工作流执行、状态流转和工具调用编排 |
-| Ollama | 本地模型服务首选方案 |
-| PostgreSQL | 关系型业务数据与图状态持久化基础设施 |
-| SQLAlchemy 2.0 Async ORM | 业务数据访问与异步 ORM |
-| psycopg 3 | PostgreSQL 异步驱动 |
+项目语言、框架、基础设施及其技术基线统一维护在 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)，本节不重复维护技术选型清单。
 
-LangGraph Checkpointer 与业务 ORM 数据访问采用各自的连接管理方式。HTTP 请求级业务事务由 FastAPI 数据库依赖统一管理；Service / Repository 不自行提交或回滚事务。其他已确认的技术决策和待评估事项见 [企业级能力总规划](enterprise-capabilities.md) 与对应 ADR。
+在总体架构层面，LangGraph Checkpointer 与业务 ORM 数据访问采用各自的连接管理方式；HTTP 请求级业务事务由 FastAPI 数据库依赖统一管理，Service / Repository 不自行提交或回滚事务。专题实现约束见对应设计文档，架构决策及其状态见 [ADR 索引](../adr/README.md)。
