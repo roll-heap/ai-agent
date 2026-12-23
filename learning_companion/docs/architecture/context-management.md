@@ -1,6 +1,6 @@
 # 上下文管理架构
 
-> **设计与数据库状态：总体架构与数据模型设计已由用户确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现，Chat API 已接入摘要生成调用；其他上下文管理能力仍处于设计或待实现阶段。代码存在不代表功能已经通过运行验证。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
+> **设计与数据库状态：总体架构与数据模型设计已由用户确认；九张 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现，Chat API 曾接入摘要生成调用；当前自动摘要调用已暂时注释；其他上下文管理能力仍处于设计或待实现阶段。代码存在不代表功能已经通过运行验证。** 本文是当前上下文管理设计的唯一有效专题文档。此前作废的上下文设计不再保留为实施依据。
 
 ## 1. 设计目标与原则
 
@@ -130,7 +130,7 @@
 - 已实现摘要主表与不可变历史版本表 ORM。
 - 已实现摘要 Repository，包括摘要读取、当前版本读取、行锁、版本创建和当前版本指针更新。
 - 已实现 ConversationSummaryService，支持首次全量摘要、增量摘要、消息新增/更新/删除差异识别、历史 Checkpoint 基准读取、全量校准路径、摘要版本追加及并发冲突检测。
-- Chat API 已在 Agent 执行后调用摘要 Service，并捕获、记录摘要调用异常。
+- Chat API 曾在 Agent 执行后调用摘要 Service，并捕获、记录摘要调用异常；当前自动摘要调用已暂时注释，摘要模块代码仍保留。
 - 尚未实现定期全量校准调度；消息差异边界场景及异常场景尚未进行独立验证。自动化测试当前不在实施范围内。
 
 实现调用链：
@@ -151,7 +151,7 @@ ConversationSummaryService.summarize()
    └─ 更新当前摘要版本指针
 ```
 
-事务边界说明：摘要 Service 使用请求级 `AsyncSession`，Repository 通过 `flush()` 写入，不自行提交事务；Checkpointer 使用独立连接池，与业务 ORM 事务不构成同一个原子事务。当前阶段暂不引入 Savepoint 或独立事务隔离方案。Chat API 捕获摘要异常仅表示异常不会在该调用点继续向外传播，不代表数据库事务失败状态一定不会影响请求最终提交。
+事务边界说明：摘要 Service 使用请求级 `AsyncSession`，Repository 通过 `flush()` 写入，不自行提交事务；Checkpointer 使用独立连接池，与业务 ORM 事务不构成同一个原子事务。当前阶段暂不引入 Savepoint 或独立事务隔离方案。历史接入期间，Chat API 捕获摘要异常仅表示异常不会在该调用点继续向外传播，不代表数据库事务失败状态一定不会影响请求最终提交；当前自动摘要调用已暂时注释。
 
 上述实现状态不代表摘要功能已经通过运行验证。
 
@@ -316,4 +316,4 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
-所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。九张相关 PostgreSQL 表已创建并由用户确认数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现并接入 Chat API；用户长期记忆、知识上下文、Context Builder、Token Budget Manager、Qdrant、Embedding、索引同步及 Worker 等能力仍未实现。代码实现状态与运行验证状态必须分别记录。
+所有新建 PostgreSQL 表使用 `lc_` 前缀，表和字段均添加中文注释。九张相关 PostgreSQL 表已创建并由用户确认数据库结构验证通过。会话摘要模块的 ORM、Repository、Service 已实现；Chat API 曾接入摘要生成调用，但当前自动摘要调用已暂时注释。用户长期记忆基础模型、Repository、Service 及 8 个管理工具已有代码；用户长期记忆的 Qdrant 向量索引与语义检索、知识上下文、Context Builder、Token Budget Manager、Embedding 和 Outbox Worker 等能力仍未实现。代码实现状态与运行验证状态必须分别记录。
