@@ -38,7 +38,6 @@ V1 不包含：
 - 任意 Python 代码上传、动态导入或动态执行。
 - MCP Client、MCP 连接管理和 MCP 协议实现。
 - HTTP 执行器的完整实现。
-- 自动扫描、自动发现或自动注册 Handler。
 - 将工具定义或披露状态写入 LangGraph Checkpoint。
 
 ### 2.3 动态创建的能力边界
@@ -59,7 +58,8 @@ V1 的内部工具必须引用代码中已注册的 Handler。管理员可以通
 | Tool Execution Session | 保存单次 Graph invocation 内的披露状态 | 不作为长期记忆，不跨请求共享 |
 | Tool Dispatcher | 校验调用并路由到对应 Executor | 不实现具体业务能力 |
 | Tool Executor | 定义统一执行契约并承载具体执行方式 | 不决定模型应该选择哪个工具 |
-| Handler Registry | 将受控的 Handler 标识映射到代码实现 | 不允许任意模块路径动态导入 |
+| Handler Discovery | 启动时扫描固定 Handler 包，校验并实例化 Handler | 不读取数据库中的模块路径，不执行任意代码 |
+| Handler Registry | 将受控的 Handler 标识映射到 Handler 实例，底层复用基础设施 Registry | 不承载类扫描，不允许任意模块路径动态导入 |
 | LangGraph Adapter | 将固定模型工具入口接入 Search / Dispatcher，并转换消息和受控 State 更新 | 不承载领域业务逻辑 |
 
 工具定义、检索、调度和执行必须保持职责分离。
@@ -280,13 +280,16 @@ V1 实现 `InternalToolExecutor`，通过 `handler_key` 查找启动时注册的
 
 Handler 负责把工具参数转换为领域 Service 调用，不重复实现领域业务规则。Handler 不应直接依赖 LangChain 或 LangGraph；它接收明确的执行上下文和参数，返回明确的结果及受控状态更新。
 
-### 9.3 Handler Registry
+### 9.3 Handler Discovery 与 Registry
 
-V1 由开发者手动维护 Handler Registry。工具新增时：
+应用启动时自动发现并注册内部 Handler，不再维护手工导入和注册清单：
 
-- 如果已有 Handler，管理员通过 SQL 创建新的工具定义并引用该 Handler。
-- 如果没有对应能力，开发者先实现并注册 Handler，再通过 SQL 创建工具定义。
-- 禁止通过数据库中的任意模块路径或函数名执行动态导入。
+- `HandlerDiscovery` 通过基础设施 `ClassScanner` 扫描固定包 `learning_companion.tools.handlers`，只发现 `ToolHandler` 的具体实现类。
+- 每个 Handler 类显式声明唯一的 `handler_key`。发现流程校验注册键并创建应用级实例，再通过业务适配层 `HandlerRegistry` 注册。
+- `HandlerRegistry` 内部复用基础设施通用 `Registry`，额外负责 Handler 注册键格式及业务契约约束；`InternalToolExecutor` 继续通过 `handler_key` 获取实例并调用 `execute()`。
+- 新增内部 Handler 时，只需在固定包下新增实现类并声明 `handler_key`，无需修改集中注册代码；如需新增工具定义，仍通过 SQL 引用该键。
+- Handler 实例在应用生命周期内复用，不得在构造函数中持有请求级 `AsyncSession` 或用户上下文；请求级依赖通过 `HandlerContext` 传入。
+- 扫描范围固定在代码包内。数据库只保存 `handler_key`，不得保存模块路径、函数表达式或可执行代码。模块导入失败、注册键缺失/非法/重复或实例化失败时，应用启动失败，不允许带着不完整注册表继续运行。
 
 ### 9.4 未来执行器扩展
 
@@ -428,7 +431,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 方案阶段 | 确定数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 | 已确认 |
 | 第一阶段 | 创建 `lc_tools` 与定义审计表、将 8 个内置工具的完整模型侧 Docstring 内容写入初始化 SQL、核对参数 JSON Schema、增加 Tool ORM 模型并注册 | 代码已提交；SQL 静态核对完成；DDL 未执行；运行验证待全部阶段实施完成后统一进行 |
 | 第二阶段 | 实现只读 ToolRepository 和 ToolCatalog，建立数据库工具定义的统一读取入口 | 代码已提交；运行验证待全部阶段实施完成后统一进行 |
-| 第三阶段（进行中） | JSON Schema 校验、InternalToolExecutor、Handler Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 部分代码已提交，仍在实施；运行验证待全部阶段实施完成后统一进行 |
+| 第三阶段（进行中） | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 | 部分代码已提交；Handler 自动发现代码已提交，仍在实施；运行验证待全部阶段实施完成后统一进行 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 | 未实现，后续评估 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计完善 | 未实现，后续评估 |
 | 后续扩展 | 按实际需求接入 MCP Executor | 未实现，不纳入当前依赖 |
