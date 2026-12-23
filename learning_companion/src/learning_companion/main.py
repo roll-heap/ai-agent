@@ -82,7 +82,8 @@ async def lifespan(app: FastAPI):
 
         # ================== 创建模型 ==================
         app.state.chat_model = create_chat_model()
-        # ====== 工具基础设施 ======
+
+        # ================== 工具渐进式披露基础设施 ==================
         # 应用级Handler Registry
         handler_registry = create_handler_registry()
         # 应用级schema Validator
@@ -100,6 +101,7 @@ async def lifespan(app: FastAPI):
         app.state.tool_dispatcher = tool_dispatcher
         # 创建固定模型工具
         model_tools = create_model_tools(tool_search=tool_search, tool_dispatcher=tool_dispatcher)
+
         # ================== graph ==================
         app.state.tutor_graph = build_tutor_graph(app.state.chat_model, checkpointer, model_tools)
 
