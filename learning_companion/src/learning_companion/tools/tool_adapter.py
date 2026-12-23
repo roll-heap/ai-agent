@@ -18,11 +18,11 @@ from learning_companion.tools.search.tool_search import (
 )
 
 
-def _get_context(runtime: ToolRuntime) -> ToolContext:
+def _get_context(runtime: ToolRuntime[ToolContext]) -> ToolContext:
     return runtime.context
 
 
-def _build_handler_context(runtime: ToolRuntime,) -> HandlerContext:
+def _build_handler_context(runtime: ToolRuntime[ToolContext]) -> HandlerContext:
     context = _get_context(runtime)
     return HandlerContext(
         user_id=context["user_id"],
@@ -37,7 +37,7 @@ def _build_handler_context(runtime: ToolRuntime,) -> HandlerContext:
     )
 
 
-def _build_command(runtime: ToolRuntime, content: str, state_updates=(),) -> Command:
+def _build_command(runtime: ToolRuntime[ToolContext], content: str, state_updates=(),) -> Command:
     update = {
         "messages": [
             ToolMessage(
@@ -65,7 +65,7 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
 
     @tool("search_tools")
     @log
-    async def search_tools(query: str, runtime: ToolRuntime) -> str:
+    async def search_tools(query: str, runtime: ToolRuntime[ToolContext]) -> str:
         """
         根据当前用户任务搜索可用业务工具。
 
@@ -84,7 +84,7 @@ def create_model_tools(tool_search: ToolSearch, tool_dispatcher: ToolDispatcher)
 
     @tool("call_tool")
     @log
-    async def call_tool(name: str, arguments: dict[str, Any], runtime: ToolRuntime,):
+    async def call_tool(name: str, arguments: dict[str, Any], runtime: ToolRuntime[ToolContext]):
         """
         调用已经通过 search_tools 披露的业务工具。
 

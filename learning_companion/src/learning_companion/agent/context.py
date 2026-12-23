@@ -4,8 +4,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learning_companion.tools.catalog import ToolCatalog
-from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
-from learning_companion.tools.search.tool_search import ToolExecutionSession, ToolSearch
+from learning_companion.tools.search.tool_search import ToolExecutionSession
 
 
 class ToolContext(TypedDict):
