@@ -20,10 +20,10 @@
 
 ## 实施边界
 
-Outbox 表结构、字段、约束和索引详见 [向量索引与同步架构](../architecture/vector-indexing.md)；用户记忆、知识资产及文档数据模型亦在该文档中定义。设计确认不代表相关功能已经实现。
+Outbox 表结构、字段、约束和索引详见 [向量索引与同步架构](../design/vector-indexing.md)；用户记忆、知识资产及文档数据模型亦在该文档中定义。设计确认不代表相关功能已经实现。
 
 ## 关联文档
 
-- [向量索引与同步架构](../architecture/vector-indexing.md)
-- [上下文管理架构](../architecture/context-management.md)
+- [向量索引与同步架构](../design/vector-indexing.md)
+- [上下文管理架构](../design/context-management.md)
 - [ADR-010：Qdrant](ADR-010-qdrant.md)
