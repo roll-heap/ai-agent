@@ -16,7 +16,6 @@
 |---|---|
 | 工程边界、协作约束、技术基线 | 本文 |
 | 产品定位、用户需求、业务领域 | [产品需求](docs/product/product-requirements.md) |
-| 总体分层、Agent/Service 边界、领域模型 | [系统架构](docs/architecture/system-architecture.md) |
 | 系统总体架构与企业级能力规划 | [系统架构](docs/architecture/system-architecture.md) |
 | 技术专题设计 | [技术专题设计](docs/technical-design.md) |
 
