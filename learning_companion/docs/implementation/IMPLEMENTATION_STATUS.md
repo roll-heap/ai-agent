@@ -34,10 +34,10 @@
 - **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
 - **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
 - **待确认草案生命周期管理**：已实现并注册 `cancel_pending_learning_plan`。取消时将 State 中的 `pending_learning_plan` 置为 `None`，并通过当前 `tool_call_id` 返回工具消息；没有待确认草案时返回明确提示。该工具不访问业务数据库，不会删除已创建的学习计划。用户已通过实际对话验证取消草案后无法继续确认保存，且学习目标仍保留。
-- **用户长期记忆基础能力**：已实现 `UserMemory`、`UserMemoryVersion` 对应的数据模型及 `UserMemoryService`。Service 支持记忆创建、按用户和记忆 ID 查询、查询当前版本、查询历史版本、更新并追加版本、恢复历史版本、归档、逻辑删除，以及按业务键查询当前有效记忆。
+- **用户长期记忆基础能力**：已实现 `UserMemory`、`UserMemoryVersion` 对应的数据模型及 `UserMemoryService`。Service 支持记忆创建、按用户和记忆 ID 查询、查询当前版本、查询历史版本、更新并追加版本、恢复历史版本、归档、逻辑删除，以及按业务键查询当前有效记忆。归档操作当前只将主表状态更新为 `archived`，不会写入 Outbox 索引清理事件；由于 Qdrant 索引尚未实现，目前不存在已落地的向量清理流程，后续实现索引时必须保证归档记忆不会进入有效检索结果。
 - **用户长期记忆工具**：已实现并注册 8 个工具：`create_user_memory`、`get_user_memory`、`list_user_memories`、`update_user_memory`、`list_user_memory_versions`、`restore_user_memory_version`、`archive_user_memory`、`delete_user_memory`。`list_user_memories` 查询当前用户 `active` 且未过期的长期记忆，并通过 `current_version_id` 和 `current_version` 只返回每条记忆的当前版本；有效期由数据库当前时间判断。用户曾于 2026-12-23 通过实际对话调用该工具，返回 4 条记忆且模型最终回复与工具结果一致；该次调用发生在本次查询逻辑修正之前，不能作为过期过滤和当前版本过滤的验证证据，本次修正仍待用户运行验证。其他生命周期工具及边界、异常场景仍待统一验证。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆；更新、历史版本查询与恢复、归档和逻辑删除均通过对应 Handler 调用 UserMemoryService。
 - **用户长期记忆查询结果语义**：查询工具通过 `success` 和 `found` 区分查询执行状态与数据是否存在；`success=true、found=false` 表示查询成功但没有找到有效记忆，避免模型将无数据误认为工具执行失败。已在实际对话中观察到多条记忆查询及未找到结果的返回行为。
-- **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 Transactional Outbox 事件；逻辑删除时也会写入索引清理事件。事件生产代码已实现，但事件消费和向量索引处理尚未完成。
+- **用户长期记忆索引事件生产**：创建记忆及新版本时已写入对应的 `memory.index.upsert` Transactional Outbox 事件；逻辑删除时写入 `memory.index.delete` 事件。归档当前仅更新 PostgreSQL 主表状态，不产生索引清理事件。事件生产代码已实现，但事件消费、归档后的索引处理和向量索引处理尚未完成。
 
 
 ### 2.2 当前实现边界与未实现能力
