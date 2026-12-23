@@ -126,8 +126,6 @@
 
 **持久化与事务边界**
 
-**持久化与事务边界**
-
 摘要数据通过业务 PostgreSQL 事务持久化；Checkpointer 使用独立连接管理，与业务 ORM 事务不构成同一个原子事务。摘要版本写入与 Checkpoint 更新之间不具备跨存储原子性，设计必须保留失败检测、旧版本保护和后续校准能力。具体代码实现、启用状态及验证证据统一见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 
 
