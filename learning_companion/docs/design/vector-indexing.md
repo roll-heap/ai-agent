@@ -33,7 +33,7 @@
 - Payload 过滤用于缩小检索范围，不是唯一权限边界。
 - Qdrant 索引可以从 PostgreSQL 权威数据重建；索引缺失或损坏不能导致业务正文丢失。
 
-具体 Payload 字段、Point ID 规则和索引参数在数据模型与实现专题确定。
+Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体定义见本专题第 3 节及第 4 节。
 
 
 ### 3.1 用户长期记忆数据模型
@@ -119,7 +119,7 @@
 - PostgreSQL 是记忆正文、来源、状态和版本的权威来源；Qdrant 只负责语义召回。
 - 检索命中后必须回查 PostgreSQL 当前记录及当前版本，校验 `user_id`、`status`、版本、有效期和来源；不得直接将 Qdrant Payload 中的记忆正文作为可信事实注入模型。
 - 记忆创建、更新和删除所需的向量索引操作，通过 Transactional Outbox + 独立 Worker 同步；索引失败可重试、对账和重建。
-- 记忆 Point ID 规则为固定命名空间下 UUIDv5(`memory_id:version`)；删除记忆时，Worker 根据 PostgreSQL 保留的版本记录枚举并清理全部版本 Point。
+- 删除记忆时，Worker 根据 PostgreSQL 保留的版本记录枚举并清理全部版本 Point。
 
 **8. 数据库约束**
 
@@ -241,7 +241,7 @@
 | `aggregate_version` | INTEGER | 聚合版本；必须大于 0 |
 | `event_payload` | JSONB | 事件所需定位信息，不复制业务正文 |
 | `status` | VARCHAR(20) | `pending`、`processing`、`completed`、`failed`、`superseded` |
-| `attempt_count` | INTEGER | 已尝试次数，默认 0，不得小于 0 |
+| `attempt_count` | INTEGER | 已尝试次数，默认 0，取值范围为 0～8 |
 | `available_at` | TIMESTAMPTZ | 最早可领取时间 |
 | `locked_until` | TIMESTAMPTZ | 可空；当前处理租约截止时间 |
 | `lease_token` | UUID | 可空；本次处理权令牌 |
