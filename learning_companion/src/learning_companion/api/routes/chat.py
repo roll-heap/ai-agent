@@ -58,7 +58,7 @@ async def chat(
     tool_repository = ToolRepository(session=session)
     tool_catalog = ToolCatalog(repository=tool_repository)
     # 每次Graph invocation都创建独立的披露会话
-    too_execution_session = ToolExecutionSession()
+    tool_execution_session = ToolExecutionSession()
     # ==================================================
     # 4. 构建 LangGraph 输入
     # ==================================================
@@ -78,7 +78,7 @@ async def chat(
         # 当前请求级工具目录
         "tool_catalog":tool_catalog,
         # 当前 invocation 独立的披露状态
-        "tool_execution_session":too_execution_session,
+        "tool_execution_session":tool_execution_session,
     }
     logger.info(f"开始调用模型：conversation_id:{chat_vo.conversation_id}, user_id:{chat_vo.user_id}")
     graph = request.app.state.tutor_graph
