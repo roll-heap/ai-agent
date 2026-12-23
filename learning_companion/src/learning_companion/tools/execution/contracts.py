@@ -1,7 +1,8 @@
 """工具相关契约"""
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol, Mapping
+from typing import Any, ClassVar, Literal, Mapping
 from uuid import UUID
 
 from learning_companion.tools.execution.context import HandlerContext
@@ -10,34 +11,47 @@ from learning_companion.tools.execution.context import HandlerContext
 @dataclass(frozen=True, slots=True)
 class StateUpdate:
     key: Literal["pending_learning_plan"]
-    value:Any = None
+    value: Any = None
 
 
 @dataclass(frozen=True, slots=True)
 class HandlerResult:
-    success:bool
-    data:Any = None
-    error:str|None = None
-    state_updates:tuple[StateUpdate, ...]=field(default_factory=tuple)
+    success: bool
+    data: Any = None
+    error: str | None = None
+    state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)
 
     @classmethod
-    def success(cls, data: Any=None, state_updates:tuple[StateUpdate] = ()) -> "HandlerResult":
+    def success(cls, data: Any = None, state_updates: tuple[StateUpdate, ...] = ()) -> "HandlerResult":
         return cls(success=True, data=data, state_updates=state_updates)
 
     @classmethod
-    def fail(cls, error:str) -> "HandlerResult":
+    def fail(cls, error: str) -> "HandlerResult":
         return cls(success=False, error=error)
 
-class ToolHandler(Protocol):
-    async def execute(self, *, arguments: Mapping[str, Any], context: HandlerContext) -> HandlerResult:
-        ...
+
+class ToolHandler(ABC):
+    """内部工具 Handler 抽象契约。"""
+
+    handler_key: ClassVar[str]
+
+    @abstractmethod
+    async def execute(
+        self,
+        *,
+        arguments: Mapping[str, Any],
+        context: HandlerContext,
+    ) -> HandlerResult:
+        """执行工具业务逻辑。"""
+        raise NotImplementedError
+
 
 @dataclass(frozen=True, slots=True)
 class ToolExecutionResult:
-    tool_id:UUID
-    tool_name:str
-    tool_version:int
-    success:bool
-    data:Any = None
-    error:str|None = None
-    state_updates:tuple[StateUpdate, ...] = field(default_factory=tuple)
+    tool_id: UUID
+    tool_name: str
+    tool_version: int
+    success: bool
+    data: Any = None
+    error: str | None = None
+    state_updates: tuple[StateUpdate, ...] = field(default_factory=tuple)
