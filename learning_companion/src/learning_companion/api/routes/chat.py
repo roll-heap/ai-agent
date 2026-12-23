@@ -17,6 +17,7 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str
+    # 暂时先通过api接口传递，后续接入用户系统进行token验证后确认用户id
     user_id: str
     conversation_id:UUID
 
@@ -31,10 +32,6 @@ async def chat(
     # ==================================================
     # 1. 获取当前用户会话
     # ==================================================
-
-    # 注意：这里暂时沿用当前项目 ChatRequest 的 user_id。
-    # 该值目前来自客户端，不能视为可信身份。
-    # 项目接入统一 Mock 身份依赖后，应替换为依赖注入得到的 user_id。
     logger.info(f"开始对话，conversation_id：{chat_vo.conversation_id},对话内容：{chat_vo.message}")
     # 根据会话ID和当前用户ID查询会话，校验会话归属
     conversation = await conversation_service.get_conversation(conversation_id=chat_vo.conversation_id, user_id=chat_vo.user_id)
