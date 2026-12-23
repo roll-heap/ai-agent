@@ -304,10 +304,10 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 
 ## 8. 实施边界与后续专题
 
-本架构已确认，但以下内容尚待细化设计和实现：
-- 知识资产及 Chunk 的数据模型、字段、约束和索引；
-- User Memory Service、Summary Manager、Knowledge Service 的接口契约；
-- Embedding Provider、Qdrant Collection 和 Outbox Worker 的部署与实现；
+本架构定义上下文分类和运行时约束。以下事项仍需结合对应专题和后续实施任务继续细化；实际实现与验证状态统一见 [实施状态](../implementation/IMPLEMENTATION_STATUS.md)：
+- 知识资产及 Chunk 的字段、约束、索引和生命周期细节，以向量索引专题为准；
+- User Memory Service、Summary Manager、Knowledge Service 的跨领域接口契约；
+- Embedding Provider、Qdrant Collection 和 Outbox Worker 的部署、运行及恢复策略；
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
