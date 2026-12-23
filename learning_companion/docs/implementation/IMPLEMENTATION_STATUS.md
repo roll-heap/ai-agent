@@ -44,8 +44,7 @@
 
 **身份认证与可信身份接入**
 
-- 用户系统、Token 验证及服务端统一身份依赖尚未接入；当前 Chat API 暂通过请求体接收 `user_id`，具体实现见 2.1。
-- 后续接入用户系统后，由服务端身份依赖解析并注入可信 `user_id`，再由业务层按用户身份执行数据归属校验。该项属于后续身份接入规划，不代表当前已实现认证能力。
+- 当前身份接入现状及后续扩展方向见 2.1“用户标识传递（阶段性实现）”；用户系统、Token 验证和服务端统一身份依赖尚未接入。
 
 **工具动态管理与渐进式披露**
 
@@ -53,7 +52,7 @@
 - 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、14 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但工具目录 DDL 尚未执行。
 - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
 - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口及现有 14 个工具的 Handler 迁移均已有代码并已提交。HandlerDiscovery 复用基础设施 `ClassScanner` 和 `Registry`；工具适配模块位于 `tools/tool_adapter.py`，并由应用启动入口装配。
-- **验证状态**：上述阶段的运行验证尚待统一进行；`list_user_memories` 曾完成一次端到端实际调用，但该次调用早于有效记忆查询逻辑修正，不代表本次过期过滤和当前版本过滤已验证，也不代表整个工具体系已验证。
+- **验证状态**：上述阶段的运行验证尚待统一进行；`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
 - **权限与审计边界**：14 个内置工具的 `required_permissions` 均为空；Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未完整实现。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
 - **已知检索问题**：Tool Search 当前使用 BM25 稀疏检索，存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
