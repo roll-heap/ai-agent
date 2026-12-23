@@ -1,4 +1,4 @@
-# ADR-003：采用 PostgreSQL + SQLAlchemy 2.0 Async ORM
+# ADR-003：采用 PostgreSQL + SQLAlchemy 2.x Async ORM
 
 ## 背景
 
