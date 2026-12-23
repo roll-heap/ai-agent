@@ -36,7 +36,7 @@
 > 本表是导航性摘要，不替代下面的源码事实和验证证据。若摘要与详细记录不一致，以核对后的详细记录为准，并应同步修正本表。
 
 
-> 本节是当前工程实现与验证状态的唯一集中记录。产品业务范围见 [产品需求](../product/product-requirements.md)，建设阶段和验收目标见 [企业级能力总规划](../architecture/enterprise-capabilities.md)；不得根据目标架构反推实现状态。
+> 本节是当前工程实现与验证状态的唯一集中记录。产品业务范围见 [产品需求](../product/product-requirements.md)，建设阶段和验收目标见 [企业级能力总规划](../architecture/system-architecture.md#企业级能力总规划)；不得根据目标架构反推实现状态。
 
 ### 2.1 已实现能力及验证情况
 
