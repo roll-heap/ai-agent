@@ -130,7 +130,7 @@
 - 恢复旧摘要时，不回退 `current_version`，而是创建一个新的版本，将选定历史版本的内容复制为新版本内容；可在后续模型/操作元数据中记录恢复来源。
 - 摘要仅作为会话历史压缩结果，不替代 Checkpointer 原始消息，也不作为业务事实权威来源。
 - 摘要不写入 Qdrant，不产生向量索引 Outbox 事件。
-- 两张表的字段与约束以对应 SQL DDL 为准；工程统一的表命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程约束。
+- 两张表的字段与约束以对应 SQL DDL 为准；工程统一的表命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程约束。
 
 **6. 增量摘要游标与原始消息追溯**
 
@@ -296,7 +296,7 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 - 检索策略、缓存生命周期、Token 预算参数和模型输入具体组装方式；
 - 安全、可观测性、质量评估和故障恢复测试。
 
-数据库表命名、中文注释和 DDL 存放规则统一见 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md)；具体数据库结构、应用代码和运行验证状态见 [实施状态](implementation/IMPLEMENTATION_STATUS.md)。
+数据库表命名、中文注释和 DDL 存放规则统一见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)；具体数据库结构、应用代码和运行验证状态见 [实施状态](implementation/IMPLEMENTATION_STATUS.md)。
 
 
 ---
@@ -658,11 +658,11 @@ Handler 不能返回任意 Graph State 字典，也不能直接修改 `messages`
 
 ## 11. 可信执行上下文
 
-工具运行时上下文必须由服务端装配，至少承载当前用户标识、业务会话标识、请求级数据库 Session、当前用户消息和 invocation 级披露状态。身份来源遵循 [项目上下文中的身份与数据隔离约束](../../PROJECT_CONTEXT.md#身份与数据隔离)：当前请求参数中的 `user_id` 是阶段性客户端输入，不是已认证身份；后续由统一身份依赖提供可信标识。业务 Handler 只能从运行时上下文读取用户身份，不得从模型工具参数读取。
+工具运行时上下文必须由服务端装配，至少承载当前用户标识、业务会话标识、请求级数据库 Session、当前用户消息和 invocation 级披露状态。身份来源遵循 [项目上下文中的身份与数据隔离约束](../PROJECT_CONTEXT.md#身份与数据隔离)：当前请求参数中的 `user_id` 是阶段性客户端输入，不是已认证身份；后续由统一身份依赖提供可信标识。业务 Handler 只能从运行时上下文读取用户身份，不得从模型工具参数读取。
 
 工具执行上下文建议在此基础上明确包含：
 
-- `user_id`：由服务端身份上下文提供；当前阶段性来源和后续可信身份接入边界见 [项目上下文](../../PROJECT_CONTEXT.md#身份与数据隔离)，模型不可指定。
+- `user_id`：由服务端身份上下文提供；当前阶段性来源和后续可信身份接入边界见 [项目上下文](../PROJECT_CONTEXT.md#身份与数据隔离)，模型不可指定。
 - `conversation_id`：当前业务会话 ID。
 - `request_id`：当前请求关联标识。
 - `tool_call_id`：当前模型工具调用标识。
@@ -898,7 +898,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 3. 在同一 PostgreSQL 事务中插入版本记录并更新主表当前版本指针、状态和更新时间。
 4. 通过 `WHERE current_version = expected_version` 实施乐观并发控制，并检查受影响行数；冲突时重新读取并处理，不允许静默覆盖。
 5. `current_version_id` 必须指向属于该 `memory_id` 的版本记录；由于不使用数据库外键，该关系由 Service 显式校验。主表 `current_version > 0`，版本表 `version > 0`，`confidence` 必须在 0～1 之间。
-6. 记忆主表与版本表更新必须处于同一个业务事务；事务生命周期遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的统一数据库事务约束。
+6. 记忆主表与版本表更新必须处于同一个业务事务；事务生命周期遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的统一数据库事务约束。
 
 **6. 记忆恢复、失效与彻底删除**
 
@@ -919,7 +919,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **8. 数据库约束**
 
-表命名、中文注释、关联字段及 ORM 约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范；本节仅补充记忆模型自身的字段与业务约束。
+表命名、中文注释、关联字段及 ORM 约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范；本节仅补充记忆模型自身的字段与业务约束。
 
 
 
@@ -1019,7 +1019,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - Chunk：唯一 `(document_version_id, chunk_index)`。
 - 第一阶段不额外建立全文检索、JSONB GIN 或正文索引；先采用 Qdrant Dense Retrieval，后续按实际查询与性能数据评估。
 
-四张表的命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范；本节维护知识资产模型自身的字段与业务约束。
+四张表的命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范；本节维护知识资产模型自身的字段与业务约束。
 
 
 
@@ -1054,7 +1054,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；`status != processing` 时三者必须全部为空。该组合通过 CHECK 约束保证。
 - Worker 完成、失败或释放任务时清理租约字段；租约过期后重新领取会生成新的 `lease_token`，旧 Worker 的状态更新必须因令牌不匹配而被拒绝。
 - 索引：`(status, available_at, created_at)`、`(aggregate_type, aggregate_id, aggregate_version)`、`(status, locked_until)`。
-- 表命名、中文注释及关联约束遵循 [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) 的工程规范。
+- 表命名、中文注释及关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范。
 
 事件约定：
 - 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `current_version + 1`，即当前记忆版本号加 1；记忆主表的 `current_version` 为非空字段。
