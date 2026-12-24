@@ -36,6 +36,7 @@ dependencies = [
     "rank-bm25==0.2.2",
     "alibabacloud-oss-v2==1.4.2",
     "aiohttp==3.14.5",
+    "docling==2.159.1",
 ]
 
 [project.optional-dependencies]
