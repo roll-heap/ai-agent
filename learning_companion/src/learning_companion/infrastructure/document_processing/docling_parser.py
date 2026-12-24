@@ -19,9 +19,13 @@ class DoclingParser:
     def __init__(self) -> None:
         """初始化docling转换器"""
         # PDF 使用专属 Pipeline 配置。
-        pdf_pipeline_options = PdfPipelineOptions(do_ocr=True, do_table_structure=True)
+        pdf_pipeline_options = PdfPipelineOptions(
+            do_ocr=False,               # 使用 PDF 自带文本层
+            do_table_structure=True     # 保留表格结构识别
+        )
         # 限制允许处理的文件格式，避免意外解析其他格式
         self.converter = DocumentConverter(
+            # Docling 没有单独定义 InputFormat.TXT 枚举，纯文本文件归入了 InputFormat.MD 格式处理
             allowed_formats=[InputFormat.PDF,InputFormat.DOC, InputFormat.DOCX, InputFormat.MD],
             format_options={InputFormat.PDF:PdfFormatOption(pipeline_options=pdf_pipeline_options)}
         )
@@ -126,7 +130,8 @@ class DoclingParser:
         """处理表格单元格中的特殊字符"""
         return str(value).replace("|","\\|").replace("\n"," ").strip()
 
-    def _obtain_source_locator(self, item:Any) -> dict[str, Any]|None:
+    @staticmethod
+    def _obtain_source_locator(item:Any) -> dict[str, Any]|None:
         """提取docling提供的原文定位信息"""
         locations = []
         for provenance in getattr(item, "prov", []):
