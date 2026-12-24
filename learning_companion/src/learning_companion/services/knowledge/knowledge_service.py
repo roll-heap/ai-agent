@@ -306,6 +306,8 @@ class KnowledgeService:
         asset = await self.asset_repository.lock_by_id_and_user_id(document.asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或不属于当前用户")
+        if asset.status == StatusEnum.DELETING.value:
+            raise ValueError("正在删除的知识资产不能归档")
         document = await self.document_repository.lock_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
