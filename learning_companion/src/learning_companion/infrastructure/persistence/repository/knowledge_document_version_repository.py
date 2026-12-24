@@ -94,27 +94,3 @@ class KnowledgeDocumentVersionRepository:
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
-
-    async def claim_for_processing(self, version_id, document_id, user_id: str,) -> KnowledgeDocumentVersion | None:
-        """
-        原子认领待处理文档版本。
-        只有 pending 或 failed 状态允许认领。
-        使用一条 UPDATE 语句完成状态检查与更新，
-        避免先查询再更新导致并发请求同时认领。
-        返回：
-            成功认领：返回更新后的版本对象。
-            已被认领或状态不允许：返回 None。
-        注意：
-            这里仅 flush 到当前事务，不 commit。
-        """
-        statement = (
-            update(KnowledgeDocumentVersion)
-            .where(KnowledgeDocumentVersion.id == version_id, KnowledgeDocumentVersion.document_id == document_id, KnowledgeDocumentVersion.processing_status.in_(["pending", "failed"]))
-            .values(processing_status="parsing", processing_error=None,)
-            .returning(KnowledgeDocumentVersion)
-        )
-        result = await self.session.execute(statement)
-        version = result.scalar_one_or_none()
-        if version is not None:
-            await self.session.flush()
-        return version

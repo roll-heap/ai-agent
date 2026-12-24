@@ -1,5 +1,5 @@
 import re
-from enum import Enum, StrEnum
+from enum import Enum
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,20 +39,11 @@ class ContentOriginsEnum(Enum):
     def list() -> list[str]:
         return [item.value for item in ContentOriginsEnum]
 
-class DocumentStatusEnums(StrEnum):
-    """知识文档版本处理状态。"""
+class Docclass DocumentStatusEnums(Enum):
+    # 文档初始状态
     PENDING = "pending"
-    # 正在解析原始文件。
-    PARSING = "parsing"
-    # 正在进行语义切分。
-    CHUNKING = "chunking"
-    # 正在构建向量索引。
-    # 本专题暂时只进入该状态，不真正执行向量索引。
-    INDEXING = "indexing"
-    # 所有处理阶段完成。当前专题不允许进入该状态。
+    # 解析、切分和向量索引均已完成
     READY = "ready"
-    # 处理失败。
-    FAILED = "failed"
 
 _UNSET = object()
 
