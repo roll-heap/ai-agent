@@ -156,8 +156,8 @@ class DoclingParser:
 
 
 
-
-parser = DoclingParser()
-file_path = Path("/Users/wwzhong/Downloads/AI-Agents-in-Depth-zh-CN.pdf")
-result = parser.parse(file_path)
-print(result)
+if __name__=="__main__":
+    parser = DoclingParser()
+    file_path = Path("/Users/wwzhong/Downloads/AI-Agents-in-Depth-zh-CN.pdf")
+    result = parser.parse(file_path)
+    print(result)
