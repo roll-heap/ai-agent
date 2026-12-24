@@ -161,7 +161,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 决策索引
 
-当前收录 ADR-001～ADR-008、ADR-010～ADR-011。ADR-009 为历史编号空缺，不代表漏载决策。所有收录决策当前状态均为已确认。
+当前收录 ADR-001～ADR-008、ADR-010～ADR-012。ADR-009 为历史编号空缺，不代表漏载决策。所有收录决策当前状态均为已确认。
 
 ---
 
@@ -289,3 +289,47 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 - [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
 - [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
 
+
+
+---
+
+## ADR-012：采用 Docling 与 LlamaIndex Core 实现知识文档解析和语义切分
+
+- **状态：** 已确认。
+
+## 背景
+
+知识库需要处理 PDF、DOCX、TXT 和 Markdown 文档，在保留标题、段落、表格等结构及原文定位的同时，生成适合语义检索的 Chunk。单纯按字符或固定长度切分难以兼顾文档结构与语义完整性；同时，项目已确定 LangChain Core 的 Embeddings 抽象和 Qdrant 向量基础设施，不希望再引入一套完整 RAG 框架。
+
+## 决策
+
+1. 使用 Docling 负责文档解析、结构识别和来源位置信息提取；第一阶段支持 PDF、DOCX、TXT、Markdown，暂不启用 OCR。
+2. 使用 `llama-index-core` 提供的 `SemanticDoubleMergingSplitterNodeParser` 作为主要语义切分组件，并通过自定义中文句子分割规则适配中文文本。
+3. 使用 LlamaIndex Core 的 `SentenceSplitter` 对超长语义块执行长度约束兜底；最终 Chunk 仍须按实际 Embedding 模型 Tokenizer 校验。
+4. 通过适配器复用项目既定的 `langchain_core.embeddings.Embeddings` 抽象，不新增独立 Embedding Provider。
+5. 只使用 LlamaIndex Core 的节点解析/切分能力，不引入其 VectorStore、Index、Query Engine 或 Retriever 体系。
+6. 后续 Qdrant 索引和检索直接使用 Qdrant Python Client；PostgreSQL 继续作为文档与 Chunk 的权威数据源。
+7. 当前沿用既有单层 `KnowledgeChunk` 数据模型，不因本决策新增 Parent-Child 关系字段；如未来检索评估证明有必要，再单独决策。
+
+## 原因
+
+- Docling 提供文档结构解析能力，避免业务代码分别维护多种格式的结构提取逻辑。
+- LlamaIndex Core 提供现成的语义节点切分能力，避免自行实现 Embedding 相似度和语义边界算法。
+- 通过 Embedding 适配器和 Qdrant Client 保持模型抽象、向量存储与 Agent/RAG 框架解耦。
+- 不引入完整 LlamaIndex，避免与现有 LangChain、LangGraph 和 Qdrant 体系产生职责重叠。
+
+## 后果与约束
+
+- 项目需要维护 Docling 输出到内部 ParsedDocument / ParsedBlock 模型的适配，以及内部模型到 LlamaIndex Node 的适配。
+- 中文句子切分、来源定位映射、Token 长度校验和异常处理由项目适配层负责。
+- Docling 的 HybridChunker 不与 LlamaIndex 语义切分器叠加使用，避免重复切分。
+- Docling、LlamaIndex Core 及其依赖版本须在实施时核实兼容性并锁定；本 ADR 不指定未经验证的版本号。
+- 本 ADR 描述目标设计，不代表组件依赖、解析器、切分器或 Qdrant 链路已经实现。
+
+## 关联文档
+
+- [知识上下文](technical-design.md#知识上下文)
+- [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
+- [知识资产与文档数据模型](technical-design.md#知识资产与文档数据模型)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [实施状态](implementation/IMPLEMENTATION_STATUS.md)
