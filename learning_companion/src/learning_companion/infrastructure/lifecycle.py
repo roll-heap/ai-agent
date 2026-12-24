@@ -4,7 +4,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
-from learning_companion.infrastructure.config import get_settings, PgSqlSettings, OSSSettings, Settings
+from learning_companion.infrastructure.config import get_settings, PgSqlSettings, OSSSettings
 from learning_companion.infrastructure.logging_config import LogConfig
 from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
@@ -48,7 +48,7 @@ class ApplicationLifecycle:
         tracing_provider = Tracing.setup_tracing(self.app, settings.tracing)
         # 注册等待日志队列完成写入`
         if settings.logging.enqueue:
-                stack.push_async_callback(logger.complete)
+            stack.push_async_callback(logger.complete)
         # 注册Tracing清理操作
         stack.callback(Tracing.shutdown_tracing, self.app, tracing_provider)
         # 将TracerProvider保存到应用状态，便于后续访问和管理
