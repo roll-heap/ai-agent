@@ -22,22 +22,19 @@ class ApplicationLifecycle:
     def __init__(self, app: FastAPI):
         self.app = app
 
-    async def lifespan(self):
-        async with AsyncExitStack() as stack:
-            settings = get_settings()
-            self.app.state.settings = settings
+    async def lifespan(self, stack:AsyncExitStack):
+        settings = get_settings()
+        self.app.state.settings = settings
 
-            self._init_log(settings, stack)
-            self._init_sqlalchemy(settings.pgsql, stack)
-            await self._init_checkpointer(settings.pgsql, stack)
-            self._init_oss(settings.oss, stack)
-            # self._init_embedding(settings)
-            self.app.state.chat_model = create_chat_model(settings.model)
-            model_tools = self._init_tool()
-            self.app.state.tutor_graph = build_tutor_graph(self.app.state.chat_model, self.app.state.checkpointer, model_tools)
-            logger.info("application started")
-            yield
-            logger.info("application begin stop")
+        self._init_log(settings, stack)
+        self._init_sqlalchemy(settings.pgsql, stack)
+        await self._init_checkpointer(settings.pgsql, stack)
+        self._init_oss(settings.oss, stack)
+        # self._init_embedding(settings)
+        self.app.state.chat_model = create_chat_model(settings.model)
+        model_tools = self._init_tool()
+        self.app.state.tutor_graph = build_tutor_graph(self.app.state.chat_model, self.app.state.checkpointer, model_tools)
+
 
     def _init_log(self, settings, stack):
         """

@@ -4,8 +4,9 @@ python -m uvicorn learning_companion.main:app --host 127.0.0.1 --port 8000 --rel
 
 """
 import uvicorn
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
 from fastapi import FastAPI
+from loguru import logger
 
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.lifecycle import ApplicationLifecycle
@@ -19,8 +20,11 @@ async def lifespan(app: FastAPI):
     :return:
     """
     life_cycle = ApplicationLifecycle(app)
-    async with life_cycle.lifespan():
+    async with AsyncExitStack() as stack:
+        await life_cycle.lifespan(stack)
+        logger.info("application started")
         yield
+        logger.info("application begin stop")
 
 
 

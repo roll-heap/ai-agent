@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from learning_companion.infrastructure.storage.file_storage import FileStorage
 from learning_companion.services.conversation.conversation_service import ConversationService
 from learning_companion.services.conversation.conversation_summary_service import ConversationSummaryService
-from learning_companion.services.knowledge.knowledge_file_service import KnowledgeFileService
 
 
 async def get_database_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
@@ -55,10 +54,4 @@ def get_file_storage(request: Request) -> FileStorage:
         raise HTTPException(status_code=503, detail="文件存储服务尚未启用",)
     return file_storage
 
-FileStorageDep = Annotated[FileStorage, Depends(get_file_storage),]
-
-def get_knowledge_file_service(session: DatabaseSession, file_storage: FileStorageDep,) -> KnowledgeFileService:
-    """获取知识文件服务。"""
-    return KnowledgeFileService(session=session, file_storage=file_storage,)
-
-KnowledgeFileServiceDep = Annotated[KnowledgeFileService, Depends(get_knowledge_file_service),]
+FileStorageDep = Annotated[FileStorage, Depends(get_file_storage)]
