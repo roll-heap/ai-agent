@@ -940,21 +940,22 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 |---|---|---|
 | Docling | 解析文档、识别标题/段落/列表/表格等结构，提取来源位置信息 | 作为文档解析组件；不使用其 HybridChunker 与 LlamaIndex 再做重复切分 |
 | LlamaIndex Core | 提供语义切分节点解析能力 | 仅使用节点解析/切分组件，不引入完整 LlamaIndex RAG 体系 |
-| `SemanticDoubleMergingSplitterNodeParser` | 基于 Embedding 识别语义边界，并对相邻语义块进行合并 | 作为第一阶段主要语义切分器；中文句子边界通过自定义句子分割适配 |
-| `SentenceSplitter`（LlamaIndex Core） | 对超长语义块执行句子/Token 长度约束兜底 | 仅作为长度控制工具，不替代语义边界识别 |
+| `SemanticSplitterNodeParser` | 基于相邻句子的 Embedding 相似度识别语义边界 | 作为第一阶段主要语义切分器；通过自定义中文句子分割函数处理中文文本 |
+| `SentenceSplitter`（LlamaIndex Core） | 对超长语义块执行长度约束兜底 | 仅用于切分超出长度约束的语义块，不替代语义边界识别 |
 
 **处理流程**
 
 1. Docling 将原始文件解析为结构化文档，保留标题层级、块类型、内容及原文定位。
 2. 项目内部解析模型将 Docling 输出转换为统一的 ParsedDocument / ParsedBlock；业务 Service 不直接依赖 Docling 的内部对象。
 3. 按文档结构组织待切分内容，避免跨越不合理的标题、表格、代码块等边界。
-4. 将结构化内容适配为 LlamaIndex Node，调用 `SemanticDoubleMergingSplitterNodeParser` 识别语义边界并合并相邻语义片段。
-5. 使用适配中文标点的句子分割规则；语义切分结果再通过 `SentenceSplitter` 执行长度约束。语义切分器的字符长度参数不能替代 Embedding 模型 Token 限制，最终还需按实际 Embedding 模型的 Tokenizer 校验。
+4. 将结构化内容适配为 LlamaIndex Node，调用 `SemanticSplitterNodeParser`，根据句子 Embedding 相似度识别语义边界。
+5. 为 `SemanticSplitterNodeParser` 提供适配中文标点的自定义句子分割函数；对语义切分后仍超过长度约束的结果，再使用 `SentenceSplitter` 兜底拆分。最终 Chunk 仍须按实际 Embedding 模型 Tokenizer 校验，不能仅依赖字符长度或切分器内部 Token 计数。
 6. 将切分结果映射为现有 `KnowledgeChunk` 字段，保留 `heading_path`、`source_locator` 和必要的解析元数据。
 
 **Embedding 适配与框架边界**
 
-- 语义切分需要 Embedding。复用项目既定的 `langchain_core.embeddings.Embeddings` 业务抽象，通过适配器实现 LlamaIndex 的 Embedding 接口；不另建一套模型配置或 Embedding Provider。
+- `SemanticSplitterNodeParser` 通过 LlamaIndex 的 `BaseEmbedding` 抽象接收 Embedding。复用项目既定的 `langchain_core.embeddings.Embeddings` 业务抽象，通过自定义适配器实现 LlamaIndex `BaseEmbedding` 接口；底层仍使用项目配置的 Embedding 模型，不另建独立 Provider。
+- 中文句子分割由项目适配层负责；本方案不使用 `SemanticDoubleMergingSplitterNodeParser`，因此不需要为该切分器引入 spaCy 语言模型或额外的 spaCy 模型部署。
 - 后续接入 Qdrant 时，使用 Qdrant 官方 Python Client（`qdrant-client`）直接完成 Collection、Point 写入和检索；不引入 LlamaIndex 的 VectorStore、Index、Query Engine 或 Retriever 体系。
 - PostgreSQL 仍是文档、Chunk 正文及元数据的权威数据源；Qdrant 只保存向量和检索所需 Payload，命中后必须回查 PostgreSQL 完成权限、状态、版本和来源校验。
 - 当前 `lc_knowledge_chunks` 仍采用单层 Chunk 数据模型。本次决策不新增 Parent-Child 持久化关系或数据库字段；文档结构通过 `heading_path`、`source_locator` 和 `chunk_metadata` 保留。若后续检索评估证明需要父子块检索，再单独提出数据模型决策。
