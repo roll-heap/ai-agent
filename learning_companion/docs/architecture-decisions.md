@@ -304,24 +304,26 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 ## 决策
 
 1. 使用 Docling 负责文档解析、结构识别和来源位置信息提取；第一阶段支持 PDF、DOCX、TXT、Markdown，暂不启用 OCR。
-2. 使用 `llama-index-core` 提供的 `SemanticDoubleMergingSplitterNodeParser` 作为主要语义切分组件，并通过自定义中文句子分割规则适配中文文本。
-3. 使用 LlamaIndex Core 的 `SentenceSplitter` 对超长语义块执行长度约束兜底；最终 Chunk 仍须按实际 Embedding 模型 Tokenizer 校验。
-4. 通过适配器复用项目既定的 `langchain_core.embeddings.Embeddings` 抽象，不新增独立 Embedding Provider。
-5. 只使用 LlamaIndex Core 的节点解析/切分能力，不引入其 VectorStore、Index、Query Engine 或 Retriever 体系。
-6. 后续 Qdrant 索引和检索直接使用 Qdrant Python Client；PostgreSQL 继续作为文档与 Chunk 的权威数据源。
-7. 当前沿用既有单层 `KnowledgeChunk` 数据模型，不因本决策新增 Parent-Child 关系字段；如未来检索评估证明有必要，再单独决策。
+2. 使用 `llama-index-core` 提供的 `SemanticSplitterNodeParser` 作为主要语义切分组件，根据句子 Embedding 相似度识别语义边界。
+3. 为 `SemanticSplitterNodeParser` 提供适配中文标点的自定义句子分割函数；对超出长度约束的语义块，使用 LlamaIndex Core 的 `SentenceSplitter` 兜底拆分。最终 Chunk 仍须按实际 Embedding 模型 Tokenizer 校验。
+4. 通过自定义适配器将项目既定的 `langchain_core.embeddings.Embeddings` 接入 LlamaIndex 的 `BaseEmbedding` 抽象，不新增独立 Embedding Provider。
+5. 不使用 `SemanticDoubleMergingSplitterNodeParser`，不引入 spaCy 及其语言模型依赖。
+6. 只使用 LlamaIndex Core 的节点解析/切分能力，不引入其 VectorStore、Index、Query Engine 或 Retriever 体系。
+7. 后续 Qdrant 索引和检索直接使用 Qdrant Python Client；PostgreSQL 继续作为文档与 Chunk 的权威数据源。
+8. 当前沿用既有单层 `KnowledgeChunk` 数据模型，不因本决策新增 Parent-Child 关系字段；如未来检索评估证明有必要，再单独决策。
 
 ## 原因
 
 - Docling 提供文档结构解析能力，避免业务代码分别维护多种格式的结构提取逻辑。
-- LlamaIndex Core 提供现成的语义节点切分能力，避免自行实现 Embedding 相似度和语义边界算法。
+- LlamaIndex Core 的 `SemanticSplitterNodeParser` 提供现成的语义节点切分能力，避免自行实现 Embedding 相似度和语义边界算法；其 `BaseEmbedding` 接口可通过适配器复用项目现有 LangChain Embeddings。
 - 通过 Embedding 适配器和 Qdrant Client 保持模型抽象、向量存储与 Agent/RAG 框架解耦。
 - 不引入完整 LlamaIndex，避免与现有 LangChain、LangGraph 和 Qdrant 体系产生职责重叠。
 
 ## 后果与约束
 
 - 项目需要维护 Docling 输出到内部 ParsedDocument / ParsedBlock 模型的适配，以及内部模型到 LlamaIndex Node 的适配。
-- 中文句子切分、来源定位映射、Token 长度校验和异常处理由项目适配层负责。
+- 中文句子切分、LangChain Embeddings 到 LlamaIndex `BaseEmbedding` 的适配、来源定位映射、Token 长度校验和异常处理由项目适配层负责。
+- 本方案不依赖 spaCy 及其语言模型。
 - Docling 的 HybridChunker 不与 LlamaIndex 语义切分器叠加使用，避免重复切分。
 - Docling、LlamaIndex Core 及其依赖版本须在实施时核实兼容性并锁定；本 ADR 不指定未经验证的版本号。
 - 本 ADR 描述目标设计，不代表组件依赖、解析器、切分器或 Qdrant 链路已经实现。
