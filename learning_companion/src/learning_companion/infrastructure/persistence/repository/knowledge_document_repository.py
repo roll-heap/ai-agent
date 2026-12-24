@@ -41,8 +41,8 @@ class KnowledgeDocumentRepository:
 
     async def lock_by_id_and_user_id(self, document_id: UUID, user_id: str,) -> KnowledgeDocument | None:
         """根据文档 ID 和用户 ID 锁定文档记录。"""
-        statement = (select(KnowledgeDocument).join(KnowledgeAsset, KnowledgeAsset.id == KnowledgeDocument.asset_id,)
-            .where(KnowledgeDocument.id == document_id, KnowledgeAsset.user_id == user_id,)
+        statement = (select(KnowledgeDocument).join(KnowledgeAsset, KnowledgeAsset.id == KnowledgeDocument.asset_id)
+            .where(KnowledgeDocument.id == document_id, KnowledgeAsset.user_id == user_id)
             .with_for_update(of=KnowledgeDocument)
             .execution_options(populate_existing=True))
         result = await self.session.execute(statement)
@@ -75,11 +75,8 @@ class KnowledgeDocumentRepository:
                 KnowledgeDocument.asset_id == document.asset_id,
                 KnowledgeDocument.current_version.is_not_distinct_from(expected_version),
                 KnowledgeDocument.current_version_id.is_not_distinct_from(expected_version_id),
-            ).values(
-                current_version=new_version,
-                current_version_id=new_version_id,
-                updated_at=func.now(),
-            ).returning(KnowledgeDocument)
+            ).values(current_version=new_version, current_version_id=new_version_id, updated_at=func.now())
+            .returning(KnowledgeDocument)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()

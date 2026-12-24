@@ -36,7 +36,7 @@ class KnowledgeAssetRepository:
 
     async def lock_by_id_and_user_id(self, asset_id: UUID, user_id: str,) -> KnowledgeAsset | None:
         """根据资产 ID 和用户 ID 锁定资产记录。"""
-        statement = (select(KnowledgeAsset).where(KnowledgeAsset.id == asset_id, KnowledgeAsset.user_id == user_id,)
+        statement = (select(KnowledgeAsset).where(KnowledgeAsset.id == asset_id, KnowledgeAsset.user_id == user_id)
             .with_for_update()
             # 锁定这一行，并且强制用数据库最新数据刷新当前 Session 里已经存在的对象
             .execution_options(populate_existing=True))

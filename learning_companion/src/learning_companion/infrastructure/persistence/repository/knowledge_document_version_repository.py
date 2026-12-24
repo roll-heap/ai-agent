@@ -57,9 +57,9 @@ class KnowledgeDocumentVersionRepository:
         """查询文档的全部历史版本，按版本号倒序排列。"""
         statement = (
             select(KnowledgeDocumentVersion)
-            .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeDocumentVersion.document_id,)
-            .join(KnowledgeAsset, KnowledgeAsset.id == KnowledgeDocument.asset_id,)
-            .where(KnowledgeDocumentVersion.document_id == document_id, KnowledgeAsset.user_id == user_id,)
+            .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeDocumentVersion.document_id)
+            .join(KnowledgeAsset, KnowledgeAsset.id == KnowledgeDocument.asset_id)
+            .where(KnowledgeDocumentVersion.document_id == document_id, KnowledgeAsset.user_id == user_id)
             .order_by(KnowledgeDocumentVersion.version.desc())
         )
         result = await self.session.execute(statement)

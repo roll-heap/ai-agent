@@ -20,7 +20,7 @@ class SourceTypeEnum(Enum):
     SYSTEM = "system"
 
     @staticmethod
-    def list():
+    def list() -> list[str]:
         return [item.value for item in SourceTypeEnum]
 
 
