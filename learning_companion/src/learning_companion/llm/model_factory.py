@@ -2,10 +2,10 @@
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
-from learning_companion.infrastructure.config import get_settings
+from learning_companion.infrastructure.config import get_settings, ModelSettings
 
 
-def create_chat_model() -> BaseChatModel:
+def create_chat_model(model_config:ModelSettings) -> BaseChatModel:
     """
     根据应用配置创建聊天模型。
 
@@ -13,7 +13,6 @@ def create_chat_model() -> BaseChatModel:
     并且不传递自定义 temperature。
     """
     # 获取模型配置
-    model_config = get_settings().model
     model_kwargs = {
         "model": model_config.model_name,
         "model_provider": model_config.provider,

@@ -99,9 +99,6 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer, model_tools):
     Node	    执行具体任务，这里负责调用模型
     Edge	    定义节点之间的执行关系
     """
-    # tools = [create_learning_goal,list_learning_goals,update_learning_goal,
-    #          prepare_learning_plan, confirm_create_learning_plan, cancel_pending_learning_plan,
-    #          create_user_memory,get_user_memory]
     model_with_tools = chat_model.bind_tools(model_tools, parallel_tool_calls=False)
 
     async def call_model(state: TutorState):
