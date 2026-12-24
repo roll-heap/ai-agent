@@ -15,6 +15,7 @@ from learning_companion.infrastructure.config import get_settings
 from learning_companion.infrastructure.logging_config import LogConfig
 from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
+from learning_companion.infrastructure.storage.aliyun_oss_storage import create_oss_client, AliyunOSSFileStorage
 from learning_companion.infrastructure.tracing import Tracing
 from learning_companion.llm.factory import create_chat_model
 from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
@@ -79,6 +80,13 @@ async def lifespan(app: FastAPI):
         # 保存到应用状态
         app.state.checkpointer_pool = checkpointer_pool
         app.state.checkpointer = checkpointer
+
+        # ================== 阿里云OSS ==================
+        if settings.oss.enabled:
+            oss_client = create_oss_client(settings.oss)
+            # 注册应用关闭时释放 OSS 客户端。
+            stack.push_async_callback(oss_client.close)
+            app.state.file_storage = AliyunOSSFileStorage(client=oss_client, settings=settings.oss,)
 
         # ================== 创建模型 ==================
         app.state.chat_model = create_chat_model()

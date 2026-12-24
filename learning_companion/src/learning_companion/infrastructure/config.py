@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, BaseModel, SecretStr
+from pydantic import Field, BaseModel, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learning_companion.utils.utils import AgentUtils
@@ -52,7 +52,26 @@ class PgSqlSettings(BaseModel):
     pool_timeout:float=Field(default=30, gt=0, validation_alias="POOL_TIMEOUT")
     pool_alchemy_size:int=Field(default=10, ge=1, validation_alias="POOL_ALCHEMY_SIZE")
 
+class OSSSettings(BaseModel):
+    """阿里云OSS配置"""
+    enabled: bool = Field(default=False, validation_alias="ENABLED",)
+    region: str | None = Field(default=None, validation_alias="REGION",)
+    bucket: str | None = Field(default=None, validation_alias="BUCKET",)
+    endpoint: str | None = Field(default=None, validation_alias="ENDPOINT",)
+    max_upload_size_bytes: int = Field(default=50 * 1024 * 1024, gt=0, validation_alias="MAX_UPLOAD_SIZE_BYTES",)
+    presigned_url_expires_seconds: int = Field(default=300, gt=0, le=7 * 24 * 60 * 60, validation_alias="PRESIGNED_URL_EXPIRES_SECONDS",)
+    connect_timeout_seconds: float = Field(default=10, gt=0, validation_alias="CONNECT_TIMEOUT_SECONDS",)
+    readwrite_timeout_seconds: float = Field(default=60, gt=0, validation_alias="READWRITE_TIMEOUT_SECONDS",)
+    retry_max_attempts: int = Field(default=3, ge=0, validation_alias="RETRY_MAX_ATTEMPTS",)
 
+    @model_validator(mode="after")
+    def validate_oss_settings(self):
+        if self.enabled:
+            if not self.region or not self.region.strip():
+                raise ValueError("启用 OSS 时必须配置 region")
+            if not self.bucket or not self.bucket.strip():
+                raise ValueError("启用 OSS 时必须配置 bucket")
+        return self
 
 
 
@@ -79,7 +98,7 @@ class Settings(BaseSettings):
     tracing: TraceSettings = Field(default_factory=TraceSettings, validation_alias="TRACING")
     model: ModelSettings = Field(default_factory=ModelSettings, validation_alias="MODEL")
     pgsql:PgSqlSettings = Field(default_factory=PgSqlSettings, validation_alias="PGSQL")
-
+    oss: OSSSettings = Field(default_factory=OSSSettings, validation_alias="OSS",)
 
 @lru_cache
 def get_settings() -> Settings:
