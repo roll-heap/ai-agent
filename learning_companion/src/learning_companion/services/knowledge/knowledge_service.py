@@ -108,22 +108,41 @@ class KnowledgeService:
             raise ValueError("parsed_structure 必须是 JSON 对象")
 
     @staticmethod
-    def _validate_file_metadata(*,file_size_bytes:int|None, checksum_sha256:str|None,storage_provider: str|None, storage_key: str|None) -> None:
+    def _validate_file_metadata(
+        *,
+        file_size_bytes: int | None,
+        checksum_sha256: str | None,
+        storage_provider: str | None,
+        storage_key: str | None,
+    ) -> tuple[str | None, str | None, str | None]:
         if file_size_bytes is not None:
             if isinstance(file_size_bytes, bool) or not isinstance(file_size_bytes, int):
                 raise ValueError("文件大小必须是整数")
             if file_size_bytes < 0:
                 raise ValueError("文件大小不能小于零")
+
         if checksum_sha256 is not None:
+            if not isinstance(checksum_sha256, str):
+                raise ValueError("checksum_sha256 必须是字符串")
+            checksum_sha256 = checksum_sha256.strip()
             if not KnowledgeService.SHA256_PATTERN.fullmatch(checksum_sha256):
                 raise ValueError("checksum_sha256 必须是有效的 SHA-256 值")
+            checksum_sha256 = checksum_sha256.lower()
+
         if (storage_provider is None) != (storage_key is None):
             raise ValueError("storage_provider 和 storage_key 必须同时设置或同时为空")
+
         if storage_provider is not None:
-            if not storage_provider.strip() or not storage_key.strip():
+            if not isinstance(storage_provider, str) or not isinstance(storage_key, str):
+                raise ValueError("storage_provider 和 storage_key 必须是字符串")
+            storage_provider = storage_provider.strip()
+            storage_key = storage_key.strip()
+            if not storage_provider or not storage_key:
                 raise ValueError("文件存储提供方和定位键不能为空")
             if len(storage_provider) > 32:
                 raise ValueError("storage_provider 不能超过32个字符")
+
+        return checksum_sha256, storage_provider, storage_key
 
     async def _get_active_asset_for_update(self, asset_id: UUID, user_id: str) -> KnowledgeAsset:
         """锁定资产并校验用户归属及可操作状态。"""
@@ -208,11 +227,7 @@ class KnowledgeService:
         if asset.status == StatusEnum.ARCHIVED.value:
             return asset
 
-        asset = await self.asset_repository.update_status(asset, StatusEnum.ARCHIVED.value)
-        documents = await self.document_repository.list_by_asset(asset_id, user_id, StatusEnum.ACTIVE.value)
-        for document in documents:
-            await self.document_repository.update_status(document, StatusEnum.ARCHIVED.value)
-        return asset
+        return await self.asset_repository.update_status(asset, StatusEnum.ARCHIVED.value)
 
     async def restore_asset(self, asset_id:UUID, user_id:str) -> KnowledgeAsset:
         """恢复已归档的知识资产。"""
@@ -329,16 +344,21 @@ class KnowledgeService:
         if parsed_structure is None:
             parsed_structure = {}
         self._validate_parsed_structure(parsed_structure)
-        self._validate_file_metadata(file_size_bytes=file_size_bytes, checksum_sha256=checksum_sha256, storage_provider=storage_provider, storage_key=storage_key)
+        checksum_sha256, storage_provider, storage_key = self._validate_file_metadata(
+            file_size_bytes=file_size_bytes,
+            checksum_sha256=checksum_sha256,
+            storage_provider=storage_provider,
+            storage_key=storage_key,
+        )
 
+        original_filename = self._normalize_optional_text(original_filename)
         if original_filename is not None and len(original_filename) > 512:
             raise ValueError("original_filename 不能超过512个字符")
 
+        media_type = self._normalize_optional_text(media_type)
         if media_type is not None and len(media_type) > 128:
             raise ValueError("media_type 不能超过128个字符")
 
-        original_filename = self._normalize_optional_text(original_filename)
-        media_type = self._normalize_optional_text(media_type)
         source_uri = self._normalize_optional_text(source_uri)
 
         versions = await self.version_repository.list_versions(document.id, user_id)
