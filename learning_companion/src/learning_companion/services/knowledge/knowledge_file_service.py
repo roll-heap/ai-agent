@@ -4,10 +4,15 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from learning_companion.infrastructure.storage.file_storage import FileStorage, FileStorageError, FileStorageCompensationError
-
-from learning_companion.services.knowledge.knowledge_service import KnowledgeService, KnowledgeDocumentVersion
-
+from learning_companion.infrastructure.storage.file_storage import (
+    FileStorage,
+    FileStorageCompensationError,
+    FileStorageError,
+)
+from learning_companion.services.knowledge.knowledge_service import (
+    KnowledgeDocumentVersion,
+    KnowledgeService,
+)
 
 
 class KnowledgeFileService:
@@ -31,13 +36,29 @@ class KnowledgeFileService:
             raise ValueError("知识文档不存在或不属于当前用户")
         # 使用 UUID 生成唯一对象键，不使用用户文件名作为对象键。
         storage_key = f"knowledge/{document_id}/{uuid4().hex}"
+        storage_key = f"knowledge/{document_id}/{uuid4().hex}"
+
         file_size_bytes = len(content)
         checksum_sha256 = hashlib.sha256(content).hexdigest()
 
+        # 上传前参数校验异常（例如文件过大）不会进入补偿逻辑。
+        # FileStorageError 表示远端上传结果可能不确定，需要尝试清理。
         try:
             # 先上传 OSS。
             await self.file_storage.upload(storage_key=storage_key, content=content, content_type=media_type, checksum_sha256=checksum_sha256,)
             # 再创建 PostgreSQL 文档版本元数据。
+            await self.file_storage.upload(
+                storage_key=storage_key,
+                content=content,
+                content_type=media_type,
+                checksum_sha256=checksum_sha256,
+            )
+        except FileStorageError:
+            await self._compensate_delete(storage_key)
+            raise
+
+        # 只有 OSS 上传成功后，数据库写入失败才执行上传补偿。
+        try:
             return await self.knowledge_service.create_document_version(
                 document_id=document_id,
                 user_id=user_id,
@@ -59,6 +80,15 @@ class KnowledgeFileService:
             except FileStorageError as cleanup_error:
                 raise FileStorageCompensationError(storage_key) from cleanup_error
             raise
+            await self._compensate_delete(storage_key)
+            raise
+
+    async def _compensate_delete(self, storage_key: str) -> None:
+        """清理可能已上传的对象；清理失败时抛出明确的补偿异常。"""
+        try:
+            await self.file_storage.delete(storage_key=storage_key)
+        except FileStorageError as cleanup_error:
+            raise FileStorageCompensationError(storage_key) from cleanup_error
 
     async def create_download_url(self, *, document_id: UUID, version_id: UUID, user_id: str,) -> str:
         """校验文档版本归属后生成临时下载地址。"""
@@ -81,3 +111,8 @@ class KnowledgeFileService:
         if not version.storage_key:
             raise ValueError("该文档版本没有原始文件")
         return await self.file_storage.download_to_path(storage_key=version.storage_key, destination=destination)
+
+        return await self.file_storage.download_to_path(
+            storage_key=version.storage_key,
+            destination=destination,
+        )
