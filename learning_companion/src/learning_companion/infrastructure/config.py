@@ -63,6 +63,8 @@ class OSSSettings(BaseModel):
     connect_timeout_seconds: float = Field(default=10, gt=0, validation_alias="CONNECT_TIMEOUT_SECONDS",)
     readwrite_timeout_seconds: float = Field(default=60, gt=0, validation_alias="READWRITE_TIMEOUT_SECONDS",)
     retry_max_attempts: int = Field(default=3, ge=0, validation_alias="RETRY_MAX_ATTEMPTS",)
+    access_key_id: SecretStr | None = Field(default=None, validation_alias="ACCESS_KEY_ID",)
+    access_key_secret: SecretStr | None = Field(default=None, validation_alias="ACCESS_KEY_SECRET",)
 
     @model_validator(mode="after")
     def validate_oss_settings(self):

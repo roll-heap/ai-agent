@@ -23,24 +23,14 @@ class AliyunOSSFileStorage:
         self.settings = settings
         self.bucket = settings.bucket
 
-    async def upload(
-        self,
-        *,
-        storage_key: str,
-        content: bytes,
-        content_type: str | None = None,
-        checksum_sha256: str | None = None,
-    ) -> StoredObject:
+    async def upload(self, *, storage_key: str, content: bytes, content_type: str | None = None, checksum_sha256: str | None = None,) -> StoredObject:
         """上传对象。"""
         if not content:
             raise ValueError("上传文件不能为空")
 
         file_size = len(content)
         if file_size > self.settings.max_upload_size_bytes:
-            raise FileTooLargeError(
-                f"文件大小超过限制，最大允许 "
-                f"{self.settings.max_upload_size_bytes} 字节"
-            )
+            raise FileTooLargeError(f"文件大小超过限制，最大允许 {self.settings.max_upload_size_bytes} 字节")
 
         metadata = {}
         if checksum_sha256:
@@ -59,20 +49,11 @@ class AliyunOSSFileStorage:
                     forbid_overwrite=True,
                 )
             )
-            return StoredObject(
-                storage_key=storage_key,
-                file_size_bytes=file_size,
-                etag=result.etag,
-            )
+            return StoredObject(storage_key=storage_key, file_size_bytes=file_size, etag=result.etag,)
         except Exception as exc:
             raise FileStorageError("OSS 文件上传失败") from exc
 
-    async def download_to_path(
-        self,
-        *,
-        storage_key: str,
-        destination: Path,
-    ) -> Path:
+    async def download_to_path(self, *, storage_key: str, destination: Path,) -> Path:
         """流式下载对象，避免将整个文件加载到内存。"""
         destination.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -102,18 +83,9 @@ class AliyunOSSFileStorage:
         except Exception as exc:
             raise FileStorageError("OSS 文件删除失败") from exc
 
-    async def create_download_url(
-        self,
-        *,
-        storage_key: str,
-        expires_in_seconds: int | None = None,
-    ) -> str:
+    async def create_download_url(self, *, storage_key: str, expires_in_seconds: int | None = None,) -> str:
         """生成临时下载 URL。"""
-        expires = (
-            self.settings.presigned_url_expires_seconds
-            if expires_in_seconds is None
-            else expires_in_seconds
-        )
+        expires = self.settings.presigned_url_expires_seconds if expires_in_seconds is None else expires_in_seconds
         if expires <= 0 or expires > 7 * 24 * 60 * 60:
             raise ValueError("预签名 URL 有效期必须在 1 秒到 7 天之间")
 
@@ -132,7 +104,13 @@ def create_oss_client(settings: OSSSettings) -> oss_aio.AsyncClient:
     if not settings.enabled:
         raise RuntimeError("OSS 文件存储尚未启用")
 
-    credentials_provider = oss.credentials.EnvironmentVariableCredentialsProvider()
+    if not settings.access_key_id or not settings.access_key_secret:
+        raise RuntimeError("OSS AccessKey ID 或 AccessKey Secret 未配置")
+
+    credentials_provider = oss.credentials.StaticCredentialsProvider(
+        access_key_id=settings.access_key_id.get_secret_value(),
+        access_key_secret=settings.access_key_secret.get_secret_value(),
+    )
 
     config = oss.config.load_default()
     config.credentials_provider = credentials_provider
