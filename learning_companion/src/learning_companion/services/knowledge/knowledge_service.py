@@ -153,6 +153,26 @@ class KnowledgeService:
             raise ValueError("只有 active 状态的知识资产允许此操作")
         return asset
 
+    async def _get_active_document_for_query(
+        self,
+        document_id: UUID,
+        user_id: str,
+    ) -> KnowledgeDocument | None:
+        """查询文档并校验文档及所属资产均处于 active 状态。"""
+        document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
+        if document is None:
+            return None
+        if document.status != StatusEnum.ACTIVE.value:
+            raise ValueError("该知识文档不可用")
+
+        asset = await self.asset_repository.get_by_id_and_user_id(document.asset_id, user_id)
+        if asset is None:
+            raise ValueError("知识资产不存在或不属于当前用户")
+        if asset.status != StatusEnum.ACTIVE.value:
+            raise ValueError("所属知识资产不可用")
+
+        return document
+
     async def _get_active_document_for_update(self, document_id: UUID, user_id: str) -> tuple[KnowledgeAsset, KnowledgeDocument]:
         """
         按 Asset -> Document 顺序加锁。
@@ -259,7 +279,7 @@ class KnowledgeService:
 
     async def get_document(self, document_id:UUID, user_id:str) -> KnowledgeDocument|None:
         """查询知识文档详情。"""
-        return await self.document_repository.get_by_id_and_user_id(document_id, user_id)
+        return await self._get_active_document_for_query(document_id, user_id)
 
     async def list_documents(self, asset_id:UUID, user_id:str, status:str|None = StatusEnum.ACTIVE.value) -> list[KnowledgeDocument]:
         """查询知识资产下的文档列表。"""
@@ -385,20 +405,21 @@ class KnowledgeService:
 
     async def get_document_version(self, version_id: UUID, document_id: UUID, user_id: str) -> KnowledgeDocumentVersion|None:
         """查询指定文档版本。"""
+        document = await self._get_active_document_for_query(document_id, user_id)
+        if document is None:
+            return None
         return await self.version_repository.get_by_id_and_user_id(version_id, document_id, user_id)
 
     async def get_current_document_version(self, document_id: UUID, user_id: str) -> KnowledgeDocumentVersion | None:
         """查询文档当前生效版本。"""
-        document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
+        document = await self._get_active_document_for_query(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
-        if document.status != StatusEnum.ACTIVE.value:
-            raise ValueError("该知识文档不可用")
         return await self.version_repository.get_current_version(document)
 
     async def list_document_versions(self, document_id: UUID, user_id: str) -> list[KnowledgeDocumentVersion]:
         """查询文档全部历史版本。"""
-        document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
+        document = await self._get_active_document_for_query(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
         return await self.version_repository.list_versions(document_id, user_id)
