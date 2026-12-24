@@ -9,7 +9,7 @@
 | [product/](product/product-requirements.md) | 产品需求 | 产品定位、用户需求、业务场景和领域职责 |
 | [architecture/system-architecture.md](architecture/system-architecture.md) | 系统总体架构 | 系统分层、Agent/Service 边界、领域模型和总体技术职责 |
 | [architecture/system-architecture.md#企业级能力总规划](architecture/system-architecture.md#企业级能力总规划) | 企业级能力总规划 | 企业级能力全景、建设阶段、依赖关系和验收目标 |
-| [技术专题设计](technical-design.md) | 专题技术设计 | 上下文管理、向量索引、工具动态管理与渐进式披露的详细设计 |
+| [技术专题设计](technical-design.md) | 专题技术设计 | 上下文管理、知识文档解析与 Chunk 切分、向量索引、工具动态管理与渐进式披露的详细设计 |
 | [架构决策记录](architecture-decisions.md) | 架构决策记录 | 决策背景、方案、理由、后果及确认/替代状态 |
 | [implementation/](implementation/IMPLEMENTATION_STATUS.md) | 实施状态 | 实际实现范围、提交状态、验证证据、未实现能力和后续实施方向 |
 | [standards/](standards/documentation-standards.md) | 文档规范 | 文档职责、状态口径、维护流程和链接规范 |
@@ -25,6 +25,7 @@
 ### 技术专题设计
 
 - [上下文管理](technical-design.md#上下文管理架构)
+- [知识上下文与文档解析/Chunk 切分](technical-design.md#知识上下文)
 - [向量索引](technical-design.md#向量索引与同步架构)
 - [工具管理与渐进式披露](technical-design.md#工具管理与渐进式披露)
 
