@@ -208,7 +208,11 @@ class KnowledgeService:
         if asset.status == StatusEnum.ARCHIVED.value:
             return asset
 
-        return await self.asset_repository.update_status(asset, StatusEnum.ARCHIVED.value)
+        asset = await self.asset_repository.update_status(asset, StatusEnum.ARCHIVED.value)
+        documents = await self.document_repository.list_by_asset(asset_id, user_id, StatusEnum.ACTIVE.value)
+        for document in documents:
+            await self.document_repository.update_status(document, StatusEnum.ARCHIVED.value)
+        return asset
 
     async def restore_asset(self, asset_id:UUID, user_id:str) -> KnowledgeAsset:
         """恢复已归档的知识资产。"""
@@ -247,6 +251,8 @@ class KnowledgeService:
         asset = await self.asset_repository.get_by_id_and_user_id(asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或不属于当前用户")
+        if asset.status != StatusEnum.ACTIVE.value:
+            raise ValueError("当前知识资产不可用")
         if status is not None and status not in StatusEnum.list():
             raise ValueError("不支持的知识文档状态")
         return await self.document_repository.list_by_asset(asset_id, user_id, status)
@@ -366,6 +372,8 @@ class KnowledgeService:
         document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
+        if document != StatusEnum.ACTIVE.value:
+            raise ValueError("该知识文档不可用")
         return await self.version_repository.get_current_version(document)
 
     async def list_document_versions(self, document_id: UUID, user_id: str) -> list[KnowledgeDocumentVersion]:
