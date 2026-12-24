@@ -82,13 +82,13 @@ book 与 learning_companion 项目分别维护自己的项目上下文、入口�
 | 根目录 readMe.md | 仓库入口和两个项目导航 |
 | 根目录 conda.md | 通用 Conda 命令说明 |
 | book/PROJECT_CONTEXT.md、book/README.md | book 项目背景、学习进度、书籍路线和项目入口 |
-| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 项目背景、业务模块、架构决策、实现状态和项目入口 |
-| learning_companion/docs/ | 产品需求、总体架构和 Agent 演进设计 |
+| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 工程边界、核心约束、技术基线和项目入口 |
+| learning_companion/docs/ | 产品需求、总体架构、专题设计、ADR、实施状态和文档规范；各类事实按专题唯一维护 |
 | book/chapterN/ | 对应章节的书籍知识、实验、独立实践和学习进度 |
 | 根目录 docs/ | 仅维护必要的跨 book / learning_companion 项目说明 |
 | 源码 | 对应项目当前实际代码实现 |
 
-book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品、架构设计和工程实现状态归入 learning_companion/ 对应文档。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
+book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品需求、总体架构、专题设计、架构决策和工程实现状态分别归入 `learning_companion/docs/` 下的对应文档；实施状态只在 `IMPLEMENTATION_STATUS.md` 维护。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
 
 ### 2.4 资料读取原则
 
@@ -97,7 +97,9 @@ book 专题文档记录书籍知识、实验和独立实践；learning_companion
 | 任务类型 | 必要资料 |
 |---|---|
 | 书籍知识学习 | 当前章节进度和相关专题文档 |
-| `book/PROJECT_CONTEXT.md` / `learning_companion/PROJECT_CONTEXT.md` | 对应项目自身的背景、技术栈、模块职责和实现 / 学习状态 |
+| `book/PROJECT_CONTEXT.md` | book 项目背景、学习进度、书籍路线和项目入口 |
+| `learning_companion/PROJECT_CONTEXT.md` | 工程边界、核心约束、技术基线和文档导航 |
+| `learning_companion/docs/implementation/IMPLEMENTATION_STATUS.md` | learning_companion 实际实现、提交和验证状态 |
 | 源码分析或代码修改 | 相关源码、调用链及必要的配置 |
 | 技术方案设计 | 相关项目背景、现有设计和已确认决策 |
 | 文档修改 | 目标文档及其关联文档 |

@@ -1,0 +1,291 @@
+# 架构决策记录（ADR）
+
+> 本文集中保存已确认的架构决策及其历史。ADR 状态描述决策生命周期，不代表功能实现进度；实现、提交和验证状态统一见 [实施状态](implementation/IMPLEMENTATION_STATUS.md)。新增决策按下一个未占用编号追加，不回收历史编号。
+
+
+---
+
+## ADR-001：第一阶段采用单 Agent + 多领域 Service
+
+
+- **状态：** 已确认。
+
+## 背景
+
+产品包含学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆六个业务领域。第一阶段需要先验证统一交互入口和核心业务闭环。
+
+## 决策
+
+采用一个 AI 学习导师 Agent 作为统一入口，六个领域通过 Service 提供业务能力；六个业务领域不等同于六个独立 Agent。
+
+## 原因
+
+当前优先验证统一入口和业务闭环，避免过早引入 Multi-Agent 协作、状态共享和跨 Agent 通信复杂度。
+
+## 后果与边界
+
+- Agent 负责意图理解、任务协调和工具调度，领域 Service 承担业务规则与数据操作。
+- 六个专业 Agent 仅作为未来候选演进方向；是否拆分由真实业务复杂度和收益决定。
+- 领域职责边界不因未来 Agent 形态变化而改变。
+
+
+---
+
+## ADR-002：LangGraph 是唯一 Agent 执行与状态编排框架
+
+
+- **状态：** 已确认。
+
+## 背景
+
+Agent 执行需要统一管理工作流、状态流转、持久化和受控工具调用，避免项目中出现多套并行执行机制。
+
+## 决策
+
+使用 LangGraph 管理 Agent 工作流、状态流转和受控工具调用循环；LangChain 提供模型及应用组件。
+
+## 原因
+
+避免维护第二套平行 Agent Loop，保持执行与状态编排方式统一。
+
+## 后果与边界
+
+- Agent 图、State、节点、边和 Checkpointer 统一基于 LangGraph。
+- LangChain 组件作为模型、Prompt、Tool 等能力的集成层，不承担另一套 Agent 执行循环。
+- 具体 Graph 结构和状态字段由系统架构及相关专题设计维护。
+
+
+---
+
+## ADR-003：采用 PostgreSQL + SQLAlchemy 2.x Async ORM
+
+
+- **状态：** 已确认。
+
+## 背景
+
+工程需要支持异步 API、事务化业务数据访问，以及与 LangGraph Checkpointer 协同的持久化能力。
+
+## 决策
+
+PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x Async ORM，使用 psycopg 3 异步驱动；具体依赖版本由项目 `pyproject.toml` 锁定。
+
+## 原因
+
+采用成熟的关系型数据库和异步 ORM，统一业务数据访问与事务管理方式。
+
+## 后果与边界
+
+- FastAPI 数据库依赖统一管理请求级 AsyncSession 和事务；正常完成提交，异常回滚。
+- Service / Repository 不自行提交或回滚事务。
+- LangGraph Checkpointer 使用独立 psycopg 异步连接池，不与业务 ORM 事务组成同一个原子事务。
+
+
+---
+
+## ADR-004：关联完整性由业务代码显式管理
+
+
+- **状态：** 已确认。
+
+## 背景
+
+项目需要在用户归属和业务规则校验过程中显式控制关联数据操作，不依赖数据库外键异常或 ORM 自动级联隐式改变业务行为。
+
+## 决策
+
+关联 ID 使用普通字段保存，不声明数据库外键约束，不使用 SQLAlchemy ForeignKey，也不依赖 ORM relationship 或自动级联。
+
+## 原因
+
+关联完整性与用户权限、业务规则共同由应用层控制，避免以数据库约束异常替代业务校验。
+
+## 后果与边界
+
+- 新增、修改、查询和删除关联数据时，由 Service / Repository 显式校验关联记录存在性、用户归属和业务规则。
+- 删除前由业务代码检查引用关系。
+- 工程细则见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的“数据关联与完整性”章节。
+
+
+---
+
+## ADR-005：项目与书籍实验严格隔离
+
+
+- **状态：** 已确认。
+
+## 背景
+
+仓库同时包含书籍实验、企业级落地工程和历史工程，需要明确各自用途，避免把实验代码或废弃实现误认为当前产品能力。
+
+## 决策
+
+- `book/` 承担书籍学习和独立实验。
+- `learning_companion/` 是唯一有效的企业级落地工程。
+- 根目录 `server/` 已作废，不再开发或维护。
+
+## 原因
+
+避免工程目录、依赖、配置、运行入口和实现状态混淆。
+
+## 后果与边界
+
+书籍实验可以作为知识来源，但其实现不代表 `learning_companion/` 已实现相同能力；企业级功能统一在 `learning_companion/` 中开发和维护。
+
+
+---
+
+## ADR-006：实现状态与产品目标分开维护
+
+
+- **状态：** 已确认。
+
+## 背景
+
+产品目标、目标架构和当前代码状态具有不同生命周期；如果在多个入口和设计文档中重复维护进度，容易产生冲突和过期描述。
+
+## 决策
+
+产品需求文档维护产品定位与业务需求；总体架构和专题设计文档维护目标架构及技术方案；当前实现、提交和验证状态统一维护在 `learning_companion/docs/implementation/implementation/IMPLEMENTATION_STATUS.md`。 `learning_companion/PROJECT_CONTEXT.md` 仅维护工程边界、核心工程约束、技术基线和文档导航，并引用实施状态文档。
+
+## 原因
+
+明确单一事实来源，避免将规划、代码提交和运行验证混为一谈。
+
+## 后果与边界
+
+- 设计文档不得根据目标方案推断功能已实现。
+- 实现状态必须分别说明实现、提交和验证证据。
+- 其他文档只引用实施状态，不复制动态进度清单。
+
+
+## 决策索引
+
+当前收录 ADR-001～ADR-008、ADR-010～ADR-011。ADR-009 为历史编号空缺，不代表漏载决策。所有收录决策当前状态均为已确认。
+
+---
+
+## ADR-007：新建 PostgreSQL 表统一使用 lc_ 前缀
+
+
+- **状态：** 已确认。
+
+## 背景
+
+项目需要统一自建 PostgreSQL 表的命名空间，便于区分项目业务表与外部组件或既有数据库对象。
+
+## 决策
+
+本项目后续新建的 PostgreSQL 表统一使用 `lc_` 前缀，表名采用小写 snake_case。
+
+## 原因
+
+通过统一前缀降低命名冲突风险，并保持项目数据库对象的可识别性。
+
+## 后果与边界
+
+- 适用于后续新增的业务表及项目自行定义的基础设施表。
+- 现有表不因该决策而要求重命名。
+- 可执行 DDL 和数据库注释规范见 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的数据库命名与注释章节。
+
+
+---
+
+## ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker
+
+
+- **状态：** 已确认。
+
+## 背景
+
+业务数据保存在 PostgreSQL，向量索引保存在 Qdrant。两者不支持同一原子事务，直接在业务请求中同步外部索引会引入跨存储失败窗口。
+
+## 决策
+
+需要同步到 Qdrant 的业务数据采用 PostgreSQL Transactional Outbox；Worker 从一开始采用独立进程部署，与 API 共用项目代码和 Docker Image，但独立启动、扩缩容及管理资源生命周期。
+
+## 原因与后果
+
+- **原因：** 将业务数据提交与待处理索引事件放入同一 PostgreSQL 事务，避免业务数据成功而事件丢失。
+- **后果：** 独立 Worker 异步执行索引操作，并通过幂等、重试、版本顺序和对账机制实现最终一致性。
+- **约束：** PostgreSQL 始终是权威数据源，Qdrant 仅作为可重建索引；不引入 Celery、Kafka 或 Redis 作为消息中间件。
+
+## 实施边界
+
+Outbox 表结构、事件字段、租约、重试、顺序处理和删除流程详见[向量索引与同步架构](technical-design.md#向量索引与同步架构)。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
+
+
+---
+
+## ADR-010：采用 Qdrant 作为统一向量检索基础设施
+
+
+- **状态：** 已确认。
+
+## 背景
+
+上下文管理与知识库需要语义向量检索，同时必须保留 PostgreSQL 权威数据源和索引可重建能力。
+
+## 决策
+
+采用一个 Qdrant 实例作为统一向量检索基础设施。当前规划两个 Collection：`lc_user_memories` 和 `lc_knowledge_chunks`。项目自建 Collection 统一使用 `lc_` 前缀。
+
+## 原因与后果
+
+- **原因：** 统一向量检索基础设施，避免用户记忆和知识检索各自引入不同向量数据库。
+- **后果：** 用户长期记忆与知识 Chunk 共用 Qdrant 基础设施，但使用独立 Collection；业务正文和元数据留在 PostgreSQL，检索命中后必须回查并执行用户归属、权限、版本和有效状态校验。
+- **约束：** Qdrant Payload 过滤不能替代服务端权限校验；更换 Embedding 模型时必须评估向量空间兼容性。
+
+## 实施边界
+
+Embedding Provider、向量维度与距离度量、Collection 映射、Payload 和 Point ID 规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+
+
+---
+
+## ADR-011：上下文管理总体架构
+
+
+- **状态：** 已确认。
+
+## 背景
+
+原始会话历史、业务事实、长期记忆和知识资料具有不同的数据权威、生命周期与检索方式，不能混为单一消息历史或统一向量索引。
+
+## 决策
+
+上下文管理按会话工作记忆、会话摘要、用户长期记忆、知识上下文、业务上下文和当前任务上下文六类组织，由 Context Builder 在每次 LLM 调用前按当前任务构建模型输入。
+
+Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qdrant 只承担需要语义召回的数据索引。
+
+## 原因与后果
+
+- **原因：** 将不同生命周期和权威来源的数据分开管理，避免摘要、记忆或向量召回替代业务事实。
+- **后果：** 模型输入按需构建并受 Token 预算约束；业务事实通过领域 Service 查询；检索结果注入模型前完成用户归属、权限、状态、版本和来源校验。
+- **约束：** 当前按单 Agent 实施，不引入 Multi-Agent 协作框架。
+
+## 实施边界
+
+上下文分类、摘要模型、运行时构建流程、检索协调和 Token 裁剪规则由[上下文管理架构](technical-design.md#上下文管理架构)维护；记忆与知识向量模型、索引同步规则由[向量索引与同步架构](technical-design.md#向量索引与同步架构)维护。本 ADR 不维护当前实现进度；实现、提交和验证状态见[实施状态](implementation/IMPLEMENTATION_STATUS.md)。
+
+## 关联文档
+
+- [项目上下文](../PROJECT_CONTEXT.md)
+- [系统总体架构](architecture/system-architecture.md)
+- [上下文管理架构](technical-design.md#上下文管理架构)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
+

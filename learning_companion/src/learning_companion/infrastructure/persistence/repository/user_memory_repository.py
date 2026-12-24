@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select, update, func
+from sqlalchemy import select, update, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learning_companion.infrastructure.persistence.database.model import UserMemory, UserMemoryVersion
@@ -27,11 +27,22 @@ class UserMemoryRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def list_user_memory(self, user_id:str) -> list[UserMemoryVersion]:
-        """查询用户可用的记忆列表"""
-        statement = (select(UserMemoryVersion)
-                     .join(UserMemory, UserMemory.id == UserMemoryVersion.memory_id)
-                     .where(UserMemory.user_id == user_id, UserMemory.status=='active'))
+    async def list_user_memory(self, user_id: str) -> list[UserMemoryVersion]:
+        """查询当前用户所有有效记忆的当前版本"""
+        statement = (
+            select(UserMemoryVersion)
+            .join(UserMemory, UserMemory.id == UserMemoryVersion.memory_id)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.status == "active",
+                UserMemoryVersion.id == UserMemory.current_version_id,
+                UserMemoryVersion.version == UserMemory.current_version,
+                or_(
+                    UserMemory.expires_at.is_(None),
+                    UserMemory.expires_at > func.now(),
+                ),
+            )
+        )
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
