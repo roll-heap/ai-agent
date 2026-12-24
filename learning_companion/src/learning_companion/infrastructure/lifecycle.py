@@ -30,7 +30,6 @@ class ApplicationLifecycle:
         self._init_sqlalchemy(settings.pgsql, stack)
         await self._init_checkpointer(settings.pgsql, stack)
         self._init_oss(settings.oss, stack)
-        # self._init_embedding(settings)
         self.app.state.chat_model = create_chat_model(settings.model)
         model_tools = self._init_tool()
         self.app.state.tutor_graph = build_tutor_graph(self.app.state.chat_model, self.app.state.checkpointer, model_tools)
@@ -103,9 +102,6 @@ class ApplicationLifecycle:
             # 注册应用关闭时释放 OSS 客户端。
             stack.push_async_callback(oss_client.close)
             self.app.state.file_storage = AliyunOSSFileStorage(client=oss_client, settings=oss)
-
-    def _init_embedding(self, settings:Settings):
-        ...
 
     def _init_tool(self) -> tuple:
         """
