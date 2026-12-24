@@ -8,7 +8,7 @@ class StoredObject:
     """对象存储上传结果"""
     storage_key:str
     file_size_bytes:int
-    stag:str|None = None
+    etag:str|None = None
 
 class FileStorageError(RuntimeError):
     """文件存储操作异常。"""
