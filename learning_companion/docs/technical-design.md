@@ -174,6 +174,7 @@
 - 文档更新、删除和索引同步必须具备可恢复机制。
 - 第一阶段先实现基础 Dense Retrieval 和来源追溯；关键词检索、混合检索、Reranker 根据效果评估后再决定，不作为当前前置依赖。
 - Agentic RAG、RAPTOR、GraphRAG 不属于当前实施前置范围。
+- 文档解析与 Chunk 切分组件及职责见[文档解析与 Chunk 切分设计](#文档解析与-chunk-切分设计)。
 
 ### 2.5 业务上下文
 
@@ -926,6 +927,41 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 ### 3.2 知识资产与文档数据模型
 
 知识资产采用四层结构：Asset → Document → DocumentVersion → Chunk。PostgreSQL 保存完整正文、版本关系和原文定位；Qdrant 只保存向量及检索所需 Payload。
+
+#### 文档解析与 Chunk 切分设计
+
+**目标与范围**
+
+第一阶段支持 PDF、DOCX、TXT、Markdown 四种格式；暂不支持 OCR。采用结构感知与语义切分结合的方式，在保留文档层级和来源定位的前提下识别语义边界，并控制 Chunk 长度。
+
+**组件选型**
+
+| 组件 | 职责 | 使用边界 |
+|---|---|---|
+| Docling | 解析文档、识别标题/段落/列表/表格等结构，提取来源位置信息 | 作为文档解析组件；不使用其 HybridChunker 与 LlamaIndex 再做重复切分 |
+| LlamaIndex Core | 提供语义切分节点解析能力 | 仅使用节点解析/切分组件，不引入完整 LlamaIndex RAG 体系 |
+| `SemanticDoubleMergingSplitterNodeParser` | 基于 Embedding 识别语义边界，并对相邻语义块进行合并 | 作为第一阶段主要语义切分器；中文句子边界通过自定义句子分割适配 |
+| `SentenceSplitter`（LlamaIndex Core） | 对超长语义块执行句子/Token 长度约束兜底 | 仅作为长度控制工具，不替代语义边界识别 |
+
+**处理流程**
+
+1. Docling 将原始文件解析为结构化文档，保留标题层级、块类型、内容及原文定位。
+2. 项目内部解析模型将 Docling 输出转换为统一的 ParsedDocument / ParsedBlock；业务 Service 不直接依赖 Docling 的内部对象。
+3. 按文档结构组织待切分内容，避免跨越不合理的标题、表格、代码块等边界。
+4. 将结构化内容适配为 LlamaIndex Node，调用 `SemanticDoubleMergingSplitterNodeParser` 识别语义边界并合并相邻语义片段。
+5. 使用适配中文标点的句子分割规则；语义切分结果再通过 `SentenceSplitter` 执行长度约束。语义切分器的字符长度参数不能替代 Embedding 模型 Token 限制，最终还需按实际 Embedding 模型的 Tokenizer 校验。
+6. 将切分结果映射为现有 `KnowledgeChunk` 字段，保留 `heading_path`、`source_locator` 和必要的解析元数据。
+
+**Embedding 适配与框架边界**
+
+- 语义切分需要 Embedding。复用项目既定的 `langchain_core.embeddings.Embeddings` 业务抽象，通过适配器实现 LlamaIndex 的 Embedding 接口；不另建一套模型配置或 Embedding Provider。
+- 后续接入 Qdrant 时，使用 Qdrant 官方 Python Client（`qdrant-client`）直接完成 Collection、Point 写入和检索；不引入 LlamaIndex 的 VectorStore、Index、Query Engine 或 Retriever 体系。
+- PostgreSQL 仍是文档、Chunk 正文及元数据的权威数据源；Qdrant 只保存向量和检索所需 Payload，命中后必须回查 PostgreSQL 完成权限、状态、版本和来源校验。
+- 当前 `lc_knowledge_chunks` 仍采用单层 Chunk 数据模型。本次决策不新增 Parent-Child 持久化关系或数据库字段；文档结构通过 `heading_path`、`source_locator` 和 `chunk_metadata` 保留。若后续检索评估证明需要父子块检索，再单独提出数据模型决策。
+
+**依赖边界**
+
+只引入 Docling 和 `llama-index-core` 所需能力，不引入完整 LlamaIndex 应用框架及其向量存储/检索组件。具体依赖版本、兼容性和 API 以实施时核实的稳定版本为准，并在依赖文件中锁定；本设计不预先虚构版本号。
 
 **1. `lc_knowledge_assets`：知识资产表**
 
