@@ -372,7 +372,7 @@ class KnowledgeService:
         document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
-        if document != StatusEnum.ACTIVE.value:
+        if document.status != StatusEnum.ACTIVE.value:
             raise ValueError("该知识文档不可用")
         return await self.version_repository.get_current_version(document)
 
