@@ -13,15 +13,11 @@ from loguru import logger
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
 from learning_companion.infrastructure.config import get_settings, Settings, PgSqlSettings, OSSSettings
-from learning_companion.infrastructure.document_processing.docling_parser import DoclingDocumentParser
-from learning_companion.infrastructure.document_processing.semantic_chunker import SemanticDocumentChunker
 from learning_companion.infrastructure.logging_config import LogConfig
 from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
 from learning_companion.infrastructure.storage.aliyun_oss_storage import create_oss_client, AliyunOSSFileStorage
 from learning_companion.infrastructure.tracing import Tracing
-from learning_companion.llm.embedding_adapter import LangChainEmbeddingAdapter
-from learning_companion.llm.embedding_factory import create_embeddings
 from learning_companion.llm.factory import create_chat_model
 from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
 from learning_companion.tools.execution import ToolSchemaValidator, InternalToolExecutor, \
@@ -97,29 +93,6 @@ async def init_OSS(oss:OSSSettings, stack:AsyncExitStack):
         stack.push_async_callback(oss_client.close)
         app.state.file_storage = AliyunOSSFileStorage(client=oss_client, settings=oss)
 
-async def init_embedding(settings:Settings):
-    # ================== Embeddings ==================
-    # 创建 LangChain Embeddings 实例。
-    embeddings = create_embeddings(settings.embedding)
-    # 适配成 LlamaIndex BaseEmbedding。
-    embedding_adapter = LangChainEmbeddingAdapter(embeddings=embeddings, model_name=settings.embedding.model_name)
-    # 创建 Docling 解析器。
-    # 同一个应用生命周期内复用。
-    document_parser = DoclingDocumentParser()
-    # 创建语义切分器。
-    document_chunker = SemanticDocumentChunker(
-        embedding_adapter=embedding_adapter,
-        breakpoint_percentile_threshold=settings.knowledge_processing.breakpoint_percentile_threshold,
-        buffer_size=settings.knowledge_processing.buffer_size,
-        chunk_size=settings.knowledge_processing.chunk_size,
-        chunk_overlap=settings.knowledge_processing.chunk_overlap,
-    )
-    # 注册到 app.state，供依赖注入使用。
-    app.state.embeddings = embeddings
-    app.state.embedding_adapter = embedding_adapter
-    app.state.document_parser = document_parser
-    app.state.document_chunker = document_chunker
-
 async def init_tool() -> tuple:
     # ================== 工具渐进式披露基础设施 ==================
     # 应用级Handler Registry
@@ -161,7 +134,6 @@ async def lifespan(app: FastAPI):
         await init_sql_alchemy(settings.pgsql, stack)
         checkpointer = await init_checkpointer(settings.pgsql, stack)
         await init_OSS(settings.oss, stack)
-        await init_embedding(settings)
         # ================== 创建模型 ==================
         app.state.chat_model = create_chat_model()
         model_tools = await init_tool()
