@@ -75,6 +75,27 @@ class OSSSettings(BaseModel):
                 raise ValueError("启用 OSS 时必须配置 bucket")
         return self
 
+class EmbeddingSettings(BaseSettings):
+    """
+    Embedding 模型配置。
+    """
+    # Embedding 模型名称
+    model_name:str = Field(validation_alias="MODEL_NAME")
+    # 服务地址
+    base_url:str = Field(validation_alias="BASE_URL")
+
+class KnowledgeProcessingSettings(BaseSettings):
+    """
+    知识文档解析与切分配置。
+    """
+    # SemanticSplitter 的语义断点百分位阈值。 阈值越高，通常越不容易切分。
+    breakpoint_percentile_threshold: int = Field(ge=0, le=100, validation_alias="PERCENTILE_THRESHOLD")
+    # 计算语义相似度时考虑的相邻句子数量。
+    buffer_size: int = Field(ge=1, validation_alias="BUFFER_SIZE")
+    # 单个 Chunk 的最大 Token 数。
+    chunk_size: int = Field(gt=0, validation_alias="CHUNK_SIZE")
+    # 相邻 Chunk 的重叠 Token 数
+    chunk_overlap: int = Field(ge=0, validation_alias="CHUNK_OVERLAP")
 
 
 
@@ -100,7 +121,9 @@ class Settings(BaseSettings):
     tracing: TraceSettings = Field(default_factory=TraceSettings, validation_alias="TRACING")
     model: ModelSettings = Field(default_factory=ModelSettings, validation_alias="MODEL")
     pgsql:PgSqlSettings = Field(default_factory=PgSqlSettings, validation_alias="PGSQL")
-    oss: OSSSettings = Field(default_factory=OSSSettings, validation_alias="OSS",)
+    oss: OSSSettings = Field(default_factory=OSSSettings, validation_alias="OSS")
+    embedding: EmbeddingSettings = Field(default_factory=EmbeddingSettings, validation_alias="EMBEDDING")
+    knowledge_processing: KnowledgeProcessingSettings = Field(default_factory=KnowledgeProcessingSettings, validation_alias="KNOWLEDGE_PROCESSING")
 
 @lru_cache
 def get_settings() -> Settings:

@@ -11,12 +11,16 @@ from loguru import logger
 
 from learning_companion.agent.graph import build_tutor_graph
 from learning_companion.api.router import api_router
-from learning_companion.infrastructure.config import get_settings
+from learning_companion.infrastructure.config import get_settings, Settings
+from learning_companion.infrastructure.document_processing.docling_parser import DoclingDocumentParser
+from learning_companion.infrastructure.document_processing.semantic_chunker import SemanticDocumentChunker
 from learning_companion.infrastructure.logging_config import LogConfig
 from learning_companion.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
 from learning_companion.infrastructure.storage.aliyun_oss_storage import create_oss_client, AliyunOSSFileStorage
 from learning_companion.infrastructure.tracing import Tracing
+from learning_companion.llm.embedding_adapter import LangChainEmbeddingAdapter
+from learning_companion.llm.embedding_factory import create_embeddings
 from learning_companion.llm.factory import create_chat_model
 from learning_companion.tools.dispatch.tool_dispatcher import ToolDispatcher
 from learning_companion.tools.execution import ToolSchemaValidator, InternalToolExecutor, \
@@ -87,6 +91,28 @@ async def lifespan(app: FastAPI):
             # 注册应用关闭时释放 OSS 客户端。
             stack.push_async_callback(oss_client.close)
             app.state.file_storage = AliyunOSSFileStorage(client=oss_client, settings=settings.oss,)
+
+        # ================== Embeddings ==================
+        # 创建 LangChain Embeddings 实例。
+        embeddings = create_embeddings(settings.embedding)
+        # 适配成 LlamaIndex BaseEmbedding。
+        embedding_adapter = LangChainEmbeddingAdapter(embeddings=embeddings, model_name=settings.embedding.model_name)
+        # 创建 Docling 解析器。
+        # 同一个应用生命周期内复用。
+        document_parser = DoclingDocumentParser()
+        # 创建语义切分器。
+        document_chunker = SemanticDocumentChunker(
+            embedding_adapter=embedding_adapter,
+            breakpoint_percentile_threshold=settings.knowledge_processing.breakpoint_percentile_threshold,
+            buffer_size=settings.knowledge_processing.buffer_size,
+            chunk_size=settings.knowledge_processing.chunk_size,
+            chunk_overlap=settings.knowledge_processing.chunk_overlap,
+        )
+        # 注册到 app.state，供依赖注入使用。
+        app.state.embeddings = embeddings
+        app.state.embedding_adapter = embedding_adapter
+        app.state.document_parser = document_parser
+        app.state.document_chunker = document_chunker
 
         # ================== 创建模型 ==================
         app.state.chat_model = create_chat_model()

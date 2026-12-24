@@ -36,6 +36,10 @@ dependencies = [
     "rank-bm25==0.2.2",
     "alibabacloud-oss-v2==1.4.2",
     "aiohttp==3.14.5",
+    # 负责 PDF、DOCX、TXT、Markdown 的解析
+    "docling==2.159.1",
+    # 只使用其中的语义切分组件，不引入 LlamaIndex 全量 RAG 体系
+    "llama-index-core==0.14.26",
 ]
 
 [project.optional-dependencies]
