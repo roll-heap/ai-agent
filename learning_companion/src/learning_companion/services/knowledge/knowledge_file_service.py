@@ -20,47 +20,22 @@ class KnowledgeFileService:
 
     STORAGE_PROVIDER = "aliyun_oss"
 
-    def __init__(
-        self,
-        *,
-        session: AsyncSession,
-        file_storage: FileStorage,
-    ):
+    def __init__(self, *, session: AsyncSession, file_storage: FileStorage,):
         self.file_storage = file_storage
         self.knowledge_service = KnowledgeService(session=session)
 
-    async def upload_document_version(
-        self,
-        *,
-        document_id: UUID,
-        user_id: str,
-        content: bytes,
-        original_filename: str,
-        media_type: str | None,
-        pipeline_version: str,
-        content_origin: str = "original",
-        source_uri: str | None = None,
-    ) -> KnowledgeDocumentVersion:
+    async def upload_document_version(self, *, document_id: UUID, user_id: str, content: bytes, original_filename: str, media_type: str | None, pipeline_version: str, content_origin: str = "original", source_uri: str | None = None,) -> KnowledgeDocumentVersion:
         """上传原始文件并创建文档版本。"""
-
         if not isinstance(content, bytes) or not content:
             raise ValueError("上传文件内容不能为空")
-
         if not original_filename or not original_filename.strip():
             raise ValueError("原始文件名不能为空")
-
         # 上传前校验文档归属及其状态。
-        document = await self.knowledge_service.get_document(
-            document_id=document_id,
-            user_id=user_id,
-        )
-
+        document = await self.knowledge_service.get_document(document_id=document_id, user_id=user_id)
         if document is None:
             raise ValueError("知识文档不存在或不属于当前用户")
-
         # 使用 UUID 生成唯一对象键，不使用用户文件名作为对象键。
         storage_key = f"knowledge/{document_id}/{uuid4().hex}"
-
         file_size_bytes = len(content)
         checksum_sha256 = hashlib.sha256(content).hexdigest()
 
@@ -76,7 +51,6 @@ class KnowledgeFileService:
         except FileStorageError:
             await self._compensate_delete(storage_key)
             raise
-
         # 只有 OSS 上传成功后，数据库写入失败才执行上传补偿。
         try:
             return await self.knowledge_service.create_document_version(
@@ -103,60 +77,24 @@ class KnowledgeFileService:
         except FileStorageError as cleanup_error:
             raise FileStorageCompensationError(storage_key) from cleanup_error
 
-    async def create_download_url(
-        self,
-        *,
-        document_id: UUID,
-        version_id: UUID,
-        user_id: str,
-    ) -> str:
+    async def create_download_url(self, *, document_id: UUID, version_id: UUID, user_id: str,) -> str:
         """校验文档版本归属后生成临时下载地址。"""
-
-        version = await self.knowledge_service.get_document_version(
-            version_id=version_id,
-            document_id=document_id,
-            user_id=user_id,
-        )
-
+        version = await self.knowledge_service.get_document_version(version_id=version_id, document_id=document_id, user_id=user_id)
         if version is None:
             raise ValueError("文档版本不存在或不属于当前用户")
-
         if version.storage_provider != self.STORAGE_PROVIDER:
             raise ValueError("该文档版本不属于当前 OSS 存储")
-
         if not version.storage_key:
             raise ValueError("该文档版本没有原始文件")
+        return await self.file_storage.create_download_url(storage_key=version.storage_key)
 
-        return await self.file_storage.create_download_url(
-            storage_key=version.storage_key,
-        )
-
-    async def download_document_version(
-        self,
-        *,
-        document_id: UUID,
-        version_id: UUID,
-        user_id: str,
-        destination: Path,
-    ) -> Path:
+    async def download_document_version(self, *, document_id: UUID, version_id: UUID, user_id: str, destination: Path,) -> Path:
         """校验文档版本归属后下载原始文件。"""
-
-        version = await self.knowledge_service.get_document_version(
-            version_id=version_id,
-            document_id=document_id,
-            user_id=user_id,
-        )
-
+        version = await self.knowledge_service.get_document_version(version_id=version_id, document_id=document_id, user_id=user_id)
         if version is None:
             raise ValueError("文档版本不存在或不属于当前用户")
-
         if version.storage_provider != self.STORAGE_PROVIDER:
             raise ValueError("该文档版本不属于当前 OSS 存储")
-
         if not version.storage_key:
             raise ValueError("该文档版本没有原始文件")
-
-        return await self.file_storage.download_to_path(
-            storage_key=version.storage_key,
-            destination=destination,
-        )
+        return await self.file_storage.download_to_path(storage_key=version.storage_key, destination=destination)
