@@ -19,7 +19,8 @@ async def lifespan(app: FastAPI):
     :return:
     """
     life_cycle = ApplicationLifecycle(app)
-    await life_cycle.lifespan()
+    async with life_cycle.lifespan():
+        yield
 
 
 

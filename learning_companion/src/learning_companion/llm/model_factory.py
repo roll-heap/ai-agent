@@ -2,7 +2,7 @@
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
-from learning_companion.infrastructure.config import get_settings, ModelSettings
+from learning_companion.infrastructure.config import ModelSettings
 
 
 def create_chat_model(model_config:ModelSettings) -> BaseChatModel:

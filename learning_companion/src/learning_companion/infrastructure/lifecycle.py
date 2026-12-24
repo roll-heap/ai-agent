@@ -30,7 +30,7 @@ class ApplicationLifecycle:
             self._init_log(settings, stack)
             self._init_sqlalchemy(settings.pgsql, stack)
             await self._init_checkpointer(settings.pgsql, stack)
-            await self._init_oss(settings.oss, stack)
+            self._init_oss(settings.oss, stack)
             # self._init_embedding(settings)
             self.app.state.chat_model = create_chat_model(settings.model)
             model_tools = self._init_tool()
@@ -41,11 +41,11 @@ class ApplicationLifecycle:
 
     def _init_log(self, settings, stack):
         """
-            初始化日志
-            :param settings:
-            :param stack:
-            :return:
-            """
+        初始化日志
+        :param settings:
+        :param stack:
+        :return:
+        """
         # 初始化日志基础组件设施，使用高配置中的文件大小和每日轮转时间创建日志轮转起
         LogConfig.init_logging(settings.logging)
         # 初始化OpenTelemetry追踪基础设施，为FastAPI自动接入http请求追踪
@@ -94,7 +94,7 @@ class ApplicationLifecycle:
         self.app.state.checkpointer = checkpointer
         return checkpointer
 
-    async def _init_oss(self, oss:OSSSettings, stack):
+    def _init_oss(self, oss:OSSSettings, stack):
         """
             阿里云OSS
             :param oss:
