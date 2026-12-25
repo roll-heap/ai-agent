@@ -25,13 +25,16 @@ PostgreSQL 是业务数据权威来源，Qdrant 是可重建索引。异步处�
 
 正式进入分阶段开发前，先完成以下设计收口。当前它们是需要进一步明确的设计事项，不应误认为已完成实现：
 
-### 2.1 文档处理事件与状态流转
+### 2.1 文档处理事件与状态流转（设计已确认）
 
-- 明确文档版本创建后产生的 `knowledge.document.process` 事件及其业务载荷、幂等键和版本标识。
-- 明确 Document Processing Worker 的事件领取、租约、重试、失败记录和重复投递处理。
-- 明确解析与切分成功后，Chunk 持久化、文档处理状态更新和 `knowledge.index.upsert` 事件必须在同一 PostgreSQL 事务中完成。
-- 明确 Index Worker 完成索引后如何激活对应文档版本，以及新版本失败时如何保证旧版本继续可检索。
-- 两类事件可以由同一 Worker 运行体系承载，但应保持处理阶段、事件类型和失败恢复边界清晰；不因此引入新的消息中间件。
+- 文档版本创建与 `knowledge.document.process` 事件在同一 PostgreSQL 事务提交；文档处理成功后，Chunk 持久化、版本状态改为 `indexing` 和 `knowledge.index.upsert` 事件在同一事务提交。
+- 文档处理与向量索引由两个独立 Worker 消费两个独立事件通道；每个文档版本各产生一条 process 和一条 upsert 事件，Index Worker 批量处理该版本全部 Chunk。
+- DocumentVersion 使用单一 `processing_status` 状态机：pending → parsing → chunking → indexing → ready；失败进入 failed。Outbox.status 与文档版本状态互相独立。
+- 两类事件均以 document_id 为 aggregate_id，以文档版本号为 aggregate_version；Payload 只保存 document_version_id、pipeline_version 等定位元数据，不保存正文或向量。
+- 幂等键分别为 `knowledge.document.process:{document_version_id}` 和 `knowledge.index.upsert:{document_version_id}`。
+- Worker 使用短事务 + `FOR UPDATE SKIP LOCKED` 领取事件；初始租约 60 秒，每 20 秒续租，续租和状态更新均校验 lease_token。临时错误采用带随机抖动的指数退避（基础 5 秒、上限 15 分钟），最多 8 次；永久错误直接失败。
+- process 与 upsert 两个通道分别按 Document 版本递增处理；较早版本失败默认阻塞同通道后续版本。Document 删除通过 deleting 状态形成屏障，删除事件版本号取该 Document 已创建的最大版本号加一；删除完成后通过对账清理可能的迟到孤儿 Point。
+- 新版本索引成功后才切换当前版本指针；失败不得影响旧版本可检索。
 
 ### 2.2 对象存储接口
 
@@ -48,8 +51,7 @@ PostgreSQL 是业务数据权威来源，Qdrant 是可重建索引。异步处�
 
 ### 2.4 检索设计一致性
 
-- 统一技术专题设计中 Dense-only 的阶段性描述与 ADR-013 确定的 Dense + Sparse/BM25 + RRF + Reranker 目标，避免出现互相冲突的实施依据。
-- 明确 Sparse/BM25 的实际存储与召回实现、Qdrant 能力边界、过滤策略和离线评测指标；具体模型与参数以兼容性验证和评测结果确定。
+- 检索目标统一为 Dense + Sparse/BM25 混合召回、RRF 融合和 Cross-Encoder Reranker 精排；具体 Sparse 存储与召回实现、Qdrant 能力边界及参数通过兼容性验证和离线评测确定。
 - SemanticSplitter 必须与仅使用 HybridChunker 的基线做离线对照，不能预设叠加后一定提升检索效果。
 
 ## 3. 分阶段实施顺序
@@ -61,10 +63,10 @@ PostgreSQL 是业务数据权威来源，Qdrant 是可重建索引。异步处�
 工作项：
 
 - 定义文档处理事件与索引事件的事件契约、幂等策略、状态转换及失败恢复边界。
-- 定义 Document Processing Worker 与 Index Worker 的职责边界和进程组织方式。
+- 已确认 Document Processing Worker 与 Index Worker 的职责边界、事件领取、租约、重试、失败处置和版本顺序规则。
 - 明确文件存储抽象及 S3 兼容实现的接口契约。
-- 明确文档版本、Chunk、索引状态及版本激活规则。
-- 明确 `parsed_structure`、`parent_chunk_id` 和数据库增量 SQL 方案。
+- 已确认文档版本、Chunk、索引状态、删除屏障及版本激活规则。
+- 已确定 `parsed_structure`、`parent_chunk_id` 和重新初始化场景下的完整建表 DDL。
 - 统一 Dense / Sparse / RRF / Reranker 的设计描述及评测要求。
 
 **阶段完成条件：** 相关技术设计、数据模型、事件契约和状态流转无相互冲突；需要新增的 DDL 与接口边界明确。阶段 0 完成前，不开始依赖这些规则的业务实现。
@@ -118,7 +120,7 @@ PostgreSQL 是业务数据权威来源，Qdrant 是可重建索引。异步处�
 
 - 完善 KnowledgeChunk ORM、Repository 和批量持久化流程。
 - 持久化内容、内容哈希、Token 统计、标题路径、来源定位、文档版本及可选父子关系。
-- 通过新增编号 SQL 变更补充 `parent_chunk_id` 等必要字段和索引。
+- 在完整建表 DDL `sql/008_create_knowledge_base.sql` 中定义 `parent_chunk_id` 等字段和索引；Outbox DDL 位于 `sql/009_create_outbox_events.sql`。
 - 明确重复处理、重建和版本替换时的 Chunk 幂等策略。
 - Chunk 持久化、文档处理状态更新和 `knowledge.index.upsert` Outbox 事件在同一 PostgreSQL 事务提交。
 
@@ -186,6 +188,6 @@ PostgreSQL 是业务数据权威来源，Qdrant 是可重建索引。异步处�
 
 当前状态以 [实施状态](IMPLEMENTATION_STATUS.md) 为准。最近一次实施前盘点发现：知识资产和文档版本管理已有基础实现；文件存储已有抽象及供应商专用实现；旧 DoclingParser 和 ParsedDocument 模型存在，但与新处理顺序不一致；Chunk 持久化有基础模型和 Repository；HybridChunker、Embedding、Qdrant、知识处理 Worker、完整检索和知识 API / Tools 尚未形成完整链路。
 
-**当前建议从阶段 0 开始。** 阶段 0 的事件契约、对象存储接口、数据模型 / 版本语义及检索设计一致性仍需收口；在这些设计点确认前，不应直接进入阶段 1 或继续扩展旧解析器。
+**当前仍处于阶段 0。** 文档处理事件、Worker 领取/租约/重试/版本顺序、知识库与 Outbox DDL、数据模型和检索目标已收口；下一项继续收口 S3 兼容对象存储接口契约。对象存储和检索实现边界全部确认前，不进入阶段 1。
 
 本计划的阶段完成情况不得仅因文档写入而更新为已完成，必须依据实际源码和验证证据记录。
