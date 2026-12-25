@@ -1139,7 +1139,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 - Document：`(asset_id, status, updated_at)`。
 - DocumentVersion：唯一 `(document_id, version)`。
 - Chunk：唯一 `(document_version_id, chunk_index)`。
-- 第一阶段不额外建立全文检索、JSONB GIN 或正文索引；先采用 Qdrant Dense Retrieval，后续按实际查询与性能数据评估。
+- 第一阶段不额外建立 PostgreSQL 全文检索、JSONB GIN 或正文索引；检索目标采用 Dense + Sparse/BM25 混合召回、RRF 融合和 Cross-Encoder Reranker，具体存储与召回实现按 ADR-013 及离线评测确定。
 
 四张表的命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范；本节维护知识资产模型自身的字段与业务约束。
 
@@ -1147,80 +1147,97 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 ### 3.3 Outbox 事件数据模型
 
-采用一张通用表 `lc_outbox_events`，统一承载用户记忆和知识 Chunk 的向量索引创建、更新与删除事件。
+采用一张通用表 `lc_outbox_events`，统一承载用户记忆索引事件，以及知识文档处理、索引和删除事件。
 
-| 字段 | 建议类型 | 约束与说明 |
+| 字段 | 类型 | 约束与说明 |
 |---|---|---|
 | `id` | UUID | 主键 |
-| `idempotency_key` | VARCHAR(128) | 非空唯一；由业务操作生成的稳定幂等键，同一逻辑操作重试必须复用 |
-| `event_type` | VARCHAR(64) | 如 `memory.index.upsert`、`memory.index.delete`、`knowledge.index.upsert`、`knowledge.index.delete` |
-| `aggregate_type` | VARCHAR(64) | 聚合类型，如 memory、knowledge_document |
-| `aggregate_id` | UUID | 聚合对象 ID |
-| `aggregate_version` | INTEGER | 聚合版本；必须大于 0 |
-| `event_payload` | JSONB | 事件所需定位信息，不复制业务正文 |
+| `idempotency_key` | VARCHAR(128) | 非空唯一；同一逻辑操作重试必须复用 |
+| `event_type` | VARCHAR(64) | `memory.index.upsert`、`memory.index.delete`、`knowledge.document.process`、`knowledge.index.upsert`、`knowledge.index.delete` |
+| `aggregate_type` | VARCHAR(64) | `memory` 或 `knowledge_document` |
+| `aggregate_id` | UUID | 聚合对象 ID；知识事件使用 `document_id` |
+| `aggregate_version` | INTEGER | 必须大于零；知识 process/upsert 使用文档版本号，delete 使用该文档已创建的最大版本号加一 |
+| `event_payload` | JSONB | 仅保存定位和处理元数据，不复制正文或向量 |
 | `status` | VARCHAR(20) | `pending`、`processing`、`completed`、`failed`、`superseded` |
-| `attempt_count` | INTEGER | 已尝试次数，默认 0，取值范围为 0～8 |
+| `attempt_count` | INTEGER | 已领取执行次数，范围 0～8 |
 | `available_at` | TIMESTAMPTZ | 最早可领取时间 |
-| `locked_until` | TIMESTAMPTZ | 可空；当前处理租约截止时间 |
-| `lease_token` | UUID | 可空；本次处理权令牌 |
-| `worker_id` | VARCHAR(128) | 可空；当前 Worker 标识 |
-| `last_error` | TEXT | 可空；最近一次错误 |
-| `created_at` | TIMESTAMPTZ | 创建时间 |
-| `updated_at` | TIMESTAMPTZ | 更新时间 |
-| `completed_at` | TIMESTAMPTZ | 可空；完成时间 |
+| `locked_until` | TIMESTAMPTZ | 当前租约截止时间 |
+| `lease_token` | UUID | 当前处理租约令牌 |
+| `worker_id` | VARCHAR(128) | 当前 Worker 标识 |
+| `last_error` | TEXT | 最近一次处理错误 |
+| `created_at` / `updated_at` | TIMESTAMPTZ | 创建及最近更新时间 |
+| `completed_at` | TIMESTAMPTZ | 仅 completed 状态有值 |
 
-约束与索引：
-- `idempotency_key` 建立唯一约束；不对 `aggregate_type + aggregate_id + aggregate_version + event_type` 建立全局唯一约束，因为同一版本可能存在合法的重新索引、重建或删除后重建操作。
-- 同一逻辑请求重试必须复用原 `idempotency_key`；新的独立重建/修复操作使用新的幂等键。业务层负责生成并持久化该键。
-- `attempt_count` 必须在 0～8 之间；`aggregate_version > 0`。
-- `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；`status != processing` 时三者必须全部为空。该组合通过 CHECK 约束保证。
-- Worker 完成、失败或释放任务时清理租约字段；租约过期后重新领取会生成新的 `lease_token`，旧 Worker 的状态更新必须因令牌不匹配而被拒绝。
-- 索引：`(status, available_at, created_at)`、`(aggregate_type, aggregate_id, aggregate_version)`、`(status, locked_until)`。
-- 表命名、中文注释及关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范。
+**约束与索引**
 
-事件约定：
-- 用户记忆事件以 Memory 为聚合对象；Payload 保存 `memory_id`、版本及操作所需标识。记忆每个版本使用独立确定性 Point ID。记忆索引创建/更新事件的 `aggregate_version` 使用对应记忆版本号；`memory.index.delete` 删除事件使用 `current_version + 1`，即当前记忆版本号加 1；记忆主表的 `current_version` 为非空字段。
-- 知识索引事件以 Document 为聚合对象。索引事件的 `aggregate_version` 使用对应文档版本号，Payload 保存 `document_version_id`；Worker 回查 PostgreSQL 获取该版本的 Chunk。
-- `aggregate_version` 表示同一 Document 聚合对象的 Outbox 事件顺序，不应简单等同于所有事件对应的文档内容版本号。`knowledge.index.delete` 删除事件的版本号统一取 `(current_version or 0) + 1`：已有当前版本时取当前文档版本号加 1；文档从未创建过版本（`current_version` 为空）时取 1。该规则保证删除事件版本号大于此前已发布的文档索引事件，并满足 `aggregate_version > 0`。
-- 删除事件必须在权威记录仍可读取时执行。先逻辑标记 `deleting`，并在同一 PostgreSQL 事务中写入 Outbox；Worker 清理 Qdrant/文件存储并确认成功后，业务 Service 才能物理删除 PostgreSQL 权威数据。
-- `event_payload` 不复制记忆或 Chunk 正文，Worker 始终回查 PostgreSQL 权威数据。
-- 同一聚合对象按版本顺序处理；失败事件默认阻塞后续版本。旧事件只有在核验当前 PostgreSQL 版本及目标索引状态后才可标记 `superseded`。
+- `idempotency_key` 建立唯一约束；不对聚合、版本和事件类型建立全局唯一约束，以支持独立重建、修复和删除后重建。
+- `attempt_count` 限制在 0～8；`aggregate_version > 0)。
+- `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；其他状态下必须全部为空。
+- `completed_at` 仅在 `completed` 状态写入，其他状态必须为空。
+- 使用待领取事件、租约中的事件及聚合事件通道/版本建立部分索引，避免终态事件进入 Worker 热路径。
+- 具体可执行结构以 `sql/009_create_outbox_events.sql` 为准。
+
+**事件契约与幂等键**
+
+- `knowledge.document.process`：由 KnowledgeService 在创建 DocumentVersion 的同一事务中写入；`aggregate_id = document_id`，`aggregate_version = document_version.version`；Payload 至少包含 `document_version_id`、`pipeline_version`。
+- `knowledge.index.upsert`：由 Document Processing Worker 在 Chunk 持久化、版本状态改为 `indexing` 的同一事务中写入；聚合标识和版本号同上；Payload 至少包含 `document_version_id`。Index Worker 批量读取该版本全部 Chunk。
+- 上述两个事件每个文档版本各产生一条，幂等键分别为 `knowledge.document.process:{document_version_id}` 和 `knowledge.index.upsert:{document_version_id}`。
+- `knowledge.index.delete`：文档进入 `deleting` 状态时，在同一事务写入；`aggregate_version = MAX(document_version.version) + 1`，没有任何版本时取 1。这里使用已创建的最大版本号，而不是当前已激活版本号，避免未激活的新版本与删除事件发生版本号冲突。
+- 记忆事件以 Memory 为聚合对象；Payload 保存记忆标识、版本及操作所需信息。记忆每个版本使用独立确定性 Point ID；记忆删除事件版本号使用当前版本号加一。
+- 同一逻辑操作复用幂等键；独立重建/修复操作使用新的幂等键。Worker 始终回查 PostgreSQL 权威数据，不从 Payload 获取正文或向量。
 
 ## 4. Transactional Outbox 与 Worker
 
-PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知识 Chunk，其业务数据与 Outbox 事件必须在同一个 PostgreSQL 事务中写入。
+PostgreSQL 与 Qdrant 不组成分布式事务。业务数据与对应 Outbox 事件必须在同一个 PostgreSQL 事务中写入。
 
 处理流程：
 
 ```text
-领域 Service
-   │
-   ├─ 写入/更新 PostgreSQL 权威数据
-   └─ 同事务写入 Outbox 事件
+KnowledgeService
+   └─ 创建 DocumentVersion + knowledge.document.process
              │
              ▼
-       独立 Worker 领取事件
+Document Processing Worker
+   └─ Docling → HybridChunker → Pipeline → Chunk
+      同事务持久化 Chunk + processing_status=indexing
+      + knowledge.index.upsert
              │
              ▼
-     读取 PostgreSQL 当前版本
-             │
-             ▼
-       Embedding → Qdrant
-             │
-             ▼
-       更新事件处理状态
+Index Worker
+   └─ 批量 Embedding → Qdrant
+      成功后同事务完成事件，并按版本规则激活 Document
 ```
 
-工程约束：
-1. API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动，独立管理资源生命周期。
-2. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 领取事件；领取事务快速提交，外部 Embedding / Qdrant 调用期间不持有数据库行锁。
-3. 事件状态包括 `pending`、`processing`、`completed`、`failed`、`superseded`。
-4. 使用租约、续租和唯一 `lease_token` 管理处理权；`processing` 状态下三个租约字段必须全部非空，其他状态下全部为空；事件状态更新必须校验令牌，完成、失败或释放时清理租约字段。
-5. 临时错误采用带随机抖动的指数退避，最多尝试 8 次；达到上限后进入 `failed`，保留错误信息等待人工处理。
-6. 同一业务对象按版本顺序处理；失败事件默认阻塞该对象后续版本，核验 PostgreSQL 当前版本后才可标记旧事件为 `superseded`。
-7. 使用稳定 Point ID 保证重复操作幂等；Worker 以 PostgreSQL 当前状态为准，避免过期事件覆盖新版本。
-8. 租约不能为 Qdrant 外部写入提供原子 fencing。对迟到写入等竞态，通过版本核验、索引对账和重建最终收敛。
-9. 不引入 Celery、Kafka 或 Redis 作为消息中间件。
+**事件领取与租约**
+
+1. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 原子领取事件；领取事务只负责选取和更新事件，随后立即提交。外部 Docling、Embedding、Qdrant 调用期间不持有 PostgreSQL 行锁。
+2. 领取时将状态改为 `processing`，`attempt_count + 1`，生成新的 UUID `lease_token`，写入 `worker_id` 和 `locked_until`。
+3. 初始租约 60 秒；长任务每 20 秒续租。续租要求事件仍为 processing、令牌匹配且租约尚未过期。
+4. 完成、失败和续租均必须校验 `lease_token`；完成或失败时清空三个租约字段。租约过期重新领取时必须生成新令牌，旧 Worker 不得再更新事件状态。
+
+**重试与失败处置**
+
+1. 临时网络错误、超时、限流和依赖服务暂不可用采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多领取执行 8 次。
+2. 可确定为永久错误的输入或业务错误直接进入 `failed`，保留错误分类和最近错误信息。
+3. 达到最大尝试次数后进入 `failed`，不自动无限重试；等待人工诊断和重新投递。新的人工修复/重建操作使用新的幂等键。
+4. Worker 崩溃导致租约过期时，事件可重新领取；重新领取计入一次尝试。
+
+**版本顺序与删除屏障**
+
+1. `knowledge.document.process` 与 `knowledge.index.upsert` 是两个独立处理通道，分别由 Document Processing Worker 和 Index Worker 消费；各通道内按同一 Document 的文档版本递增处理。不能把两个事件类型合并成一个简单的全局版本队列，因为同一文档版本会各自产生一条事件。
+2. 同一通道的较早版本处于 pending、processing 或 failed 时，后续版本默认不得越过；只有核验 PostgreSQL 文档状态、当前版本指针和目标索引状态后，才能将已无处理价值的旧事件标记为 superseded。
+3. 新版本索引成功后才允许切换 Document 当前版本指针；切换必须校验目标版本仍属于该 Document、处理状态仍为 indexing，且版本号大于当前版本。新版本失败不得影响旧版本检索。
+4. Document 进入 deleting 必须先在 PostgreSQL 事务中阻断检索并写入 delete 事件。此后两个知识处理 Worker 不得再领取该 Document 的 process/upsert 事件；尚未开始的旧事件应标记为 superseded。删除 Worker 必须等待已领取的相关处理事件退出 processing，再清理该 Document 的全部 Qdrant Point 和原始对象。
+5. 租约令牌只能 fencing PostgreSQL 状态更新，不能对 Qdrant 外部请求提供原子 fencing。迟到写入仍可能造成孤儿 Point，因此删除操作必须幂等，并由周期性 PostgreSQL/Qdrant 对账清理孤儿索引；检索始终回查 PostgreSQL，已删除或 deleting 的文档不能进入结果。
+6. 删除事件成功前保留 PostgreSQL 权威记录和对象定位信息；全部外部清理完成后，才按 Chunk → DocumentVersion → Document → Asset 顺序物理删除业务数据。
+
+**一致性约束**
+
+- 使用确定性 Point ID，保证同一版本重复 upsert 可幂等执行。
+- Qdrant 写入成功但 PostgreSQL 状态提交失败时，允许事件重试；重复 upsert 不产生额外 Point。
+- 旧版本事件不得覆盖新版本当前指针；Qdrant 迟到写入通过 PostgreSQL 版本校验和对账最终收敛。
+- 不引入 Celery、Kafka 或 Redis 作为消息中间件。
+- API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动并分别管理资源生命周期。
 
 会话摘要不向量化，因此不产生摘要索引事件。会话摘要的持久化与版本管理由摘要专题设计，不能机械套用 Qdrant 索引流程。
 
@@ -1264,7 +1281,7 @@ Agentic RAG、RAPTOR、GraphRAG 不属于当前基础检索链路的前置依赖
 
 ## 6. DDL 文件与部署约定
 
-- 九张上下文管理及向量索引相关表的完整 PostgreSQL DDL 统一保存在 `learn_partner/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
+- 上下文管理及向量索引相关 PostgreSQL DDL 分别保存在 `learn_partner/sql/004_create_conversation_summaries.sql`、`005_create_user_memories.sql`、`008_create_knowledge_base.sql` 和 `009_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
 - 本专题文档只维护数据模型、索引同步和业务处理规则，不重复维护完整 DDL。
 
 - 开发环境计划通过 Docker Compose 部署 Qdrant；生产环境独立部署，与应用服务分离。
