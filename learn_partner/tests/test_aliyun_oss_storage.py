@@ -21,7 +21,7 @@ async def test_upload_file_to_aliyun_oss():
 
     client = create_oss_client(settings)
     storage = AliyunOSSFileStorage(client=client, settings=settings)
-    content = b"Learning Companion OSS integration test"
+    content = b"AI Learning Partner OSS integration test"
     storage_key = f"knowledge/{uuid4().hex}.txt"
     # try:
     result = await storage.upload(
