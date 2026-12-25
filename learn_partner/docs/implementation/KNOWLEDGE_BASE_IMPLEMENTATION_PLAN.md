@@ -54,7 +54,7 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 ### 阶段 0：设计与完整 DDL
 统一四张知识库表的字段、约束、索引、中文注释和状态语义；更新 008_create_knowledge_base.sql，删除 parsed_structure、source_uri 和 indexing；更新 009_create_outbox_events.sql，知识库事件只保留 knowledge.document.process，同时保留记忆事件；统一技术专题设计、ADR 和状态文档。
 
-**完成条件：** 文档、DDL 和现有 Outbox ORM 不再矛盾。本阶段不执行 SQL、不运行测试。
+**完成条件：** 文档、DDL 和现有 Outbox ORM 不再矛盾。本阶段不运行测试。数据库 SQL 的执行由用户在设计确认后单独完成。
 
 ### 阶段 1：知识库数据模型与领域基础
 实现 Asset、Document、DocumentVersion、Chunk ORM 和 Repository；实现资产、文档及版本的归属校验、版本号分配、状态转换和当前版本指针更新规则。新实现不受已删除旧接口约束。
@@ -95,4 +95,4 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 
 ## 6. 当前进度
 
-阶段 0 已完成：新的文档入库设计、ADR、实施计划、状态说明、知识库完整建表 SQL 和 Outbox SQL / ORM 约束已提交。数据库 SQL 尚未执行，未运行测试。下一步进入阶段 1，重建知识库 ORM、Repository 和领域 Service。
+阶段 0 已完成：新的文档入库设计、ADR、实施计划、状态说明、知识库完整建表 SQL 和 Outbox SQL / ORM 约束已提交；用户已确认执行 `008_create_knowledge_base.sql` 和 `009_create_outbox_events.sql`。未运行测试。下一步进入阶段 1，重新设计并实现知识库 ORM、Repository 和领域 Service。
