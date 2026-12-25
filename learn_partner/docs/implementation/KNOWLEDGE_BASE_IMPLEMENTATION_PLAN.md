@@ -70,16 +70,16 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 保留 FileStorage Protocol，使用阿里云 OSS 原生 SDK 实现上传、下载和删除；实现文件校验、对象键、SHA-256 和文件元数据；上传对象后创建 DocumentVersion，并在同一 PostgreSQL 事务中写入 process Outbox 事件；事务失败时执行 OSS 删除补偿并记录补偿失败；提供本轮必要的资产、文档、版本和上传 API。
 
 ### 阶段 3：通用 Outbox Worker 基础设施
-实现事件领取、租约、续租、完成、失败和重试；使用 FOR UPDATE SKIP LOCKED 短事务；按事件类型分发；不同文档版本独立并发，不采用 FIFO；实现最终事务的 OutboxEvent → Document → DocumentVersion → Chunk 锁顺序及 lease_token fencing；API 与 Worker 共用代码和镜像，但作为独立进程启动。
+实现事件领取、租约、续租、完成、失败和重试；使用 FOR UPDATE SKIP LOCKED 短事务；按事件类型分发；不同文档版本独立并发，不采用 FIFO；实现最终事务的 OutboxEvent → Document → DocumentVersion → Chunk 锁顺序及 lease_token fencing。建立统一处理异常契约：内部异常分类、稳定错误码、异常链保留、LeaseLostError 与 CommitOutcomeUnknownError 的独立处理，以及 Worker 的统一分类与状态恢复；明确 OSS、文件校验和 PostgreSQL 异常映射。API 与 Worker 共用代码和镜像，但作为独立进程启动。
 
 ### 阶段 4：Docling 解析与 Chunk Pipeline
-实现 DoclingSDKAdapter、DocumentProcessingPipeline、ElementRouter、ChunkingStrategy、可选 SemanticChunker 和 KnowledgeChunkMapper。处理顺序为 DocumentConverter → 原生 DoclingDocument → HybridChunker → Pipeline 元素分流及元数据整理 →（经评测启用的）局部 SemanticSplitter → Mapper。SemanticSplitter 不得跨越单个 HybridChunker Chunk、标题、章节或文档边界；不引入 DoclingReader、llama-index-readers-docling 或完整 LlamaIndex 应用框架。
+实现 DoclingSDKAdapter、DocumentProcessingPipeline、ElementRouter、ChunkingStrategy、可选 SemanticChunker 和 KnowledgeChunkMapper。处理顺序为 DocumentConverter → 原生 DoclingDocument → HybridChunker → Pipeline 元素分流及元数据整理 →（经评测启用的）局部 SemanticSplitter → Mapper。SemanticSplitter 不得跨越单个 HybridChunker Chunk、标题、章节或文档边界；不引入 DoclingReader、llama-index-readers-docling 或完整 LlamaIndex 应用框架。Docling Adapter 将已知异常映射为内部异常并保留原始异常链；必须检查转换状态及错误明细。PARTIAL_SUCCESS 一律不得作为成功结果或持久化部分 Chunk：可恢复页面故障归为 Transient 并重试整个文档；确定不可恢复的页面错误归为 Permanent；无法明确分类归为 Unexpected。
 
 ### 阶段 5：Chunk 持久化与版本完成
 按文档版本批量持久化 Chunk；采用稳定 chunk_index 和内容哈希支持幂等；校验 Parent-Child 关系只指向同版本 Parent；Chunk 全部持久化、版本状态更新为 ready、当前版本指针单调递增推进及 Outbox 事件标记 completed，必须在同一 PostgreSQL 事务中完成。不同版本可以并发完成，迟到的较小版本不得回退当前版本指针。
 
 ### 阶段 6：自动化测试与统一验证
-为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、租约丢失后的旧 Worker 写入拦截、并发领取、最终事务锁顺序、Permanent/Transient/Lost Lease/Unexpected 分类、版本与事件成对恢复、状态提交结果不确定、重试耗尽、人工重投复用原事件及重置执行轮次、不同版本并发及乱序完成、当前版本指针单调递增、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
+为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、租约丢失后的旧 Worker 写入拦截、并发领取、最终事务锁顺序、Permanent/Transient/Lost Lease/Unexpected 分类、LeaseLostError 与 CommitOutcomeUnknownError 边界、OSS 网络/超时/429/5xx/404/权限与配置错误映射、文件校验错误、Docling FAILURE/PARTIAL_SUCCESS 的错误明细分类、PARTIAL_SUCCESS 禁止部分入库、PostgreSQL 死锁/序列化失败/约束冲突/提交结果不确定、异常链和敏感日志检查、版本与事件成对恢复、重试耗尽、人工重投复用原事件及重置执行轮次、不同版本并发及乱序完成、当前版本指针单调递增、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
 
 ## 4. 本轮明确不实施
 
