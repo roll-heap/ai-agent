@@ -51,17 +51,17 @@
 | 项目 | 职责 | 项目根目录 | 环境管理 |
 |---|---|---|---|
 | `book` | 书籍知识学习、书籍实验和独立学习实践 | `book/` | 独立维护 |
-| `learning_companion` | 个人 AI 学习导师产品及其企业级 Agent 工程实现 | `learning_companion/` | 独立维护，具体方式以项目配置为准 |
+| `learning_partner` | 个人 AI 学习导师产品及其企业级 Agent 工程实现 | `learning_partner/` | 独立维护，具体方式以项目配置为准 |
 | `server` | 已作废的历史遗留工程，仅供必要时查阅历史实现 | `server/` | 不再维护 |
 
-**企业级落地工程唯一性约束：** `learning_companion/` 是本仓库唯一有效的企业级落地工程。根目录 `server/` 已作废，仅保留历史代码和文档供追溯；不得在其中继续开发、维护或验证新功能，也不得将其架构、代码或实现状态视为 `learning_companion/` 的现状或默认实现依据。确需参考历史代码时，必须结合当前需求重新评估，并在 `learning_companion/` 中独立设计和实现。
+**企业级落地工程唯一性约束：** `learning_partner/` 是本仓库唯一有效的企业级落地工程。根目录 `server/` 已作废，仅保留历史代码和文档供追溯；不得在其中继续开发、维护或验证新功能，也不得将其架构、代码或实现状态视为 `learning_partner/` 的现状或默认实现依据。确需参考历史代码时，必须结合当前需求重新评估，并在 `learning_partner/` 中独立设计和实现。
 
 执行任务时必须先识别所属项目：
 - 书籍主线学习、书籍实验和独立学习实践，默认在 `book/` 项目及其环境中进行。
-- AI Learning Companion 的产品设计、架构分析、开发、测试和运行，默认在 `learning_companion/` 项目及其独立环境中进行。
+- AI Learning Companion 的产品设计、架构分析、开发、测试和运行，默认在 `learning_partner/` 项目及其独立环境中进行。
 - 跨项目管理规范、仓库总览和项目导航由仓库根目录文档维护。
 - 两个项目的依赖、配置、运行入口和环境相互独立；不得默认跨项目安装依赖、复用虚拟环境或将一个项目的实现状态视为另一个项目的事实。
-- 书籍专题文档与 `learning_companion/` 的正式实现必须明确区分；独立学习实践不自动代表产品已经实现。
+- 书籍专题文档与 `learning_partner/` 的正式实现必须明确区分；独立学习实践不自动代表产品已经实现。
 
 ### 2.2 分支约定
 
@@ -74,7 +74,7 @@
 
 ### 2.3 文档职责
 
-book 与 learning_companion 项目分别维护自己的项目上下文、入口说明和专题文档，不将两个项目的技术栈、实现状态或项目决策写入同一份项目文档。跨项目关系和比较内容放在仓库级文档中。
+book 与 learning_partner 项目分别维护自己的项目上下文、入口说明和专题文档，不将两个项目的技术栈、实现状态或项目决策写入同一份项目文档。跨项目关系和比较内容放在仓库级文档中。
 
 | 文档 | 维护内容 |
 |---|---|
@@ -82,13 +82,13 @@ book 与 learning_companion 项目分别维护自己的项目上下文、入口�
 | 根目录 readMe.md | 仓库入口和两个项目导航 |
 | 根目录 conda.md | 通用 Conda 命令说明 |
 | book/PROJECT_CONTEXT.md、book/README.md | book 项目背景、学习进度、书籍路线和项目入口 |
-| learning_companion/PROJECT_CONTEXT.md、learning_companion/README.md | AI Learning Companion 工程边界、核心约束、技术基线和项目入口 |
-| learning_companion/docs/ | 产品需求、总体架构、专题设计、ADR、实施状态和文档规范；各类事实按专题唯一维护 |
+| learning_partner/PROJECT_CONTEXT.md、learning_partner/README.md | AI Learning Companion 工程边界、核心约束、技术基线和项目入口 |
+| learning_partner/docs/ | 产品需求、总体架构、专题设计、ADR、实施状态和文档规范；各类事实按专题唯一维护 |
 | book/chapterN/ | 对应章节的书籍知识、实验、独立实践和学习进度 |
-| 根目录 docs/ | 仅维护必要的跨 book / learning_companion 项目说明 |
+| 根目录 docs/ | 仅维护必要的跨 book / learning_partner 项目说明 |
 | 源码 | 对应项目当前实际代码实现 |
 
-book 专题文档记录书籍知识、实验和独立实践；learning_companion 的产品需求、总体架构、专题设计、架构决策和工程实现状态分别归入 `learning_companion/docs/` 下的对应文档；实施状态只在 `IMPLEMENTATION_STATUS.md` 维护。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
+book 专题文档记录书籍知识、实验和独立实践；learning_partner 的产品需求、总体架构、专题设计、架构决策和工程实现状态分别归入 `learning_partner/docs/` 下的对应文档；实施状态只在 `IMPLEMENTATION_STATUS.md` 维护。跨项目比较不得混入任一项目的专属上下文文档。文档应各司其职，避免重复记录同一信息。
 
 ### 2.4 资料读取原则
 
@@ -98,8 +98,8 @@ book 专题文档记录书籍知识、实验和独立实践；learning_companion
 |---|---|
 | 书籍知识学习 | 当前章节进度和相关专题文档 |
 | `book/PROJECT_CONTEXT.md` | book 项目背景、学习进度、书籍路线和项目入口 |
-| `learning_companion/PROJECT_CONTEXT.md` | 工程边界、核心约束、技术基线和文档导航 |
-| `learning_companion/docs/implementation/IMPLEMENTATION_STATUS.md` | learning_companion 实际实现、提交和验证状态 |
+| `learning_partner/PROJECT_CONTEXT.md` | 工程边界、核心约束、技术基线和文档导航 |
+| `learning_partner/docs/implementation/IMPLEMENTATION_STATUS.md` | learning_partner 实际实现、提交和验证状态 |
 | 源码分析或代码修改 | 相关源码、调用链及必要的配置 |
 | 技术方案设计 | 相关项目背景、现有设计和已确认决策 |
 | 文档修改 | 目标文档及其关联文档 |
@@ -276,7 +276,7 @@ book 专题文档记录书籍知识、实验和独立实践；learning_companion
 
 ### 5.3 工程质量与安全
 
-涉及 `learning_companion` 的 Agent 工程实现时，根据实际场景评估：
+涉及 `learning_partner` 的 Agent 工程实现时，根据实际场景评估：
 
 - 工具调用的权限控制、参数校验和执行边界。
 - Prompt Injection 等输入内容带来的安全风险。
