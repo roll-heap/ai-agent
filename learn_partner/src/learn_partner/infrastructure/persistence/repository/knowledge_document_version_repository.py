@@ -20,15 +20,11 @@ class KnowledgeDocumentVersionRepository:
         return version
 
     async def get_by_id(self, version_id: UUID) -> KnowledgeDocumentVersion | None:
-        statement = select(KnowledgeDocumentVersion).where(
-            KnowledgeDocumentVersion.id == version_id
-        )
+        statement = select(KnowledgeDocumentVersion).where(KnowledgeDocumentVersion.id == version_id)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_by_document_and_version(
-        self, document_id: UUID, version: int
-    ) -> KnowledgeDocumentVersion | None:
+    async def get_by_document_and_version(self, document_id: UUID, version: int) -> KnowledgeDocumentVersion | None:
         statement = select(KnowledgeDocumentVersion).where(
             KnowledgeDocumentVersion.document_id == document_id,
             KnowledgeDocumentVersion.version == version,
@@ -36,9 +32,7 @@ class KnowledgeDocumentVersionRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_by_id_and_document_id(
-        self, version_id: UUID, document_id: UUID
-    ) -> KnowledgeDocumentVersion | None:
+    async def get_by_id_and_document_id(self, version_id: UUID, document_id: UUID) -> KnowledgeDocumentVersion | None:
         statement = select(KnowledgeDocumentVersion).where(
             KnowledgeDocumentVersion.id == version_id,
             KnowledgeDocumentVersion.document_id == document_id,
@@ -46,9 +40,7 @@ class KnowledgeDocumentVersionRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def list_by_document_id(
-        self, document_id: UUID
-    ) -> list[KnowledgeDocumentVersion]:
+    async def list_by_document_id(self, document_id: UUID) -> list[KnowledgeDocumentVersion]:
         statement = (
             select(KnowledgeDocumentVersion)
             .where(KnowledgeDocumentVersion.document_id == document_id)
@@ -65,29 +57,15 @@ class KnowledgeDocumentVersionRepository:
         result = await self.session.execute(statement)
         return result.scalar_one() or 0
 
-    async def update_processing_status(
-        self,
-        version_id: UUID,
-        expected_status: str | Sequence[str],
-        new_status: str,
-        processing_error: str | None = None,
-    ) -> KnowledgeDocumentVersion | None:
+    async def update_processing_status(self, version_id: UUID, expected_status: str | Sequence[str], new_status: str, processing_error: str | None = None,) -> KnowledgeDocumentVersion | None:
         # expected_status 条件更新可避免过期 Worker 覆盖已经发生的状态迁移。
-        expected = (
-            [expected_status]
-            if isinstance(expected_status, str)
-            else list(expected_status)
-        )
+        expected = [expected_status] if isinstance(expected_status, str) else list(expected_status)
         statement = (
             update(KnowledgeDocumentVersion)
             .where(
                 KnowledgeDocumentVersion.id == version_id,
                 KnowledgeDocumentVersion.processing_status.in_(expected),
-            )
-            .values(
-                processing_status=new_status,
-                processing_error=processing_error,
-            )
+            ).values(processing_status=new_status, processing_error=processing_error)
             .returning(KnowledgeDocumentVersion)
         )
         result = await self.session.execute(statement)
@@ -100,24 +78,17 @@ class KnowledgeDocumentVersionRepository:
                 KnowledgeDocumentVersion.id == version_id,
                 # 只有切分阶段完成后才能进入 ready。
                 KnowledgeDocumentVersion.processing_status == "chunking",
-            )
-            .values(
+            ).values(
                 processing_status="ready",
                 processing_error=None,
                 # 使用数据库时间，避免依赖应用服务器时钟。
                 processed_at=func.now(),
-            )
-            .returning(KnowledgeDocumentVersion)
+            ).returning(KnowledgeDocumentVersion)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def mark_failed(
-        self,
-        version_id: UUID,
-        expected_status: str | Sequence[str],
-        processing_error: str,
-    ) -> KnowledgeDocumentVersion | None:
+    async def mark_failed(self, version_id: UUID, expected_status: str | Sequence[str], processing_error: str,) -> KnowledgeDocumentVersion | None:
         return await self.update_processing_status(
             version_id=version_id,
             expected_status=expected_status,

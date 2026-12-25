@@ -49,13 +49,7 @@ class KnowledgeService:
         if record.status != "active":
             raise ValueError(f"{resource_name}已归档或不可用，不能执行此操作")
 
-    async def create_asset(
-        self,
-        user_id: str,
-        title: str,
-        asset_type: str,
-        description: str | None = None,
-    ) -> KnowledgeAsset:
+    async def create_asset(self, user_id: str, title: str, asset_type: str, description: str | None = None,) -> KnowledgeAsset:
         normalized_title = self._normalize_required(title, "资产标题", 200)
         if asset_type not in self.VALID_ASSET_TYPES:
             raise ValueError("资产类型只能是 book、course、project 或 topic")
@@ -73,14 +67,7 @@ class KnowledgeService:
     async def list_assets(self, user_id: str) -> list[KnowledgeAsset]:
         return await self.asset_repository.list_by_user_id(user_id)
 
-    async def update_asset(
-        self,
-        asset_id: UUID,
-        user_id: str,
-        title: str | None = None,
-        asset_type: str | None = None,
-        description: str | None = None,
-    ) -> KnowledgeAsset:
+    async def update_asset(self, asset_id: UUID, user_id: str, title: str | None = None, asset_type: str | None = None, description: str | None = None,) -> KnowledgeAsset:
         # 更新前锁定资产行，避免与并发归档或其他更新交错。
         asset = await self.asset_repository.lock_by_id_and_user_id(asset_id, user_id)
         if asset is None:
@@ -109,12 +96,7 @@ class KnowledgeService:
             return await self.asset_repository.update(asset, status="archived")
         return asset
 
-    async def create_document(
-        self,
-        asset_id: UUID,
-        user_id: str,
-        title: str,
-    ) -> KnowledgeDocument:
+    async def create_document(self, asset_id: UUID, user_id: str, title: str,) -> KnowledgeDocument:
         asset = await self.asset_repository.lock_by_id_and_user_id(asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
@@ -125,25 +107,16 @@ class KnowledgeService:
         )
         return await self.document_repository.create(document)
 
-    async def get_document(
-        self, document_id: UUID, user_id: str
-    ) -> KnowledgeDocument | None:
+    async def get_document(self, document_id: UUID, user_id: str) -> KnowledgeDocument | None:
         return await self.document_repository.get_by_id_and_user_id(document_id, user_id)
 
-    async def list_documents(
-        self, asset_id: UUID, user_id: str
-    ) -> list[KnowledgeDocument]:
+    async def list_documents(self, asset_id: UUID, user_id: str) -> list[KnowledgeDocument]:
         asset = await self.asset_repository.get_by_id_and_user_id(asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
         return await self.document_repository.list_by_asset_id(asset_id)
 
-    async def update_document(
-        self,
-        document_id: UUID,
-        user_id: str,
-        title: str | None = None,
-    ) -> KnowledgeDocument:
+    async def update_document(self, document_id: UUID, user_id: str, title: str | None = None,) -> KnowledgeDocument:
         existing = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if existing is None:
             raise ValueError("知识文档不存在或无权访问")
@@ -163,9 +136,7 @@ class KnowledgeService:
             raise ValueError("请至少提供一个需要修改的字段")
         return await self.document_repository.update(document, title=normalized_title)
 
-    async def archive_document(
-        self, document_id: UUID, user_id: str
-    ) -> KnowledgeDocument:
+    async def archive_document(self, document_id: UUID, user_id: str) -> KnowledgeDocument:
         existing = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if existing is None:
             raise ValueError("知识文档不存在或无权访问")
@@ -181,20 +152,13 @@ class KnowledgeService:
             return await self.document_repository.update(document, status="archived")
         return document
 
-    async def get_document_version(
-        self,
-        document_id: UUID,
-        version_id: UUID,
-        user_id: str,
-    ) -> KnowledgeDocumentVersion | None:
+    async def get_document_version(self, document_id: UUID, version_id: UUID, user_id: str,) -> KnowledgeDocumentVersion | None:
         document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if document is None:
             return None
         return await self.version_repository.get_by_id_and_document_id(version_id, document_id)
 
-    async def list_document_versions(
-        self, document_id: UUID, user_id: str
-    ) -> list[KnowledgeDocumentVersion]:
+    async def list_document_versions(self, document_id: UUID, user_id: str) -> list[KnowledgeDocumentVersion]:
         document = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或无权访问")

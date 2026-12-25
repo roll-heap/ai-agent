@@ -18,19 +18,12 @@ class KnowledgeAssetRepository:
         await self.session.flush()
         return asset
 
-    async def get_by_id_and_user_id(
-        self, asset_id: UUID, user_id: str
-    ) -> KnowledgeAsset | None:
-        statement = select(KnowledgeAsset).where(
-            KnowledgeAsset.id == asset_id,
-            KnowledgeAsset.user_id == user_id,
-        )
+    async def get_by_id_and_user_id(self, asset_id: UUID, user_id: str) -> KnowledgeAsset | None:
+        statement = select(KnowledgeAsset).where(KnowledgeAsset.id == asset_id, KnowledgeAsset.user_id == user_id)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def lock_by_id_and_user_id(
-        self, asset_id: UUID, user_id: str
-    ) -> KnowledgeAsset | None:
+    async def lock_by_id_and_user_id(self, asset_id: UUID, user_id: str) -> KnowledgeAsset | None:
         # 锁定资产行，用于串行化资产归档与其下游文档写操作。
         statement = (
             select(KnowledgeAsset)

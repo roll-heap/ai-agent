@@ -15,22 +15,10 @@ class KnowledgeDocument(Base):
 
     # CHECK 仅保证当前版本号与 ID 同时为空或非空，二者对应关系仍由业务层保证。
     __table_args__ = (
-        CheckConstraint(
-            """
-            (current_version IS NULL AND current_version_id IS NULL)
-            OR
-            (current_version IS NOT NULL AND current_version_id IS NOT NULL AND current_version > 0)
-            """,
-            name="current_version_pair",
-        ),
+        CheckConstraint(""" (current_version IS NULL AND current_version_id IS NULL) OR (current_version IS NOT NULL AND current_version_id IS NOT NULL AND current_version > 0) """, name="current_version_pair",),
         CheckConstraint("status IN ('active', 'archived', 'deleting')", name="status"),
         CheckConstraint("btrim(title) <> ''", name="title_nonblank"),
-        Index(
-            "ix_lc_knowledge_documents_asset_status_updated",
-            "asset_id",
-            "status",
-            "updated_at",
-        ),
+        Index("ix_lc_knowledge_documents_asset_status_updated", "asset_id", "status", "updated_at")
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
@@ -40,12 +28,6 @@ class KnowledgeDocument(Base):
     current_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 与 current_version 在同一条 UPDATE 中推进，避免指针部分更新。
     current_version_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="active", server_default="active"
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

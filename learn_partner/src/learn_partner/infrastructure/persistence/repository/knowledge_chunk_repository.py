@@ -15,9 +15,7 @@ class KnowledgeChunkRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def create_many(
-        self, chunks: Sequence[Mapping[str, Any]]
-    ) -> int:
+    async def create_many(self, chunks: Sequence[Mapping[str, Any]]) -> int:
         if not chunks:
             return 0
 
@@ -26,9 +24,7 @@ class KnowledgeChunkRepository:
         await self.session.execute(insert(KnowledgeChunk), rows)
         return len(rows)
 
-    async def list_by_document_version_id(
-        self, document_version_id: UUID
-    ) -> list[KnowledgeChunk]:
+    async def list_by_document_version_id(self, document_version_id: UUID) -> list[KnowledgeChunk]:
         # 固定按 chunk_index 排序，保证读取顺序与切分输出顺序一致。
         statement = (
             select(KnowledgeChunk)
@@ -40,8 +36,6 @@ class KnowledgeChunkRepository:
 
     async def delete_by_document_version_id(self, document_version_id: UUID) -> int:
         # 仅提供显式删除能力；普通版本重试不能无条件清理已有 Chunk。
-        statement = delete(KnowledgeChunk).where(
-            KnowledgeChunk.document_version_id == document_version_id
-        )
+        statement = delete(KnowledgeChunk).where(KnowledgeChunk.document_version_id == document_version_id)
         result = await self.session.execute(statement)
         return result.rowcount or 0
