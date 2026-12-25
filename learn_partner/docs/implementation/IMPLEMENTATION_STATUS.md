@@ -106,7 +106,7 @@
 - **API 契约问题**：`GET /conversations` 和 `GET /conversations/{conversation_id}` 使用 Pydantic 请求模型接收请求体中的 `user_id`；GET 请求体的客户端和中间代理兼容性需要专项确认。`POST /conversations/{conversation_id}/archive` 复用 `ConversationUpdateRequest`，因此还要求提供归档操作并不使用的 `title` 字段。当前未发现对应 API 契约测试。
 - **学习目标更新参数边界**：`update_learning_goal` 的数据库工具 Schema 将 `title`、`description`、`target_date` 声明为可接受 null，但 Handler / Service 将 null 与未提供字段同样处理为不更新；其中 `description` 只有传空字符串才能清空，`target_date` 当前没有清空入口。工具 Schema 的可空类型与实际更新语义没有完全对齐，尚无专项测试。
 - **长期记忆列表返回信息**：`list_user_memories` Repository 查询返回当前版本实体，Handler 只返回版本号、正文、来源类型、置信度、变更原因和创建时间，没有返回所属记忆的 `memory_id`、`memory_type`、`memory_key`、重要程度和有效期。列表结果因此不具备直接定位某条记忆以继续更新、归档或删除的完整标识信息；这是当前返回契约的能力缺口，不代表记忆查询过滤逻辑有误。
-- **SQL 初始化顺序**：`001_create_conversations.sql` 创建公共 `update_updated_at()` 函数；002～008 中多个表的更新时间触发器依赖该函数，因此初始化必须先执行 001，再按依赖执行后续 DDL；`009_seed_builtin_tools.sql` 依赖 008 创建的 `lc_tools`。006、007 虽未在文件头完整声明该函数依赖，仍使用该公共函数创建触发器。
+- **SQL 初始化顺序**：`001_create_conversations.sql` 创建公共 `update_updated_at()` 函数；002～008 中多个表的更新时间触发器依赖该函数，因此初始化必须先执行 001，再按依赖执行后续 DDL；`007_seed_builtin_tools.sql` 依赖 008 创建的 `lc_tools`。006、007 虽未在文件头完整声明该函数依赖，仍使用该公共函数创建触发器。
 - **初始化可重复执行边界**：SQL 001～008 包含普通 `CREATE TABLE`、索引或触发器创建语句，不是可安全重复执行的迁移脚本；SQL 002 还显式执行 `DROP CONSTRAINT` 后重建状态约束。部分后续 DDL 对触发器使用存在性检查，并不意味着整个文件可重复执行。当前工程未采用 Alembic，应用启动入口也不会自动执行这些 SQL，数据库结构依赖人工按顺序初始化 / 变更。
 - **种子数据重放语义**：009 使用 `ON CONFLICT (name) DO NOTHING`，重复执行不会覆盖已有工具定义。这符合文件注释所述的“不覆盖”行为，但修改种子文件不会自动更新已经存在的数据库工具描述或 Schema；更新既有定义需要明确的 SQL 变更操作。
 - **自动化测试现状**：当前仅发现两个测试文件、四个测试函数，主要覆盖 Conversation Repository 基础行为和应用 lifespan 启动；未发现学习目标、学习计划、用户记忆、工具搜索 / 调度 / Handler、Outbox 事务、API 身份隔离及异常契约的专项自动化测试。
@@ -119,11 +119,11 @@
 **工具动态管理与渐进式披露**
 
 - Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
-- 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`008_create_tools.sql`）、14 个内置工具初始化 SQL（`009_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但工具目录 DDL 尚未执行。
+- 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`006_create_tools.sql`）、14 个内置工具初始化 SQL（`007_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但工具目录 DDL 尚未执行。
 - 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
 - 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口及现有 14 个工具的 Handler 迁移均已有代码并已提交。`HandlerRegistry` 通过基础设施 `Registry` 复用 `ClassScanner` 完成 Handler 自动发现与注册；工具适配模块位于 `tools/tool_adapter.py`，并由应用启动入口装配。
 - **验证状态**：上述阶段的运行验证尚待统一进行。此前学习目标、学习计划和记忆工具的手工验证，不能直接视为本次动态工具体系迁移后的端到端验证；当前 Handler → InternalToolExecutor → Dispatcher → Adapter → LangGraph 固定入口这条新调用链尚未统一运行验证。`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
-- **权限与审计边界**：已核对 `009_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
+- **权限与审计边界**：已核对 `007_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
 - **日志敏感数据暴露风险（待修复）**：当前 `LogConfig._patch_record()` 只递归脱敏 `record.extra`，不会处理普通日志消息 `record.message`；字段级脱敏名单也只覆盖指定凭据、联系方式、`memory_content` 和 `evidence` 等键，不覆盖 `message`、`content`、`summary_result` 等常见业务字段。因此，结构化日志脱敏并不等于日志内容整体脱敏。`chat.py` 将用户原始消息直接拼入普通日志消息；`ConversationSummaryService` 将完整消息 payload 和摘要结果拼入普通日志消息；`InternalToolExecutor` 将完整 Handler 返回结果序列化后写入普通日志消息；`logging_decorator.py` 的 `@log` 则将 Service 入参和返回值放入 `extra.service_args` / `extra.service_result`，其中常见业务字段仍可能未被识别为敏感字段；`search_tools` 同样使用该装饰器，用户检索 query 会进入结构化日志，而 `query` 不在当前敏感字段名单中。上述路径均可能暴露会话、长期记忆和工具业务数据。当前已具备结构化字段的部分递归脱敏，但尚未实现覆盖普通日志消息及完整业务字段的数据最小化策略；该风险未修复，也未完成日志文件访问权限、留存和脱敏效果的专项验证。后续应优先移除原文和完整结果日志，只保留必要标识、状态、耗时和错误分类，并对确需保留的字段实施统一脱敏及访问控制。
 - **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类；`ClassScanner.build_registry()` 仅拒绝 `None` 注册键和重复键，未校验 Handler 类声明的 `handler_key` 是否为字符串、是否为空字符串及是否符合命名格式。`InternalToolExecutor` 会在执行时校验数据库 `executor_config.handler_key` 为非空字符串，但这不能替代启动阶段对 Handler 类注册键的校验；与工具设计文档中的注册键格式及业务契约校验目标仍有差距。

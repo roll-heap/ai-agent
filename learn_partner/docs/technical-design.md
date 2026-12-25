@@ -507,7 +507,7 @@ Schema 必须明确处理必填字段、类型、枚举、长度和数值范围�
 
 迁移规则：
 
-- 首次初始化的 `009_seed_builtin_tools.sql` 必须将现有内置工具 Docstring 的上述内容完整写入 `description`，并将参数定义写入 `input_schema`。
+- 首次初始化的 `007_seed_builtin_tools.sql` 必须将现有内置工具 Docstring 的上述内容完整写入 `description`，并将参数定义写入 `input_schema`。
 - 后续模型披露只读取数据库定义，不再从 Python Handler Docstring 动态生成模型描述。
 - Handler Docstring 保留在 Handler 源码中，说明实现职责、依赖和实现细节；不再把它作为模型运行时定义来源。
 - 业务安全约束必须由 Dispatcher、Handler 或领域 Service 强制执行，不能只依赖 `description` 提醒模型遵守。
