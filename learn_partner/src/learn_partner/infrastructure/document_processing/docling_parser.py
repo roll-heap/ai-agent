@@ -1,5 +1,6 @@
-
 import json
+from collections.abc import Mapping, Sequence
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -20,14 +21,18 @@ class DocumentParsingError(Exception):
 class DoclingParser:
     """基于 Docling 的通用文档解析器。"""
 
-    SUPPORTED_EXTENSIONS = {
-        ".pdf",
-        ".docx",
-        ".md",
-        ".markdown",
-        ".txt",
-        ".text",
+    # 第一阶段支持的文件格式。
+    # TXT 与 Markdown 都使用 Docling 的 InputFormat.MD。
+    FORMAT_MAPPING = {
+        ".pdf": InputFormat.PDF,
+        ".docx": InputFormat.DOCX,
+        ".md": InputFormat.MD,
+        ".markdown": InputFormat.MD,
+        ".txt": InputFormat.MD,
+        ".text": InputFormat.MD,
     }
+
+    SUPPORTED_EXTENSIONS = set(FORMAT_MAPPING)
 
     def __init__(self) -> None:
         """初始化 Docling 转换器。"""
@@ -38,12 +43,7 @@ class DoclingParser:
         )
 
         self.converter = DocumentConverter(
-            allowed_formats=[
-                InputFormat.PDF,
-                InputFormat.DOC,
-                InputFormat.DOCX,
-                InputFormat.MD,
-            ],
+            allowed_formats=list(set(self.FORMAT_MAPPING.values())),
             format_options={
                 InputFormat.PDF: PdfFormatOption(
                     pipeline_options=pdf_pipeline_options
@@ -56,14 +56,28 @@ class DoclingParser:
 
         self._validate_file(file_path)
 
+        input_format = self.FORMAT_MAPPING[
+            file_path.suffix.lower()
+        ]
+
         try:
-            result = self.converter.convert(file_path)
+            result = self.converter.convert(
+                file_path,
+                raises_on_error=False,
+            )
         except Exception as exc:
             raise DocumentParsingError(
                 f"文档解析失败：{file_path.name}"
             ) from exc
 
-        if result.status != ConversionStatus.SUCCESS:
+        # Docling 允许部分成功。
+        # 部分页面失败时，仍然保留已经成功解析的内容。
+        accepted_statuses = {
+            ConversionStatus.SUCCESS,
+            ConversionStatus.PARTIAL_SUCCESS,
+        }
+
+        if result.status not in accepted_statuses:
             raise DocumentParsingError(
                 f"文档解析失败，状态：{result.status}"
             )
@@ -74,10 +88,13 @@ class DoclingParser:
 
         if not blocks:
             raise DocumentParsingError(
-                f"文档没有提取到有效文本：{file_path.name}"
+                f"文档没有提取到有效内容：{file_path.name}"
             )
 
-        title = self._obtain_document_title(blocks, file_path)
+        title = self._obtain_document_title(
+            blocks=blocks,
+            file_path=file_path,
+        )
 
         return ParsedDocument(
             title=title,
@@ -85,8 +102,13 @@ class DoclingParser:
             metadata={
                 "source_filename": file_path.name,
                 "source_extension": file_path.suffix.lower(),
+                "input_format": input_format.value,
                 "page_count": len(
                     getattr(document, "pages", {}) or {}
+                ),
+                "conversion_status": result.status.value,
+                "conversion_errors": self._serialize_object(
+                    getattr(result, "errors", []) or []
                 ),
             },
         )
@@ -104,31 +126,39 @@ class DoclingParser:
                 f"文件格式不支持：{file_path.suffix}"
             )
 
-    def _transfer_to_domain(self, document: Any) -> list[ParsedBlock]:
+    def _transfer_to_domain(
+        self,
+        document: Any,
+    ) -> list[ParsedBlock]:
         """将 Docling 文档转换为统一领域模型。"""
 
         blocks: list[ParsedBlock] = []
 
         for item, traversal_level in document.iterate_items(
-            with_groups=False
+            with_groups=False,
+            traverse_pictures=True,
         ):
             label = self._obtain_item_label(item)
 
-            text = self._obtain_text(item, label)
+            text = self._obtain_text(
+                item=item,
+                label=label,
+            )
 
-            # 空文本内容不进入后续 Chunk 处理。
-            if not text.strip():
+            structured_data = self._obtain_structured_data(
+                item=item,
+                label=label,
+            )
+
+            # 只有文本和结构化数据都为空时才跳过。
+            # 防止丢失仅包含结构信息的内容项。
+            if not text.strip() and not structured_data:
                 continue
 
             metadata = self._obtain_item_metadata(
                 item=item,
                 label=label,
                 traversal_level=traversal_level,
-            )
-
-            structured_data = self._obtain_structured_data(
-                item=item,
-                label=label,
             )
 
             source_locator = self._obtain_source_locator(item)
@@ -163,11 +193,23 @@ class DoclingParser:
 
         return str(label)
 
-    def _obtain_text(self, item: Any, label: str) -> str:
+    def _obtain_text(
+        self,
+        item: Any,
+        label: str,
+    ) -> str:
         """提取内容项的文本表示。"""
 
         if label == "table":
             return self._obtain_table_text(item)
+
+        # CodeItem 继承 TextItem。
+        # orig 是未经处理的原始文本，优先用于保留代码内容。
+        if label == "code":
+            original_text = getattr(item, "orig", None)
+
+            if original_text is not None:
+                return str(original_text)
 
         text = getattr(item, "text", None)
 
@@ -181,7 +223,7 @@ class DoclingParser:
         获取表格的文本表示。
 
         该文本仅用于阅读和检索。
-        表格原始结构由 structured_data 单独保存。
+        表格原生结构由 structured_data 保存。
         """
 
         table_data = getattr(item, "data", None)
@@ -207,50 +249,37 @@ class DoclingParser:
 
     @staticmethod
     def _escape_table_cell(value: Any) -> str:
-        """将表格单元格转换为兼容文本表示。"""
+        """处理表格展示文本中的分隔符。"""
 
-        return str(value).replace("|", r"\|").replace("\n", " ").strip()
+        # 不替换换行，不去除首尾空白。
+        return str(value).replace("|", r"\|")
 
     def _obtain_structured_data(
         self,
         item: Any,
         label: str,
     ) -> dict[str, Any] | None:
-        """提取内容项的结构化数据。"""
+        """提取内容项的原生结构化数据。"""
 
-        if label != "table":
+        if label not in {
+            "table",
+            "code",
+            "picture",
+        }:
             return None
 
-        table_data = getattr(item, "data", None)
+        # 直接序列化 Docling 原生模型。
+        # 不再自行拼装表格 grid，避免丢失原生字段。
+        native_item = self._serialize_object(item)
 
-        if table_data is None:
-            return None
-
-        grid = getattr(table_data, "grid", None) or []
-
-        rows: list[dict[str, Any]] = []
-
-        for row_index, row in enumerate(grid):
-            cells = [
-                self._serialize_object(cell)
-                for cell in row
-            ]
-
-            rows.append(
-                {
-                    "row_index": row_index,
-                    "cells": cells,
-                }
+        if not isinstance(native_item, dict):
+            raise DocumentParsingError(
+                f"无法序列化 Docling 内容项：{label}"
             )
 
         return {
-            "type": "table",
-            "row_count": len(grid),
-            "column_count": max(
-                (len(row) for row in grid),
-                default=0,
-            ),
-            "rows": rows,
+            "type": label,
+            "native_item": native_item,
         }
 
     def _obtain_item_metadata(
@@ -263,6 +292,7 @@ class DoclingParser:
 
         metadata: dict[str, Any] = {
             "docling_label": label,
+            "docling_item_type": type(item).__name__,
             "docling_traversal_level": self._serialize_object(
                 traversal_level
             ),
@@ -273,21 +303,44 @@ class DoclingParser:
         item_level = getattr(item, "level", None)
 
         if item_level is not None:
-            metadata["docling_item_level"] = self._serialize_object(
-                item_level
+            metadata["docling_item_level"] = (
+                self._serialize_object(item_level)
             )
+
+        if label == "code":
+            code_language = getattr(
+                item,
+                "code_language",
+                None,
+            )
+
+            if code_language is not None:
+                metadata["code_language"] = (
+                    self._serialize_object(code_language)
+                )
+
+            formatting = getattr(item, "formatting", None)
+
+            if formatting is not None:
+                metadata["formatting"] = (
+                    self._serialize_object(formatting)
+                )
 
         if label == "table":
-            structured_data = self._obtain_structured_data(
-                item,
-                label,
-            )
+            table_data = getattr(item, "data", None)
 
-            if structured_data is not None:
-                metadata["table_rows"] = structured_data["row_count"]
-                metadata["table_columns"] = structured_data[
-                    "column_count"
-                ]
+            if table_data is not None:
+                metadata["table_rows"] = getattr(
+                    table_data,
+                    "num_rows",
+                    0,
+                )
+
+                metadata["table_columns"] = getattr(
+                    table_data,
+                    "num_cols",
+                    0,
+                )
 
         return metadata
 
@@ -302,15 +355,16 @@ class DoclingParser:
         if not provenance_list:
             return None
 
-        locations: list[dict[str, Any]] = []
+        locations = [
+            DoclingParser._serialize_object(provenance)
+            for provenance in provenance_list
+        ]
 
-        for provenance in provenance_list:
-            location = DoclingParser._serialize_object(
-                provenance
-            )
-
-            if isinstance(location, dict):
-                locations.append(location)
+        locations = [
+            location
+            for location in locations
+            if isinstance(location, dict)
+        ]
 
         if not locations:
             return None
@@ -320,12 +374,15 @@ class DoclingParser:
         }
 
     @classmethod
-    def _serialize_object(cls, value: Any) -> Any:
+    def _serialize_object(
+        cls,
+        value: Any,
+    ) -> Any:
         """
-        将 Docling 对象转换为可 JSON 序列化的数据。
+        将对象转换为 JSON 可序列化的数据。
 
-        优先使用对象自身提供的序列化接口，
-        再处理常见 Python 数据类型。
+        优先使用 Pydantic 原生序列化能力，
+        不支持的对象明确报错，避免静默丢失结构。
         """
 
         if value is None:
@@ -334,7 +391,13 @@ class DoclingParser:
         if isinstance(value, (str, int, float, bool)):
             return value
 
-        if isinstance(value, dict):
+        if isinstance(value, Enum):
+            return cls._serialize_object(value.value)
+
+        if isinstance(value, Path):
+            return str(value)
+
+        if isinstance(value, Mapping):
             return {
                 str(key): cls._serialize_object(item)
                 for key, item in value.items()
@@ -352,34 +415,26 @@ class DoclingParser:
             try:
                 data = model_dump(mode="json")
                 return cls._serialize_object(data)
-            except (TypeError, ValueError):
-                pass
+            except Exception as exc:
+                raise DocumentParsingError(
+                    f"Docling 对象序列化失败：{type(value).__name__}"
+                ) from exc
 
-        to_dict = getattr(value, "to_dict", None)
-
-        if callable(to_dict):
-            try:
-                data = to_dict()
-                return cls._serialize_object(data)
-            except (TypeError, ValueError):
-                pass
-
-        # 兼容枚举等具有 value 属性的对象。
-        enum_value = getattr(value, "value", None)
-
-        if enum_value is not None:
-            return cls._serialize_object(enum_value)
-
-        # 最后使用字符串表示，避免将 Docling 内部对象
-        # 直接放入领域模型，导致 JSON 序列化失败。
-        return str(value)
+        raise DocumentParsingError(
+            f"不支持的序列化类型：{type(value).__name__}"
+        )
 
     @staticmethod
     def _obtain_document_title(
         blocks: list[ParsedBlock],
         file_path: Path,
     ) -> str:
-        """提取文档标题。"""
+        """
+        提取文档标题。
+
+        只使用 Docling 明确识别的 title 类型。
+        不将 section_header 自动认定为文档标题。
+        """
 
         title_block = next(
             (
