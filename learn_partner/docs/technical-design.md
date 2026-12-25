@@ -1174,6 +1174,42 @@ DocumentVersion 使用单一 `processing_status`：`pending → parsing → chun
 - Adapter 只把第三方已知异常映射为项目内部异常，并通过 Python 异常链（raise ... from exc）保留原始原因；不决定 Outbox 状态或重试策略。Pipeline 传播异常，不负责重试；Worker 统一分类并执行状态恢复。
 - 取消信号（例如 Worker 关闭时的 asyncio.CancelledError）不归为 Unexpected 或 Permanent，不得因此把版本标记为 failed。优先在仍持有有效租约时执行受控释放；无法确认释放时依赖租约过期恢复。
 
+**Worker 异常处理与状态恢复接口边界**
+
+Worker 异常处理沿用 OutboxWorker、OutboxDispatcher、DocumentProcessingHandler 和现有 Repository，不额外引入 ExceptionHandler、RetryService 或 StateRecoveryService。
+
+组件职责：
+
+- `OutboxWorker` 负责独立进程生命周期、消费循环、并发控制、租约续期和优雅关闭；不识别 OSS、Docling 等组件的业务异常。
+- `OutboxDispatcher` 只按 `event_type` 分发，不承担文档业务编排和异常恢复。
+- `DocumentProcessingHandler` 是文档处理应用入口，负责处理步骤编排、内部异常分类、重试/失败/放弃决策，并协调 Repository 完成对应事务；不直接承担底层 SQL 数据访问。
+- Infrastructure Adapter 将已知第三方异常映射为内部异常；Pipeline 传播异常，不自行重试。
+- Repository 只提供数据操作和并发控制，不决定业务错误分类或重试策略。所有 Repository 共用调用方注入的 `AsyncSession`，只 flush，不 commit / rollback。
+
+Repository 操作边界：
+
+- `OutboxEventRepository` 提供事件批量领取、租约续期、按事件 ID 锁定并校验当前租约、安排重试、标记失败/完成及释放租约等数据操作。可采用 `claim_batch`、`renew_lease`、`lock_owned_event`、`schedule_retry`、`mark_failed`、`mark_completed`、`release_lease` 等接口语义；具体命名以实现时现有 Repository 风格为准。
+- `KnowledgeDocumentRepository` 提供 Document 锁定、归属校验及当前版本指针的条件更新。
+- `KnowledgeDocumentVersionRepository` 提供处理状态条件更新、恢复为 `pending`、标记 `ready` 和标记 `failed`。
+- `KnowledgeChunkRepository` 提供按版本批量写入及查询；删除 Chunk 只允许在明确的业务流程中调用，不得作为通用失败恢复动作。
+
+Handler 的处理和恢复边界：
+
+1. 开始处理、进入切分、临时失败恢复、永久失败处理、取消释放及最终完成等所有业务状态写入，都必须在同一事务中先校验对应 OutboxEvent 的状态和租约所有权，再按既定锁顺序操作 Document / DocumentVersion / Chunk。任何条件更新未命中或租约令牌不匹配，都视为失去租约，当前 Worker 必须放弃，不得继续写业务数据。
+2. `PermanentProcessingError` 进入失败事务；`TransientProcessingError` 和未知异常（Unexpected）按有限重试策略处理；是否已达到 8 次上限由 Handler 根据领取次数和策略决定，Repository 只执行状态更新。
+3. 临时重试事务按 `OutboxEvent → Document → DocumentVersion` 锁定并校验所有权，将版本 `parsing/chunking` 恢复为 `pending`，事件 `processing` 恢复为 `pending`，设置 `available_at`、记录安全的错误信息并清空租约字段。达到上限时按相同锁顺序在一个事务中将版本和事件一起置为 `failed`。
+4. 最终成功事务遵循本节前述 `OutboxEvent → Document → DocumentVersion → Chunk` 锁顺序；批量写入 Chunk、版本置为 `ready`、当前版本指针条件推进及事件置为 `completed` 原子提交。
+5. 租约续期失败、锁定事件后发现令牌不匹配或租约已过期，均按 `LeaseLostError` 控制流处理：立即停止当前任务，不修改版本、Chunk 或事件状态。可尝试取消仍在运行的解析任务，但取消不能替代数据库写入前的租约校验。
+6. `CommitOutcomeUnknownError` 由事务边界识别。Handler 使用新的 `AsyncSession` 查询 OutboxEvent 与 DocumentVersion 的权威状态；若数据库不可用或结果仍无法确认，不推断提交结果、不重放原事务，交由租约过期和后续领取恢复。
+7. 收到 `asyncio.CancelledError` 等关闭取消信号时，不归为 Unexpected / Permanent。优先在租约仍有效时，通过一个事务将版本恢复为 `pending`、事件重新排队并释放租约；释放失败或无法确认时不强行修改状态，传播取消信号并依赖租约过期恢复。
+
+事务和异常语义：
+
+- Repository 的条件更新结果必须能让上层识别“成功更新”与“当前 Worker 已失去所有权”；不能把零行更新当作普通成功。
+- `LeaseLostError` 不进入普通失败恢复事务；`CommitOutcomeUnknownError` 不进入普通重试事务；取消信号不得被通用 `except Exception` 逻辑吞掉或改写为处理失败。
+- 所有状态恢复事务提交结果不确定时，同样执行新 Session 权威查询；不得仅凭客户端异常推断数据库未提交。
+- 不在 Repository 中隐式开启嵌套事务或自行提交；事务边界由 Handler / 应用层显式建立。
+
 **依赖异常映射**
 
 OSS / 文件存储：
