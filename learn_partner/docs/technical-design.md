@@ -954,29 +954,37 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **目标与边界**
 
-建立独立、可版本化的文档处理流水线，将原始文档转换为保留结构、语义和原文定位的 Chunk。解析器负责识别内容，切分策略根据元素类型分流。第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
+建立独立、可版本化的文档处理流水线，将原始文档转换为保留结构、语义和原文定位的 Chunk。Docling 负责解析与结构化表示，HybridChunker 负责结构感知初始切分，自有 Pipeline 负责业务策略编排和领域模型映射。第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
 
 **组件选型与职责**
 
 | 组件 / 能力 | 职责 | 使用边界 |
 |---|---|---|
-| Docling | 多格式文档解析、版面/结构识别、表格和图片等元素提取、来源定位 | 负责解析与结构化输出，不负责业务持久化 |
-| Docling HybridChunker | 结合文档结构与 Token 约束生成结构感知的初始 Chunk | 负责结构切分，特殊元素可由项目策略单独处理 |
-| LlamaIndex Core | 提供语义切分、句子切分等数据处理组件 | 不引入完整 Index、VectorStore、Query Engine 或 Retriever 体系 |
-| SemanticSplitterNodeParser | 默认对适合处理的普通文本 Chunk 进行局部语义细分 | 每个结构化 Chunk 独立处理；不得跨 Chunk 合并或突破标题、章节等结构边界 |
-| SentenceSplitter | 对超长普通文本或语义结果执行长度兜底 | 不替代结构识别；最终长度由实际 Embedding Tokenizer 校验 |
-| 自有 Document Processing Pipeline | 元素分流、组件编排、元数据映射、异常处理、版本和幂等控制 | 业务流程和领域模型的唯一所有者 |
-| LangChain Embeddings + 适配器 | 提供统一 Embedding 服务，并适配 LlamaIndex BaseEmbedding | 复用项目既定 Provider，不额外创建第二套模型服务 |
+| Docling SDK `DocumentConverter` | 多格式文档解析、版面/结构识别、表格和图片等元素提取、来源定位 | 直接使用官方 SDK；输出原生 `DoclingDocument`，不负责业务持久化 |
+| 自有 Docling SDK Adapter | 封装 Converter 初始化与配置、解析调用、异常转换和资源生命周期 | 只做 SDK 适配与边界管理，不自行实现解析，不提前把原生对象转换为内部模型 |
+| Docling HybridChunker | 基于原生 `DoclingDocument`，结合文档结构和 Token 约束生成初始 Chunk | 必须直接消费原生 DoclingDocument；作为结构感知初始切分的唯一基础 |
+| 自有 Document Processing Pipeline | 编排解析、HybridChunker、元素分流、特殊元素策略、语义细分和处理状态 | 业务流程和领域策略的唯一所有者 |
+| 自有 KnowledgeChunk Mapper | 将 Docling / HybridChunker / LlamaIndex 处理结果映射为内部 KnowledgeChunk | 第三方对象不得直接成为数据库实体；映射前保留来源对象和定位信息 |
+| LlamaIndex Core | 提供必要的 `SemanticSplitterNodeParser`、`SentenceSplitter` 等切分组件 | 只引入 Core 必要能力，不使用 Reader、Index、VectorStore、Query Engine 或 Retriever |
+| SemanticSplitterNodeParser | 对适合处理的普通文本 Chunk 做局部语义细分 | 每个 HybridChunker Chunk 独立处理；不得跨 Chunk 或突破原有结构边界；收益须经离线评测确认 |
+| SentenceSplitter | 对语义处理后仍超出长度约束的普通文本执行兜底拆分 | 不替代结构识别；最终长度由实际 Embedding Tokenizer 校验 |
+| LangChain Embeddings + 适配器 | 提供统一 Embedding 服务，并适配 LlamaIndex `BaseEmbedding` | 复用项目既定 Provider，不额外创建第二套模型服务 |
+
+**明确排除的组件**
+
+- 不引入 `DoclingReader`，也不引入 `llama-index-readers-docling`。
+- 不通过 Reader 将 Docling 结果先导出为 Markdown / JSON，再包装成 LlamaIndex Document 作为处理主链路。该路径无法直接向后续 HybridChunker 交付原生 `DoclingDocument`，会增加格式转换或反序列化环节，并弱化对原始结构对象的控制。
+- 不引入完整 LlamaIndex 应用框架；LlamaIndex Core 仅承担明确需要的语义切分和长度兜底能力。
 
 **处理流程**
 
 1. 原始文件写入 S3 兼容对象存储，PostgreSQL 保存文件标识、校验和、媒体类型和版本元数据。
-2. Docling 解析文件，保留标题、段落、列表、表格、图片、代码块、页码和可用的几何定位信息。
-3. 将 Docling 输出转换为内部统一文档元素模型，隔离第三方解析器的数据结构。
-4. 根据元素类型分流，并在标题层级和文档边界内组织内容。
-5. 对适合组合的普通文本和结构元素使用 HybridChunker 生成结构感知的初始 Chunk；特殊元素按下表执行独立策略。
-6. 对适合语义处理的普通文本 Chunk 默认执行 SemanticSplitterNodeParser；每个输入 Chunk 独立切分，禁止跨 Chunk 合并，且不得突破其所属标题、章节等结构边界。语义切分后仍超长的内容再使用 SentenceSplitter 兜底。
-7. 补充标题路径、父级关联、内容类型、Token 数、内容哈希和原文定位，生成内部 KnowledgeChunk。
+2. 自有 Docling SDK Adapter 调用 Docling 官方 `DocumentConverter` 解析文件，取得并保留原生 `DoclingDocument`；在后续结构切分完成前，不将其替换为自有 ParsedDocument / ParsedBlock。
+3. Document Processing Pipeline 将原生 `DoclingDocument` 直接交给 Docling HybridChunker，生成结构感知的初始 Chunk。
+4. Pipeline 结合原生 DoclingDocument 的结构信息和 HybridChunker 输出，识别元素类型、标题层级、段落边界及来源定位；对表格、图片、代码块、列表等特殊元素执行专用策略，对适合组合的普通文本保留 HybridChunker 的结构切分结果。
+5. 对适合语义处理的普通文本 Chunk，逐 Chunk 转换为 SemanticSplitterNodeParser 所需的输入对象并独立执行局部语义细分；禁止跨 Chunk 合并，也不得突破标题、章节和文档边界。语义切分收益需通过离线评测验证，若相较仅使用 HybridChunker 未体现稳定收益或导致过度切分，应通过配置关闭或调整该阶段，不将叠加使用视为无条件收益。
+6. 对语义细分后仍超出 Embedding 输入限制的普通文本，使用 SentenceSplitter 兜底；特殊元素不送入普通文本语义切分器。
+7. KnowledgeChunk Mapper 将处理结果映射为内部 KnowledgeChunk，补充标题路径、父级关联、内容类型、Token 数、内容哈希和原文定位，并保留来源 Chunk 关联。
 8. 在同一 PostgreSQL 事务中持久化 Chunk 和索引 Outbox 事件；独立 Worker 读取权威数据、生成 Embedding 并写入 Qdrant。
 9. 当前文档版本只有在解析、切分和索引均成功后才切换为可检索版本。
 
@@ -985,7 +993,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 | 元素类型 | 处理策略 | 语义切分 |
 |---|---|---|
 | 标题 | 保留层级，作为 Chunk 上下文 | 否 |
-| 普通段落 | 按章节和段落边界组合；HybridChunker 生成初始 Chunk 后，在各 Chunk 内按句子语义边界细分 | 默认启用，仅限当前 Chunk 内 |
+| 普通段落 | 使用 HybridChunker 生成结构感知初始 Chunk；评测确认收益后，在各 Chunk 内按句子语义边界细分 | 可配置启用，仅限当前 Chunk 内 |
 | 列表 | 尽量保留列表项、编号和父级说明；超长列表按完整项分组 | 默认否 |
 | 表格 | 保留表头、行列关系和说明；必要时按行组拆分并重复表头 | 否 |
 | 图片 | 保留图片引用、图注、周边说明和来源定位；视觉理解能力单独配置 | 否 |
@@ -994,7 +1002,9 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **语义切分策略**
 
-- SemanticSplitterNodeParser 是默认切分链路的一部分，作用于 HybridChunker 生成的适合语义处理的普通文本 Chunk。每个结构化 Chunk 独立执行语义细分，禁止跨 Chunk 合并，也不得突破原有标题、章节和文档边界；语义细分后的子 Chunk 必须继承父 Chunk 的标题路径、来源定位及必要元数据，并保留来源 Chunk 关联。标题、列表、表格、图片和代码块不送入普通文本语义切分器。
+- SemanticSplitterNodeParser 只作用于 HybridChunker 生成的适合处理的普通文本 Chunk；每个输入 Chunk 独立执行，禁止跨 Chunk 合并，也不得突破原有标题、章节和文档边界。
+- HybridChunker 已具备基于结构与 Token 约束的初始切分能力，语义切分属于可评测的后续细分阶段，不预设叠加后必然提升检索质量。必须使用代表性语料比较“仅 HybridChunker”与“HybridChunker + SemanticSplitter”两条链路，综合评估检索质量、Chunk 数量、平均长度、上下文完整性、处理耗时和 Embedding 成本。
+- 语义细分后的子 Chunk 必须继承父 Chunk 的标题路径、来源定位及必要元数据，并保留来源 Chunk 关联。
 - 中文及中英文混合句子切分由项目提供自定义 sentence splitter。
 - 语义切分 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器实现 LlamaIndex BaseEmbedding 接口。
 - 不使用全局隐式 Settings；切分器、Embedding、Tokenizer 和参数通过显式依赖注入。
@@ -1020,8 +1030,8 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **数据映射与可追溯性**
 
-- Docling 对象、LlamaIndex Node 均属于处理层对象，不直接作为数据库实体。
-- 最终转换为内部 KnowledgeChunk，保留 chunk_type、heading_path、source_locator、chunk_metadata 和可选 parent_chunk_id。
+- 原生 DoclingDocument 在 HybridChunker 执行前必须保留；Docling 对象、HybridChunker 输出及 LlamaIndex Node 均属于处理层对象，不直接作为数据库实体。
+- 最终通过自有 KnowledgeChunk Mapper 转换为内部 KnowledgeChunk，保留 chunk_type、heading_path、source_locator、chunk_metadata 和可选 parent_chunk_id。
 - Source locator 尽可能保存页码、元素索引、坐标或 Markdown 标题路径；源格式不提供的信息不得伪造。
 - pipeline_version 标识解析器、切分策略和关键配置版本，保证处理可重复和可比较。
 
@@ -1035,8 +1045,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **依赖边界**
 
-只采用 Docling、LlamaIndex Core 的必要切分组件及项目已有 LangChain Embeddings 抽象；不引入完整 LlamaIndex 应用框架，不使用其 VectorStore、Index、Query Engine 或 Retriever。具体版本在实施时核实兼容性并锁定，不指定未经验证的版本号。
-
+只采用 Docling 官方 SDK（`DocumentConverter`、`DoclingDocument`、HybridChunker）、LlamaIndex Core 的必要切分组件及项目已有 LangChain Embeddings 抽象。自有 Adapter 只封装 SDK 边界，自有 Pipeline / Mapper 承担业务编排和领域模型映射。不引入 `llama-index-readers-docling`、`DoclingReader` 或完整 LlamaIndex 应用框架，不使用其 VectorStore、Index、Query Engine 或 Retriever。具体版本在实施时核实兼容性并锁定，不指定未经验证的版本号。
 
 
 **1. `lc_knowledge_assets`：知识资产表**
