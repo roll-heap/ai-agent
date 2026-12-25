@@ -28,9 +28,9 @@ async def lifespan(app: FastAPI):
 
 
 
-app = FastAPI(title="AI Learning Companion", lifespan=lifespan)
+app = FastAPI(title="AI Learn Partner", lifespan=lifespan)
 app.include_router(router=api_router, prefix="/api")
 
 if __name__=="__main__":
     # 启动后 swagger地址：http://127.0.0.1:8000/docs
-    uvicorn.run("learning_companion.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("learn_partner.main:app", host="127.0.0.1", port=8000, reload=True)
