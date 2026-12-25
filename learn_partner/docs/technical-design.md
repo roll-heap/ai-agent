@@ -159,44 +159,36 @@
 
 ### 2.4 知识上下文
 
-知识库采用独立的文档入库（Ingestion）与知识检索（Retrieval）流水线。PostgreSQL 是业务数据和 Chunk 正文的权威来源，S3 兼容对象存储保存原始文件及必要的解析产物，Qdrant 保存可重建的检索索引。
+知识库采用独立的文档入库（Ingestion）与知识检索（Retrieval）流水线。当前实施优先完成文档入库：PostgreSQL 保存知识资产、文档版本、Chunk 正文和元数据；阿里云 OSS 保存原始上传文件。向量索引与知识检索属于后续阶段，本轮不实施。
 
-**入库链路：**
+**当前文档入库链路：**
 
-```text
-原始文件 → MinIO / S3 对象存储 → Docling 解析与结构识别
-→ 统一文档元素模型 → 按元素类型分流
-→ HybridChunker 结构感知切分 → 普通文本语义切分（默认启用，仅在单个结构化 Chunk 内细分）
-→ Chunk 规范化、父子关系及原文定位
-→ PostgreSQL 持久化 + Outbox → 独立 Worker 批量 Embedding
-→ Qdrant Dense / Sparse 索引 → 文档版本就绪及指针切换
-```
+原始文件 → 阿里云 OSS → PostgreSQL 文档版本与 Outbox 事件 → 独立 Document Processing Worker
+→ Docling DocumentConverter → 原生 DoclingDocument → HybridChunker 结构感知切分
+→ Document Processing Pipeline → KnowledgeChunk Mapper → PostgreSQL Chunk 持久化
+→ 文档版本 ready 及当前版本指针切换
 
-**检索链路：**
+**后续检索能力（本轮不实施）：**
 
-```text
 用户问题 → Query 处理（必要时改写）
 → Dense 向量检索 + Sparse / BM25 关键词检索
 → RRF 结果融合 → Reranker 重排序
 → 权限、状态和版本校验
-→ Child 命中结果的 Parent 上下文扩展
-→ 去重、上下文组装及来源返回
-```
+→ Parent 上下文扩展 → 去重、上下文组装及来源返回
 
-核心要求：
+设计约束：
 
-- 文档解析、结构切分、语义切分、Embedding、索引和检索分别定义职责，通过可版本化 Pipeline 编排，不让单一框架接管整个知识库。
-- 标题用于提供层级上下文；普通段落默认进行语义切分，但只能在单个 HybridChunker 结构化 Chunk 内细分；列表尽量保持项与上下文完整；表格按结构化内容独立处理；图片保留引用、说明和来源关系；代码块优先整体保留，超长时按代码结构拆分。
-- 语义切分只作用于适合语义处理的普通文本，不对表格、图片引用和代码块无差别执行。
-- Chunk 必须保留文档版本、内容类型、标题路径和原文定位；支持可选 Parent-Child 关系，不要求所有文档都生成父子块。
-- Chunk 长度、语义切分阈值、Overlap、Embedding 批量大小等通过模型限制、语料评测和性能测试确定，不将示例参数固化为全局常量。
-- 检索采用 Dense + Sparse/BM25 混合召回和 RRF 融合；Reranker 作为精排环节，模型和 Top-K 参数通过离线评测确定。
-- Qdrant 仅保存可重建索引及必要 Payload；命中后必须回查 PostgreSQL，校验用户归属、权限、资产/文档状态和当前版本。
-- 文档更新采用新版本隔离构建；新版本解析、切分和索引完成后再切换当前版本，旧版本在切换前继续可检索。
-- 异步索引继续使用 PostgreSQL Transactional Outbox + 独立 Worker，不引入 Celery、Kafka 或 Redis 消息中间件。
-- Agentic RAG、RAPTOR、GraphRAG 不作为当前基础链路前置依赖，是否引入由后续业务需求和评测结果决定。
+- 文档解析、结构切分、语义细分和 Chunk 映射分别定义职责，通过可版本化 Pipeline 编排，不让单一框架接管整个知识库。
+- 标题用于提供层级上下文；普通段落先由 HybridChunker 结构切分，SemanticSplitter 仅在评测证明收益后局部启用；列表尽量保持项与上下文完整；表格按结构化内容独立处理；图片保留引用、说明和来源关系；代码块优先整体保留，超长时按代码结构拆分。
+- 语义切分只作用于适合处理的普通文本，不对表格、图片引用和代码块无差别执行。
+- Chunk 必须保留文档版本、内容类型、标题路径和原文定位；支持可选 Parent-Child 关系，但本轮不实现父子检索。
+- Chunk 长度、语义切分阈值和处理参数通过模型限制、语料评测和性能测试确定，不将示例参数固化为全局常量。
+- 后续检索目标保留 Dense + Sparse/BM25 混合召回、RRF 融合和 Reranker 精排的评估方向；具体实现和组件选型待检索阶段重新讨论。
+- Qdrant 如在后续检索阶段采用，只承担可重建索引；检索命中后必须回查 PostgreSQL，校验用户归属、权限、资产/文档状态和当前版本。
+- 文档更新采用新版本隔离构建；新版本入库完成后再切换当前版本，旧版本在切换前保持当前指针不变。
+- 文档处理使用 PostgreSQL Transactional Outbox + 独立 Worker，不引入 Celery、Kafka 或 Redis 消息中间件。
 
-详细切分策略见[文档解析与 Chunk 切分设计](#文档解析与-chunk-切分设计)，索引同步规则见[向量索引与同步架构](#向量索引与同步架构)。
+详细切分策略见[文档解析与 Chunk 切分设计](#文档解析与-chunk-切分设计)，后续检索设计与向量同步规则在检索阶段单独收口。
 
 ### 2.5 业务上下文
 

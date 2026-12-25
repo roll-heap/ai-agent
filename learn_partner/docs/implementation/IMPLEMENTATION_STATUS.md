@@ -137,7 +137,10 @@
 - Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
 - 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
-- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；当前正在按新的文档入库方案重建。新知识库 DDL 以 008_create_knowledge_base.sql 为准，尚未在数据库执行；文档版本表不再包含 parsed_structure、source_uri 或 indexing 状态。\n- 新入库链路规划使用阿里云 OSS 原生 SDK、knowledge.document.process Outbox 事件、独立 Document Processing Worker、Docling DocumentConverter、HybridChunker、Pipeline / Mapper 和 PostgreSQL Chunk 持久化。上述能力当前尚未实现；Outbox Worker 尚未实现。\n- 本轮不实施 Embedding 索引、Qdrant、BM25、混合检索、RRF、Reranker 和知识检索 API；知识检索架构后续另行讨论。\n- 完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
+- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；当前正在按新的文档入库方案重建。新知识库 DDL 位于 008_create_knowledge_base.sql，尚未在数据库执行；文档版本表不包含 parsed_structure、source_uri 或 indexing 状态。
+- 新入库链路规划使用阿里云 OSS 原生 SDK、knowledge.document.process Outbox 事件、独立 Document Processing Worker、Docling DocumentConverter、HybridChunker、Pipeline / Mapper 和 PostgreSQL Chunk 持久化。上述能力当前尚未实现；Outbox Worker 尚未实现。
+- 本轮不实施 Embedding 索引、Qdrant、BM25、混合检索、RRF、Reranker 和知识检索 API；知识检索架构后续另行讨论。
+- 完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
 
 **业务闭环与演进边界**
 
