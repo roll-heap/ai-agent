@@ -46,8 +46,12 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 - Chunk 批量插入、DocumentVersion 置为 `ready`、Document 当前版本指针推进和 OutboxEvent 置为 `completed` 必须在同一 PostgreSQL 事务中完成。
 - Worker 崩溃后重新领取事件，允许 DocumentVersion 从 `parsing` 或 `chunking` 重新开始完整处理；租约丢失的 Worker 不得继续写入版本或 Chunk。
 - 失败分类为 Permanent、Transient、Lost Lease、Unexpected：永久输入/业务错误直接失败；临时错误指数退避；租约丢失立即放弃且不修改业务状态；未分类异常默认按临时错误处理，最多 8 次。
-- 临时错误时必须在同一事务中校验 Outbox 租约，并将 DocumentVersion 的 parsing/chunking 恢复为 pending、OutboxEvent 的 processing 恢复为 pending，设置 available_at、记录错误并清空租约字段。
-- 永久错误或重试耗尽时，在同一事务中将 DocumentVersion 与 OutboxEvent 一并置为 failed；状态更新提交结果不确定时通过新 Session 查询，不得推断。
+- Worker 异常处理沿用 OutboxWorker、OutboxDispatcher、DocumentProcessingHandler 和现有 Repository，不新增独立 ExceptionHandler、RetryService 或 StateRecoveryService。OutboxWorker 管理消费与租约生命周期；Dispatcher 只负责事件分发；DocumentProcessingHandler 负责文档编排、异常分类、恢复决策和事务协调；Adapter 映射已知第三方异常，Pipeline 只传播异常；Repository 只执行数据操作，不决定重试策略。
+- OutboxEventRepository 提供领取、续租、锁定并校验租约、重试排队、失败/完成和释放租约等操作；KnowledgeDocumentRepository 提供文档锁定、归属校验和当前版本指针条件更新；KnowledgeDocumentVersionRepository 提供处理状态条件更新、恢复 pending、标记 ready/failed；KnowledgeChunkRepository 提供按版本批量写入及查询。所有 Repository 共用注入的 AsyncSession，只 flush，不自行 commit/rollback。
+- 开始处理、进入切分、重试恢复、永久失败、取消释放和最终完成等业务状态写入，必须先在同一事务中校验 OutboxEvent 所有权，再按既定锁顺序操作业务记录。条件更新未命中或租约令牌不匹配视为 Lost Lease，当前 Worker 立即放弃，不得继续写入。
+- 临时错误时必须在同一事务中校验 Outbox 租约，并将 DocumentVersion 的 parsing/chunking 恢复为 pending、OutboxEvent 的 processing 恢复为 pending，设置 available_at、记录错误并清空租约字段；达到上限时按相同锁顺序将两者一并置为 failed。
+- 永久错误或重试耗尽时，在同一事务中将 DocumentVersion 与 OutboxEvent 一并置为 failed；状态更新提交结果不确定时通过新 Session 查询，不得推断。最终成功事务仍按 OutboxEvent → Document → DocumentVersion → Chunk 锁定，并原子完成 Chunk 批量写入、版本 ready、当前版本指针推进和事件 completed。
+- LeaseLostError 作为控制流结果立即放弃，不进入普通失败恢复；CommitOutcomeUnknownError 通过新 AsyncSession 查询权威状态，数据库不可用或结果仍不明确时不推断、不重放原事务；CancelledError 不归为 Unexpected/Permanent，优先在有效租约下受控释放，无法确认时依赖租约过期恢复。
 - 指数退避基础间隔 5 秒、最大 15 分钟、每轮最多 8 次成功领取；Worker 崩溃后的重新领取也计入次数。
 - 人工重新投递只允许两者均为 failed；复用原 OutboxEvent，保留 ID、幂等键、Payload 和 pipeline_version；同一事务将两者恢复为 pending 并重置本轮 attempt_count。不同步创建新事件，不隐式更换 Pipeline 版本。
 - 当前不增加人工重投审计记录；失败版本若残留 Chunk，先作为一致性异常排查，不盲目清理或覆盖。
