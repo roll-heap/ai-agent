@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -160,4 +161,8 @@ if __name__=="__main__":
     parser = DoclingParser()
     file_path = Path("/Users/wwzhong/Downloads/AI-Agents-in-Depth-zh-CN.pdf")
     result = parser.parse(file_path)
-    print(result)
+    # 输出文件路径
+    output_path = Path("/Users/wwzhong/Downloads/parsed_result.txt")
+    # 将 Pydantic 模型序列化为 JSON
+    output_path.write_text(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2,), encoding="utf-8",)
+    print(f"解析结果已写入：{output_path}")
