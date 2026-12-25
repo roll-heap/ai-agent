@@ -161,7 +161,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 决策索引
 
-当前收录 ADR-001～ADR-008、ADR-010～ADR-012。ADR-009 为历史编号空缺，不代表漏载决策。所有收录决策当前状态均为已确认。
+当前收录 ADR-001～ADR-008、ADR-010～ADR-013。ADR-009 为历史编号空缺，不代表漏载决策。ADR-012 已被 ADR-013 替代，其余已确认决策按各 ADR 状态执行。
 
 ---
 
@@ -295,7 +295,9 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ## ADR-012：采用 Docling 与 LlamaIndex Core 实现知识文档解析和语义切分
 
-- **状态：** 已确认。
+- **状态：** 已被 ADR-013 替代。
+
+> 历史决策：本 ADR 原先确定仅使用 LlamaIndex Core 语义切分，不使用 Docling HybridChunker，并采用单层 Chunk 与 Dense Retrieval。该方案已由 [ADR-013](#adr-013采用结构感知文档处理与混合检索架构) 替代；保留本 ADR 仅用于记录决策演进。
 
 ## 背景
 
@@ -334,4 +336,56 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 - [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
 - [知识资产与文档数据模型](technical-design.md#知识资产与文档数据模型)
 - [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [实施状态](implementation/IMPLEMENTATION_STATUS.md)
+
+
+---
+
+## ADR-013：采用结构感知文档处理与混合检索架构
+
+- **状态：** 已确认。
+
+## 背景
+
+知识库需要稳定处理多种格式的复杂文档，并兼顾结构完整性、语义边界、原文定位、检索精度和上下文完整性。单一语义切分器无法统一处理标题、列表、表格、图片和代码块；仅依赖 Dense Retrieval 也难以可靠匹配专有名词、标识符和精确术语。知识处理流程还需要支持可重复构建、文档版本隔离和索引失败恢复。
+
+## 决策
+
+1. 使用 Docling 作为文档解析核心，第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
+2. 使用 Docling HybridChunker 进行结构感知的初始切分；项目自有 Document Processing Pipeline 负责元素分流、策略编排、内部领域模型转换、来源定位和版本控制。
+3. 使用 LlamaIndex Core 的 SemanticSplitterNodeParser 处理适合语义切分的普通文本；使用 SentenceSplitter 作为超长文本兜底。标题、列表、表格、图片和代码块按元素类型使用专门策略，不全部送入语义切分器。
+4. 复用项目统一的 LangChain Embeddings Provider，通过适配器满足 LlamaIndex BaseEmbedding 接口；不建立第二套 Embedding Provider。
+5. Chunk 数据模型支持可选 Parent-Child 关系；Child 用于检索，Parent 用于按需补充上下文。是否对具体文档建立父子结构由切分策略和评测决定。
+6. 知识检索采用 Dense + Sparse/BM25 混合召回、RRF 结果融合和 Cross-Encoder Reranker 精排；具体模型、参数及是否启用各阶段以离线评测和性能结果确定。
+7. PostgreSQL 保存文档、版本、Chunk 正文、关系和来源定位；Qdrant 保存可重建的 Dense/Sparse 检索索引及必要 Payload。检索命中后必须回查 PostgreSQL 校验权限、状态和版本。
+8. 原始文件存储采用 S3 兼容对象存储接口；开发环境可采用 MinIO，生产环境使用兼容的对象存储服务，具体部署和供应商按环境确定。
+9. 文档入库异步索引继续采用 PostgreSQL Transactional Outbox + 独立 Worker；不引入 Celery、Kafka 或 Redis 作为消息中间件。
+10. 不引入完整 LlamaIndex 应用框架，不使用其 VectorStore、Index、Query Engine 或 Retriever 体系；Agentic RAG、RAPTOR、GraphRAG 不作为当前基础链路的前置依赖。
+
+## 原因
+
+- Docling 负责复杂文档解析，HybridChunker 先利用文档结构形成合理边界，再由语义切分处理普通文本主题变化，避免一种算法承担所有元素类型。
+- 自有 Pipeline 保留业务领域模型和处理策略控制权，避免业务逻辑绑定第三方 Node/Document 类型。
+- Dense 与 Sparse/BM25 互补，RRF 融合不同召回通道，Reranker 提升候选排序质量；最终收益由项目评测集验证。
+- Parent-Child 允许精确检索与完整上下文之间解耦，且通过可选关系控制复杂度。
+- PostgreSQL 权威数据、Qdrant 可重建索引及 Outbox Worker 保持数据一致性和故障恢复边界。
+
+## 后果与约束
+
+- 需要维护 Docling 文档结构到内部元素模型、HybridChunker/LlamaIndex Node 到内部 KnowledgeChunk 的适配。
+- 必须针对标题、段落、列表、表格、图片和代码块分别定义策略；语义切分只处理允许进入该步骤的普通文本。
+- lc_knowledge_chunks 增加可空的 parent_chunk_id 领域字段；关联存在性、所属文档版本和用户权限由 Service 显式校验，不使用数据库外键或 ORM relationship。
+- Dense/Sparse 索引、RRF 和 Reranker 的具体实现与参数需要基于实际组件兼容性、语料质量和性能评测确认；本 ADR 不指定未经验证的模型版本、Token 上限或切分阈值。
+- 文件存储接口、MinIO/S3 部署和凭证管理需要单独配置；不得将对象存储作为 PostgreSQL 权威业务数据的替代。
+- 本 ADR 描述目标设计，不代表依赖、解析链路、对象存储、索引或检索功能已经实现或验证。
+
+## 关联文档
+
+- [知识上下文](technical-design.md#知识上下文)
+- [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
+- [知识检索链路](technical-design.md#知识检索链路)
+- [知识资产与文档数据模型](technical-design.md#知识资产与文档数据模型)
+- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
 - [实施状态](implementation/IMPLEMENTATION_STATUS.md)
