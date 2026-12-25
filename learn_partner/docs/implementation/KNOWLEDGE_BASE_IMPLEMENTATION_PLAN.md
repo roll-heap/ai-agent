@@ -45,8 +45,12 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 - 最终持久化事务锁顺序为 OutboxEvent → Document → DocumentVersion → Chunk；先锁定并校验 OutboxEvent 的状态、令牌和租约，再写入业务数据，并持有事件行锁直到事务提交。
 - Chunk 批量插入、DocumentVersion 置为 `ready`、Document 当前版本指针推进和 OutboxEvent 置为 `completed` 必须在同一 PostgreSQL 事务中完成。
 - Worker 崩溃后重新领取事件，允许 DocumentVersion 从 `parsing` 或 `chunking` 重新开始完整处理；租约丢失的 Worker 不得继续写入版本或 Chunk。
-- 临时错误采用带随机抖动的指数退避，基础间隔 5 秒、上限 15 分钟，最多 8 次；永久错误直接失败。达到最大尝试次数后进入 `failed`，等待人工诊断和重新投递，不自动无限重试。
-- 人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
+- 失败分类为 Permanent、Transient、Lost Lease、Unexpected：永久输入/业务错误直接失败；临时错误指数退避；租约丢失立即放弃且不修改业务状态；未分类异常默认按临时错误处理，最多 8 次。
+- 临时错误时必须在同一事务中校验 Outbox 租约，并将 DocumentVersion 的 parsing/chunking 恢复为 pending、OutboxEvent 的 processing 恢复为 pending，设置 available_at、记录错误并清空租约字段。
+- 永久错误或重试耗尽时，在同一事务中将 DocumentVersion 与 OutboxEvent 一并置为 failed；状态更新提交结果不确定时通过新 Session 查询，不得推断。
+- 指数退避基础间隔 5 秒、最大 15 分钟、每轮最多 8 次成功领取；Worker 崩溃后的重新领取也计入次数。
+- 人工重新投递只允许两者均为 failed；复用原 OutboxEvent，保留 ID、幂等键、Payload 和 pipeline_version；同一事务将两者恢复为 pending 并重置本轮 attempt_count。不同步创建新事件，不隐式更换 Pipeline 版本。
+- 当前不增加人工重投审计记录；失败版本若残留 Chunk，先作为一致性异常排查，不盲目清理或覆盖。
 
 ### 2.5 文件上传与补偿
 
@@ -75,7 +79,7 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 按文档版本批量持久化 Chunk；采用稳定 chunk_index 和内容哈希支持幂等；校验 Parent-Child 关系只指向同版本 Parent；Chunk 全部持久化、版本状态更新为 ready、当前版本指针单调递增推进及 Outbox 事件标记 completed，必须在同一 PostgreSQL 事务中完成。不同版本可以并发完成，迟到的较小版本不得回退当前版本指针。
 
 ### 阶段 6：自动化测试与统一验证
-为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、租约丢失后的旧 Worker 写入拦截、并发领取、最终事务锁顺序、重试耗尽、不同版本并发及乱序完成、当前版本指针单调递增、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
+为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、租约丢失后的旧 Worker 写入拦截、并发领取、最终事务锁顺序、Permanent/Transient/Lost Lease/Unexpected 分类、版本与事件成对恢复、状态提交结果不确定、重试耗尽、人工重投复用原事件及重置执行轮次、不同版本并发及乱序完成、当前版本指针单调递增、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
 
 ## 4. 本轮明确不实施
 
