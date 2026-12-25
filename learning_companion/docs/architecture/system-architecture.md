@@ -22,7 +22,7 @@
 六个业务模块由 AI 学习导师 Agent 统一协调，共同使用个人知识资产层。
 
 ```text
-AI Learning Companion
+AI 学习伙伴（AI Learning Partner）
 │
 ├── AI 学习导师 Agent（统一入口）
 │   ├── 意图识别
@@ -169,7 +169,7 @@ LangGraph Checkpointer 与业务 ORM 数据访问采用独立的连接管理和�
 
 ## 企业级能力总规划
 
-> 本文是 AI Learning Companion 企业级建设范围、阶段目标和验收要求的统一规划依据。产品业务细节以 [产品需求](../product/product-requirements.md) 为准；总体分层与技术职责以 [系统架构](system-architecture.md#系统总体架构) 为准；上下文、向量索引等专题设计继续由各自文档维护；实际实现状态只以 [实施状态](../implementation/IMPLEMENTATION_STATUS.md) 为准。
+> 本文是 AI 学习伙伴（AI Learning Partner） 企业级建设范围、阶段目标和验收要求的统一规划依据。产品业务细节以 [产品需求](../product/product-requirements.md) 为准；总体分层与技术职责以 [系统架构](system-architecture.md#系统总体架构) 为准；上下文、向量索引等专题设计继续由各自文档维护；实际实现状态只以 [实施状态](../implementation/IMPLEMENTATION_STATUS.md) 为准。
 
 ## 1. 规划目标与原则
 
