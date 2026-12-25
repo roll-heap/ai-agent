@@ -18,7 +18,7 @@ class OutboxEvent(Base):
     __table_args__ = (
         UniqueConstraint("idempotency_key", name="uq_lc_outbox_events_idempotency_key"),
         CheckConstraint("btrim(idempotency_key) <> ''", name="idempotency_nonblank"),
-        CheckConstraint(""" event_type IN ( 'memory.index.upsert', 'memory.index.delete', 'knowledge.index.upsert', 'knowledge.index.delete' ) """, name="event_type"),
+        CheckConstraint(""" event_type IN ( 'memory.index.upsert', 'memory.index.delete', 'knowledge.document.process' ) """, name="event_type"),
         CheckConstraint("aggregate_type IN ('memory', 'knowledge_document')", name="aggregate_type"),
         CheckConstraint(""" ( event_type LIKE 'memory.%' AND aggregate_type = 'memory' ) OR ( event_type LIKE 'knowledge.%' AND aggregate_type = 'knowledge_document' ) """, name="event_aggregate_match"),
         CheckConstraint("aggregate_version > 0", name="aggregate_version"),
@@ -26,9 +26,10 @@ class OutboxEvent(Base):
         CheckConstraint(""" status IN ( 'pending', 'processing', 'completed', 'failed', 'superseded' ) """, name="status"),
         CheckConstraint("attempt_count BETWEEN 0 AND 8", name="attempt_count"),
         CheckConstraint(""" ( status = 'processing' AND locked_until IS NOT NULL AND lease_token IS NOT NULL AND worker_id IS NOT NULL AND btrim(worker_id) <> '' ) OR ( status <> 'processing' AND locked_until IS NULL AND lease_token IS NULL AND worker_id IS NULL ) """, name="lease_state"),
-        Index("ix_lc_outbox_events_status_available_created", "status", "available_at", "created_at"),
-        Index("ix_lc_outbox_events_aggregate_version", "aggregate_type", "aggregate_id", "aggregate_version"),
-        Index("ix_lc_outbox_events_status_locked_until", "status", "locked_until"),
+        CheckConstraint(""" ( status = 'completed' AND completed_at IS NOT NULL ) OR ( status <> 'completed' AND completed_at IS NULL ) """, name="completed_at"),
+        Index("ix_lc_outbox_events_pending_available", "available_at", "created_at", postgresql_where=text("status = 'pending'")),
+        Index("ix_lc_outbox_events_processing_lease", "locked_until", postgresql_where=text("status = 'processing'")),
+        Index("ix_lc_outbox_events_aggregate_channel_version", "aggregate_type", "aggregate_id", "event_type", "aggregate_version", "created_at", postgresql_where=text("status IN ('pending', 'processing', 'failed')")),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
