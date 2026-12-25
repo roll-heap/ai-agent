@@ -166,7 +166,7 @@
 ```text
 原始文件 → MinIO / S3 对象存储 → Docling 解析与结构识别
 → 统一文档元素模型 → 按元素类型分流
-→ HybridChunker 结构感知切分 → 普通文本语义切分（可配置）
+→ HybridChunker 结构感知切分 → 普通文本语义切分（默认启用，仅在单个结构化 Chunk 内细分）
 → Chunk 规范化、父子关系及原文定位
 → PostgreSQL 持久化 + Outbox → 独立 Worker 批量 Embedding
 → Qdrant Dense / Sparse 索引 → 文档版本就绪及指针切换
@@ -186,7 +186,7 @@
 核心要求：
 
 - 文档解析、结构切分、语义切分、Embedding、索引和检索分别定义职责，通过可版本化 Pipeline 编排，不让单一框架接管整个知识库。
-- 标题用于提供层级上下文；普通段落可进行语义切分；列表尽量保持项与上下文完整；表格按结构化内容独立处理；图片保留引用、说明和来源关系；代码块优先整体保留，超长时按代码结构拆分。
+- 标题用于提供层级上下文；普通段落默认进行语义切分，但只能在单个 HybridChunker 结构化 Chunk 内细分；列表尽量保持项与上下文完整；表格按结构化内容独立处理；图片保留引用、说明和来源关系；代码块优先整体保留，超长时按代码结构拆分。
 - 语义切分只作用于适合语义处理的普通文本，不对表格、图片引用和代码块无差别执行。
 - Chunk 必须保留文档版本、内容类型、标题路径和原文定位；支持可选 Parent-Child 关系，不要求所有文档都生成父子块。
 - Chunk 长度、语义切分阈值、Overlap、Embedding 批量大小等通过模型限制、语料评测和性能测试确定，不将示例参数固化为全局常量。
@@ -963,7 +963,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 | Docling | 多格式文档解析、版面/结构识别、表格和图片等元素提取、来源定位 | 负责解析与结构化输出，不负责业务持久化 |
 | Docling HybridChunker | 结合文档结构与 Token 约束生成结构感知的初始 Chunk | 负责结构切分，特殊元素可由项目策略单独处理 |
 | LlamaIndex Core | 提供语义切分、句子切分等数据处理组件 | 不引入完整 Index、VectorStore、Query Engine 或 Retriever 体系 |
-| SemanticSplitterNodeParser | 可选地根据句子 Embedding 相似度识别普通文本主题边界 | 仅在离线评测证明有收益后启用；只处理适合语义切分的普通文本 |
+| SemanticSplitterNodeParser | 默认对适合处理的普通文本 Chunk 进行局部语义细分 | 每个结构化 Chunk 独立处理；不得跨 Chunk 合并或突破标题、章节等结构边界 |
 | SentenceSplitter | 对超长普通文本或语义结果执行长度兜底 | 不替代结构识别；最终长度由实际 Embedding Tokenizer 校验 |
 | 自有 Document Processing Pipeline | 元素分流、组件编排、元数据映射、异常处理、版本和幂等控制 | 业务流程和领域模型的唯一所有者 |
 | LangChain Embeddings + 适配器 | 提供统一 Embedding 服务，并适配 LlamaIndex BaseEmbedding | 复用项目既定 Provider，不额外创建第二套模型服务 |
@@ -975,7 +975,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 3. 将 Docling 输出转换为内部统一文档元素模型，隔离第三方解析器的数据结构。
 4. 根据元素类型分流，并在标题层级和文档边界内组织内容。
 5. 对适合组合的普通文本和结构元素使用 HybridChunker 生成结构感知的初始 Chunk；特殊元素按下表执行独立策略。
-6. 对普通文本 Chunk 可选执行 SemanticSplitterNodeParser；语义切分后仍超长的内容再使用 SentenceSplitter 兜底。
+6. 对适合语义处理的普通文本 Chunk 默认执行 SemanticSplitterNodeParser；每个输入 Chunk 独立切分，禁止跨 Chunk 合并，且不得突破其所属标题、章节等结构边界。语义切分后仍超长的内容再使用 SentenceSplitter 兜底。
 7. 补充标题路径、父级关联、内容类型、Token 数、内容哈希和原文定位，生成内部 KnowledgeChunk。
 8. 在同一 PostgreSQL 事务中持久化 Chunk 和索引 Outbox 事件；独立 Worker 读取权威数据、生成 Embedding 并写入 Qdrant。
 9. 当前文档版本只有在解析、切分和索引均成功后才切换为可检索版本。
@@ -985,7 +985,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 | 元素类型 | 处理策略 | 语义切分 |
 |---|---|---|
 | 标题 | 保留层级，作为 Chunk 上下文 | 否 |
-| 普通段落 | 按章节和段落边界组合；超长时先结构切分，再按句子语义边界细分 | 可选 |
+| 普通段落 | 按章节和段落边界组合；HybridChunker 生成初始 Chunk 后，在各 Chunk 内按句子语义边界细分 | 默认启用，仅限当前 Chunk 内 |
 | 列表 | 尽量保留列表项、编号和父级说明；超长列表按完整项分组 | 默认否 |
 | 表格 | 保留表头、行列关系和说明；必要时按行组拆分并重复表头 | 否 |
 | 图片 | 保留图片引用、图注、周边说明和来源定位；视觉理解能力单独配置 | 否 |
@@ -994,7 +994,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **语义切分策略**
 
-- SemanticSplitterNodeParser 是可选优化能力，不属于默认切分链路；只有离线评测证明其相较于 HybridChunker 能稳定改善检索效果，才对适合语义处理的普通文本启用。标题、列表、表格、图片和代码块不送入语义切分器。
+- SemanticSplitterNodeParser 是默认切分链路的一部分，作用于 HybridChunker 生成的适合语义处理的普通文本 Chunk。每个结构化 Chunk 独立执行语义细分，禁止跨 Chunk 合并，也不得突破原有标题、章节和文档边界；语义细分后的子 Chunk 必须继承父 Chunk 的标题路径、来源定位及必要元数据，并保留来源 Chunk 关联。标题、列表、表格、图片和代码块不送入普通文本语义切分器。
 - 中文及中英文混合句子切分由项目提供自定义 sentence splitter。
 - 语义切分 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器实现 LlamaIndex BaseEmbedding 接口。
 - 不使用全局隐式 Settings；切分器、Embedding、Tokenizer 和参数通过显式依赖注入。
