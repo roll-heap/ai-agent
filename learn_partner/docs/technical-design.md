@@ -954,8 +954,9 @@ Document Processing Pipeline 负责解析与切分编排、元素分流、特殊
 
 1. 文件上传到阿里云 OSS，PostgreSQL 保存文件标识、校验和、媒体类型及版本元数据。
 2. Document Processing Worker 根据 Outbox Payload 中的 document_version_id 查询权威记录并下载文件。
-3. Docling SDK Adapter 调用 DocumentConverter，取得原生 DoclingDocument。
-4. 原生对象直接交给 HybridChunker；执行完成前不得将其替换为可能丢失结构信息的内部模型。
+3. Docling SDK Adapter 调用 DocumentConverter，取得原生 DoclingDocument，并检查转换状态及错误明细。
+4. PARTIAL_SUCCESS 一律不能作为成功结果；不得将部分解析结果持久化为 Chunk 或将版本标记为 ready。根据具体页面错误分类：可恢复的页面超时或临时资源故障归为 Transient，重试整个文档；文档损坏或确定无法处理的页面归为 Permanent；无法明确分类的错误归为 Unexpected。
+5. 原生对象直接交给 HybridChunker；执行完成前不得将其替换为可能丢失结构信息的内部模型。
 5. Pipeline 结合原生结构和 HybridChunker 输出完成元素分流、标题路径、来源定位和特殊元素策略。
 6. SemanticSplitter 只对适合处理的普通文本初始 Chunk 做局部语义细分，必须局限在当前 Chunk 内；离线评测未证明稳定收益时关闭。
 7. KnowledgeChunk Mapper 将结果映射为内部 Chunk，保留内容类型、标题路径、Token 数、内容哈希、来源定位和必要元数据。
@@ -1161,7 +1162,79 @@ DocumentVersion 使用单一 `processing_status`：`pending → parsing → chun
 | Lost Lease | 租约过期、令牌不匹配或事件已被其他 Worker 接管 | 当前 Worker 立即放弃，不得修改 DocumentVersion、Chunk 或 OutboxEvent |
 | Unexpected | 尚未归类的程序异常 | 默认按临时错误处理，受最多 8 次领取限制；排查后再补充明确分类 |
 
-具体异常到 Permanent / Transient 的映射由处理组件专题确定；不能仅凭异常基类或错误消息文本做粗糙判断。数据库异常还需结合事务是否已提交判断结果是否确定。
+具体异常映射遵循统一异常契约，按错误原因而不是发生组件分类；不能仅凭异常基类或第三方错误消息文本做粗糙判断。
+
+**统一异常模型与组件职责**
+
+- 定义项目内部处理异常基类 ProcessingError，承载稳定的 error_code、可读 message、stage、provider 等诊断上下文；可选携带 retry_after。错误码由项目维护，不依赖供应商原始消息。
+- 已知且可恢复的错误映射为 TransientProcessingError；确定不可恢复的输入或业务错误映射为 PermanentProcessingError。组件可提供领域专属子类，但最终分类语义保持一致。
+- 未知异常不伪装成 Permanent，也不因 Adapter 无法识别而丢失原始异常；保留异常链，由 Worker 归为 Unexpected，默认有限重试。
+- LeaseLostError 表达执行权丢失，是 Worker / Repository 的控制流结果，不继承普通 ProcessingError，不能作为文档处理失败写入 DocumentVersion。
+- CommitOutcomeUnknownError 表达数据库提交结果不确定，独立于四类处理失败；必须使用新 Session 查询权威状态。数据库仍不可用时不推断、不盲目重放原事务，等待租约恢复机制接管。
+- Adapter 只把第三方已知异常映射为项目内部异常，并通过 Python 异常链（raise ... from exc）保留原始原因；不决定 Outbox 状态或重试策略。Pipeline 传播异常，不负责重试；Worker 统一分类并执行状态恢复。
+- 取消信号（例如 Worker 关闭时的 asyncio.CancelledError）不归为 Unexpected 或 Permanent，不得因此把版本标记为 failed。优先在仍持有有效租约时执行受控释放；无法确认释放时依赖租约过期恢复。
+
+**依赖异常映射**
+
+OSS / 文件存储：
+
+| 错误场景 | 分类 | 处理原则 |
+|---|---|---|
+| 连接超时、连接重置、暂时性 DNS / 网络故障 | Transient | 重试对应存储操作；下载中断时重新下载完整文件 |
+| 请求超时、响应流读取中断 | Transient | 不使用不完整的本地文件继续解析 |
+| HTTP 429、服务端 5xx | Transient | 按退避策略重试 |
+| 对象不存在（如 NoSuchKey / HTTP 404） | Permanent | 原始文件缺失，停止该版本处理 |
+| AccessDenied、签名错误 | Permanent | 记录安全错误码，修复权限或凭据后人工处理 |
+| Bucket、Region、Endpoint 等确定性配置错误 | Permanent | 修复配置后重新处理 |
+| 下载后文件大小或 SHA-256 校验不匹配 | Permanent | 文件完整性校验失败，不进入解析 |
+| 无法识别的 OSS SDK 异常 | Unexpected | 保留原始异常链，有限重试 |
+
+上传请求超时的结果可能不确定，不能直接认定 OSS 未创建对象；必须按预先分配的 storage_key 进入查询 / 补偿流程。OSS 外部操作不受 PostgreSQL lease_token 原子 fencing，仍须依赖幂等键、唯一对象键和补偿机制。
+
+文件校验：
+
+| 错误场景 | 分类 |
+|---|---|
+| 文件为空、超过大小限制 | Permanent |
+| 格式不支持、声明格式与实际内容不符 | Permanent |
+| 文件内容损坏、密码保护且当前不支持 | Permanent |
+| 下载流中断 | Transient |
+| 下载完成后大小不符、SHA-256 不匹配 | Permanent |
+
+Docling：
+
+| 错误场景 | 分类 | 处理原则 |
+|---|---|---|
+| 不支持的格式、文件损坏、当前不支持的密码保护 | Permanent | 停止处理 |
+| 页面解析超时且确认为临时资源故障 | Transient | 重试整个文档处理流程 |
+| 临时资源不足或依赖服务暂时故障 | Transient | 重试整个文档处理流程 |
+| PARTIAL_SUCCESS 且存在确定不可恢复的页面错误 | Permanent | 不持久化任何部分 Chunk，不得 ready |
+| PARTIAL_SUCCESS 且错误源于可恢复故障 | Transient | 不持久化任何部分 Chunk，重试整个文档 |
+| PARTIAL_SUCCESS 的错误原因无法确定 | Unexpected | 不持久化部分结果，有限重试 |
+| 无法识别的解析异常 | Unexpected | 保留异常链，有限重试 |
+
+Docling 的 FAILURE 或 PARTIAL_SUCCESS 不能仅按状态名称直接归类；必须结合具体错误明细判断原因。只有完整成功的解析结果才能进入后续切分与持久化流程。
+
+PostgreSQL：
+
+| 错误场景 | 分类 | 处理原则 |
+|---|---|---|
+| 连接暂时断开、数据库暂时不可用、连接池暂时耗尽 | Transient | 在事务边界明确后重试 |
+| Deadlock、Serialization Failure | Transient | 回滚并重试整个事务，不只重试失败 SQL |
+| 事务提交前的语句超时且已确认回滚 | Transient | 回滚后重试整个事务 |
+| 意外的主键 / 唯一约束冲突、CHECK 约束冲突 | Unexpected | 排查并发、数据或实现问题 |
+| ORM 与数据库结构不一致 | Unexpected | 修复部署或代码问题 |
+| 提交期间连接中断，无法确认是否提交 | Commit Outcome Unknown | 新 Session 查询权威状态，不直接重放事务 |
+| 预期的幂等唯一键并发冲突 | 由对应业务流程识别 | 读取并复用已存在的权威业务结果，不当作通用数据库故障 |
+
+数据库异常分类必须结合事务阶段和提交结果确定。提交结果未知不能简单归入 Permanent 或 Transient。
+
+**错误码、上下文与日志**
+
+- 错误码应稳定表达项目语义，例如 STORAGE_OBJECT_NOT_FOUND、STORAGE_NETWORK_TIMEOUT、DOCUMENT_FORMAT_UNSUPPORTED、DOCUMENT_PARTIAL_SUCCESS、DATABASE_DEADLOCK；不得直接把供应商原始错误文本作为错误码。
+- 日志保留排障所需的 request_id、event_id、document_version_id、pipeline_version、处理阶段、provider、错误码和堆栈；在 SDK 可提供时保留 OSS request ID 等诊断标识。
+- 通过异常链保留原始异常及堆栈，但不得记录文件正文、Chunk 正文、AccessKey、Secret、签名 URL 或其他敏感数据。
+- retry_after 仅作为可选的重试时间提示，不能突破既定最大退避间隔和 8 次领取上限。
 
 **临时错误与崩溃恢复**
 
