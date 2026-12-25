@@ -114,7 +114,7 @@
 - **部署与自动化交付现状**：当前仓库树中未发现 Dockerfile、Docker Compose、Worker 独立启动入口、环境变量示例文件或 CI Workflow。ADR 中 API / Worker 共用 Docker Image 是已确认的目标部署约束，不代表这些部署产物或 Worker 已落地。
 - **健康检查范围**：当前仅实现 PostgreSQL 连通性测试与数据库健康接口；未发现模型服务、Checkpointer、Qdrant、文件存储或 Worker 的健康检查。由于后几项基础设施尚未落地，不能将数据库健康接口描述为系统整体健康检查。
 - **配置与依赖边界**：项目要求 Python 3.14（`pyproject.toml` 与项目上下文一致）；`pytest-asyncio` 当前列在运行时依赖，而 `pytest` 列在 dev 可选依赖，且 pyproject 注释建议将二者都放入开发依赖，配置与注释不一致。数据库两个连接池分别使用 psycopg Pool 配置和 SQLAlchemy Pool 配置，不能把其中一组连接池参数理解为整个应用的统一连接上限。
-- **静态审查范围与限制**：本次对照了当前 `chapter3` 下 learning_companion 的项目文档、ADR、专题设计、SQL 001～009、ORM 模型、API、Agent、工具系统、Service、Repository、配置、日志追踪和现有测试。未运行 pytest、未连接数据库、未执行 SQL、未启动应用、未调用模型或外部基础设施；上述代码问题均为静态审查发现，尚未通过运行复现。
+- **静态审查范围与限制**：本次对照了当前 `chapter3` 下 learning_partner 的项目文档、ADR、专题设计、SQL 001～009、ORM 模型、API、Agent、工具系统、Service、Repository、配置、日志追踪和现有测试。未运行 pytest、未连接数据库、未执行 SQL、未启动应用、未调用模型或外部基础设施；上述代码问题均为静态审查发现，尚未通过运行复现。
 
 **工具动态管理与渐进式披露**
 
@@ -133,7 +133,7 @@
 
 **上下文、知识与向量基础设施**
 
-- 上下文管理总体架构和数据模型已确认；九张上下文管理及向量索引相关 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。可执行 DDL 位于 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`。
+- 上下文管理总体架构和数据模型已确认；九张上下文管理及向量索引相关 PostgreSQL 表的 DDL 已执行，并由用户确认实际数据库结构验证通过。可执行 DDL 位于 `learning_partner/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`。
 - Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
 - 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
