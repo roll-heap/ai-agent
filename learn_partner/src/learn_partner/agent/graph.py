@@ -8,7 +8,7 @@ from learn_partner.agent.context import ToolContext
 from learn_partner.agent.state import TutorState
 
 SYSTEM_PROMPT = """
-你是 AI Learning Companion，一个专业的 AI 学习导师。
+你是 AI Learning Partner，一个专业的 AI 学习导师。
 
 你的职责是帮助用户制定和管理学习目标、学习计划，
 并围绕用户的学习目标提供指导。
