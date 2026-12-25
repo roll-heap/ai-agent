@@ -22,8 +22,10 @@ from learn_partner.infrastructure.persistence.database.base import Base
 class KnowledgeDocumentVersion(Base):
     """知识文档不可变内容版本及其异步处理状态。"""
 
+    # 每个版本对应一次完整文件快照；处理过程不依赖其他版本的完成顺序。
     __tablename__ = "lc_knowledge_document_versions"
 
+    # 同一文档内版本号唯一；版本号由持有 Document 行锁的 Service 串行分配。
     __table_args__ = (
         UniqueConstraint(
             "document_id",
@@ -62,12 +64,15 @@ class KnowledgeDocumentVersion(Base):
     checksum_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     storage_provider: Mapped[str] = mapped_column(String(32), nullable=False)
     storage_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # 表示内容性质，而不是文件、URL 或文本等输入方式。
     content_origin: Mapped[str] = mapped_column(
         String(32), nullable=False, default="original", server_default="original"
     )
+    # 状态流转：pending → parsing → chunking → ready/failed。
     processing_status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="pending", server_default="pending"
     )
+    # 固定本版本使用的处理流水线版本，重试时不隐式切换处理规则。
     pipeline_version: Mapped[str] = mapped_column(String(64), nullable=False)
     processing_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

@@ -22,8 +22,10 @@ from learn_partner.infrastructure.persistence.database.base import Base
 class KnowledgeChunk(Base):
     """知识文档切片，保存正文、结构上下文、来源定位和可选 Parent 关系。"""
 
+    # Chunk 属于一个不可变文档版本；索引可按版本整体重建。
     __tablename__ = "lc_knowledge_chunks"
 
+    # chunk_index 在同一版本内唯一；parent_chunk_id 是逻辑关联，不声明数据库外键。
     __table_args__ = (
         UniqueConstraint(
             "document_version_id",
@@ -59,12 +61,15 @@ class KnowledgeChunk(Base):
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     token_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     chunk_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    # 保存文档层级标题路径，便于检索结果还原上下文。
     heading_path: Mapped[list] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
+    # 保存页码、段落或坐标等来源定位信息，结构由解析映射层定义。
     source_locator: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
+    # 保存扩展元数据，不直接持久化第三方解析器对象。
     chunk_metadata: Mapped[dict] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )

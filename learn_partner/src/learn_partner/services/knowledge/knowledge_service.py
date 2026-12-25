@@ -22,6 +22,7 @@ class KnowledgeService:
     VALID_ASSET_TYPES = {"book", "course", "project", "topic"}
     VALID_CONTENT_ORIGINS = {"original", "user_note", "ai_generated", "user_confirmed"}
 
+    # Service 协调业务规则与同一事务内的操作；提交/回滚由调用方负责。
     def __init__(self, session: AsyncSession):
         self.session = session
         self.asset_repository = KnowledgeAssetRepository(session)
@@ -44,6 +45,7 @@ class KnowledgeService:
 
     @staticmethod
     def _ensure_active(record, resource_name: str) -> None:
+        # archived/deleting 资源不允许继续创建或修改下游业务数据。
         if record.status != "active":
             raise ValueError(f"{resource_name}已归档或不可用，不能执行此操作")
 
@@ -79,6 +81,7 @@ class KnowledgeService:
         asset_type: str | None = None,
         description: str | None = None,
     ) -> KnowledgeAsset:
+        # 更新前锁定资产行，避免与并发归档或其他更新交错。
         asset = await self.asset_repository.lock_by_id_and_user_id(asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
@@ -243,6 +246,7 @@ class KnowledgeService:
         if content_origin not in self.VALID_CONTENT_ORIGINS:
             raise ValueError("不支持的内容来源类型")
 
+        # 当前版本指针只表示已完成版本；新版本号基于所有已创建版本分配。Document 已加锁，因此同文档创建会串行执行。
         latest_version = await self.version_repository.get_latest_version_number(document.id)
         version_number = latest_version + 1
         version_id = uuid4()
@@ -260,6 +264,7 @@ class KnowledgeService:
             processing_status="pending",
             pipeline_version=normalized_pipeline_version,
         )
+        # 版本记录与 Outbox 事件必须处于同一事务，避免出现版本已创建但没有处理任务的孤儿记录。
         await self.version_repository.create(version)
 
         event = OutboxEvent(
@@ -273,5 +278,6 @@ class KnowledgeService:
                 "pipeline_version": normalized_pipeline_version,
             },
         )
+        # Repository 只 flush；T2 调用方统一提交版本、事件和上传意图状态。
         await self.outbox_repository.create(event)
         return version

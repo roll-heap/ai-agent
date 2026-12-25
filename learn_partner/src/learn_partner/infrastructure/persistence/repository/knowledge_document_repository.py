@@ -13,6 +13,7 @@ from learn_partner.infrastructure.persistence.database.model import (
 class KnowledgeDocumentRepository:
     """知识文档数据访问层；用户归属查询通过所属资产校验。"""
 
+    # 共享调用方 Session；事务生命周期不由 Repository 管理。
     def __init__(self, session: AsyncSession):
         self.session = session
 
@@ -24,6 +25,7 @@ class KnowledgeDocumentRepository:
     async def get_by_id_and_user_id(
         self, document_id: UUID, user_id: str
     ) -> KnowledgeDocument | None:
+        # 通过所属资产的 user_id 校验文档归属，避免仅凭 document_id 越权访问。
         statement = (
             select(KnowledgeDocument)
             .join(KnowledgeAsset, KnowledgeAsset.id == KnowledgeDocument.asset_id)
@@ -45,6 +47,7 @@ class KnowledgeDocumentRepository:
                 KnowledgeDocument.id == document_id,
                 KnowledgeAsset.user_id == user_id,
             )
+            # 只锁文档行；跨实体写操作的 Asset → Document 顺序由 Service 保证。
             .with_for_update(of=KnowledgeDocument)
             .execution_options(populate_existing=True)
         )
@@ -67,6 +70,7 @@ class KnowledgeDocumentRepository:
         version_id: UUID,
     ) -> KnowledgeDocument | None:
         """仅允许同一文档内的 ready 版本单调推进当前版本指针。"""
+        # 目标版本必须属于该文档且已 ready，不能激活处理中或其他文档的版本。
         ready_version_exists = exists(
             select(1).where(
                 KnowledgeDocumentVersion.id == version_id,
@@ -79,12 +83,14 @@ class KnowledgeDocumentRepository:
             update(KnowledgeDocument)
             .where(
                 KnowledgeDocument.id == document_id,
+                # 条件更新保证版本号只增不减，迟到完成的旧版本不会覆盖新版本。
                 or_(
                     KnowledgeDocument.current_version.is_(None),
                     KnowledgeDocument.current_version < version,
                 ),
                 ready_version_exists,
             )
+            # 两个指针字段在同一条 SQL 中更新，避免出现不匹配的中间状态。
             .values(current_version=version, current_version_id=version_id)
             .returning(KnowledgeDocument)
         )
