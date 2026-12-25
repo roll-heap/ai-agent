@@ -353,7 +353,7 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 1. 使用 Docling 作为文档解析核心，第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
 2. 使用 Docling HybridChunker 进行结构感知的初始切分；项目自有 Document Processing Pipeline 负责元素分流、策略编排、内部领域模型转换、来源定位和版本控制。
-3. SemanticSplitterNodeParser 作为可选优化能力，不属于默认切分链路；只有离线评测证明其相较于 HybridChunker 能稳定改善检索效果时，才用于适合语义切分的普通文本。启用后可使用 SentenceSplitter 对仍超出 Embedding 输入限制的文本兜底拆分。标题、列表、表格、图片和代码块按元素类型使用专门策略，不送入语义切分器。
+3. SemanticSplitterNodeParser 是默认切分链路的一部分，用于对 HybridChunker 生成的适合语义处理的普通文本 Chunk 进行局部语义细分。每个结构化 Chunk 必须独立处理，禁止跨 Chunk 合并，也不得突破原有标题、章节和文档边界；语义细分后的子 Chunk 必须继承父 Chunk 的标题路径、来源定位及必要元数据，并保留来源 Chunk 关联。语义切分后仍超出 Embedding 输入限制的文本可使用 SentenceSplitter 兜底拆分。标题、列表、表格、图片和代码块按元素类型使用专门策略，不送入普通文本语义切分器。
 4. 复用项目统一的 LangChain Embeddings Provider，通过适配器满足 LlamaIndex BaseEmbedding 接口；不建立第二套 Embedding Provider。
 5. Chunk 数据模型支持可选 Parent-Child 关系；Child 用于检索，Parent 用于按需补充上下文。是否对具体文档建立父子结构由切分策略和评测决定。
 6. 知识检索采用 Dense + Sparse/BM25 混合召回、RRF 结果融合和 Cross-Encoder Reranker 精排；具体模型、参数及是否启用各阶段以离线评测和性能结果确定。
@@ -364,7 +364,7 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ## 原因
 
-- Docling 负责复杂文档解析，HybridChunker 作为默认切分组件利用文档结构和 Token 约束形成 Chunk；语义切分仅作为普通文本的可选优化，必须通过离线评测证明收益后才启用，避免把额外模型调用和处理复杂度变成默认成本。
+- Docling 负责复杂文档解析，HybridChunker 利用文档结构和 Token 约束形成初始 Chunk；SemanticSplitterNodeParser 在每个适合处理的普通文本 Chunk 内进行语义细分，兼顾结构边界与语义边界，避免跨 Chunk 合并造成原文结构破坏。
 - 自有 Pipeline 保留业务领域模型和处理策略控制权，避免业务逻辑绑定第三方 Node/Document 类型。
 - Dense 与 Sparse/BM25 互补，RRF 融合不同召回通道，Reranker 提升候选排序质量；最终收益由项目评测集验证。
 - Parent-Child 允许精确检索与完整上下文之间解耦，且通过可选关系控制复杂度。
@@ -373,7 +373,7 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 ## 后果与约束
 
 - 需要维护 Docling 文档结构到内部元素模型、HybridChunker/LlamaIndex Node 到内部 KnowledgeChunk 的适配。
-- 必须针对标题、段落、列表、表格、图片和代码块分别定义策略；语义切分只处理允许进入该步骤的普通文本。
+- 必须针对标题、段落、列表、表格、图片和代码块分别定义策略；普通文本语义切分默认启用，但只能在单个 HybridChunker 结构化 Chunk 内进行，不得跨 Chunk 合并或突破标题、章节和文档边界。语义切分后的子 Chunk 必须保留父 Chunk 的标题路径、来源定位和来源关联。
 - lc_knowledge_chunks 增加可空的 parent_chunk_id 领域字段；关联存在性、所属文档版本和用户权限由 Service 显式校验，不使用数据库外键或 ORM relationship。
 - Dense/Sparse 索引、RRF 和 Reranker 的具体实现与参数需要基于实际组件兼容性、语料质量和性能评测确认；本 ADR 不指定未经验证的模型版本、Token 上限或切分阈值。
 - 文件存储接口、MinIO/S3 部署和凭证管理需要单独配置；不得将对象存储作为 PostgreSQL 权威业务数据的替代。
