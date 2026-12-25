@@ -414,8 +414,11 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 6. 最终持久化事务按 `OutboxEvent → Document → DocumentVersion → Chunk` 的顺序加锁；锁定 OutboxEvent 后使用 PostgreSQL `clock_timestamp()` 检查租约，持有事件行锁直到事务提交或回滚。
 7. Chunk 批量插入、DocumentVersion 置为 `ready`、Document 当前版本指针推进和 OutboxEvent 置为 `completed` 必须在同一 PostgreSQL 事务中提交；任一步失败则整体回滚。
 8. Worker 崩溃后重新领取事件，允许 DocumentVersion 从 `parsing` 或 `chunking` 重新开始完整处理；不得假设中间状态对应的 Chunk 已经持久化。
-9. 临时错误采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多 8 次；永久错误或重试耗尽进入 `failed`。人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
-10. 不因出现较新版本而自动将较旧事件标记为 `superseded`；`lease_token` 只 fencing PostgreSQL 内的状态更新，不构成对 OSS 等外部系统的原子 fencing。
+9. 失败分类为 Permanent、Transient、Lost Lease、Unexpected：永久输入/业务错误直接失败；临时错误采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟、每轮最多 8 次成功领取；租约丢失的 Worker 立即放弃且不修改业务状态；未分类异常默认按临时错误处理。
+10. 临时错误时，在同一事务中校验 Outbox 租约，并将 DocumentVersion 的 `parsing/chunking` 恢复为 `pending`、OutboxEvent 的 `processing` 恢复为 `pending`，设置下一次可领取时间、记录错误并清空租约字段。永久错误或重试耗尽时，在同一事务中将两者一并置为 `failed`。状态提交结果不确定时使用新 Session 查询权威状态，不得推断。
+11. 人工重新投递仅允许 OutboxEvent 与 DocumentVersion 均为 `failed`；复用原 OutboxEvent，保留事件 ID、幂等键、Payload 和 `pipeline_version`，在同一事务中将两者恢复为 `pending` 并重置本轮 `attempt_count`。不创建新事件，不隐式切换 Pipeline 版本。
+12. 当前不增加人工重投审计记录；失败版本若意外残留 Chunk，先作为数据一致性异常排查，不得盲目删除或覆盖。
+13. 不因出现较新版本而自动将较旧事件标记为 `superseded`；`lease_token` 只 fencing PostgreSQL 内的状态更新，不构成对 OSS 等外部系统的原子 fencing。
 
 ## 原因
 
