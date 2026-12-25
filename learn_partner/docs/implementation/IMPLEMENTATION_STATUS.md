@@ -27,7 +27,7 @@
 | 用户长期记忆 | 部分实现 | 基础生命周期和工具已实现；最新有效记忆查询修正待用户验证，索引消费未实现 |
 | 动态工具系统 | 部分实现 | 核心目录、检索、分发和 Handler 已有源码；迁移链路及权限、审计、异常边界仍需验证 |
 | 上下文工程 | 部分实现 | Checkpoint、摘要和长期记忆基础存在；统一 Context Builder、Token Budget 和多源协调未实现 |
-| 知识库文档入库 | 未实现 | 旧知识库业务 ORM / Repository / Service 已删除；新 DDL 与目标设计正在重建，未执行 SQL；文件上传、解析 Worker 和 Chunk 持久化未实现 |
+| 知识库文档入库 | 未实现 | 旧知识库业务 ORM / Repository / Service 已删除；新目标设计和完整 DDL 已提交，SQL 未执行；文件上传、解析 Worker 和 Chunk 持久化未实现 |
 | Outbox | 部分实现 | 记忆事件生产已实现；Worker 领取、租约、重试、消费和对账未实现 |
 | 身份认证与授权 | 未实现 | 当前只有阶段性 user_id 传递及业务归属校验 |
 | 可观测性与运行治理 | 部分实现 | 日志和 HTTP Span 已接入；脱敏覆盖、Trace 导出、统一关联、指标和告警不完整 |
@@ -137,10 +137,10 @@
 - Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
 - 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
-- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；当前正在按新的文档入库方案重建。新知识库 DDL 位于 008_create_knowledge_base.sql，尚未在数据库执行；文档版本表不包含 parsed_structure、source_uri 或 indexing 状态。
-- 新入库链路规划使用阿里云 OSS 原生 SDK、knowledge.document.process Outbox 事件、独立 Document Processing Worker、Docling DocumentConverter、HybridChunker、Pipeline / Mapper 和 PostgreSQL Chunk 持久化。上述能力当前尚未实现；Outbox Worker 尚未实现。
+- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；新的文档入库设计、ADR、实施计划、完整知识库 DDL 和 Outbox SQL / ORM 约束已提交至 chapter3，提交 d0f3ea264299b6e498a8ccee17c765519b435344 及后续文档对齐提交 4555e0c580cba958571028d2e82f7f89eb2d0ec2。数据库 SQL 尚未执行；文档版本表不包含 parsed_structure、source_uri 或 indexing 状态。
+- 新入库链路规划使用阿里云 OSS 原生 SDK、knowledge.document.process Outbox 事件、独立 Document Processing Worker、Docling DocumentConverter、HybridChunker、Pipeline / Mapper 和 PostgreSQL Chunk 持久化。上述业务能力当前尚未实现；Outbox Worker 尚未实现。
 - 本轮不实施 Embedding 索引、Qdrant、BM25、混合检索、RRF、Reranker 和知识检索 API；知识检索架构后续另行讨论。
-- 完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
+- 本阶段未执行数据库 SQL，未运行自动化测试或集成验证。
 
 **业务闭环与演进边界**
 
@@ -154,9 +154,9 @@
 后续按以下顺序推进未完成事项；每项任务开始前仍需核对目标分支源码和对应专题设计：
 
 1. 统一验证用户长期记忆工具的生命周期操作、业务约束及异常边界。
-2. 完成知识资产与文档元数据管理，明确并接入原始文件存储方案，再实现文档解析与 Chunk 切分。
-3. 实现 Outbox Worker、Embedding Provider、Qdrant 索引写入及可靠同步，覆盖记忆和知识数据。
-4. 实现知识语义检索、原文来源追溯，以及检索后的 PostgreSQL 用户归属、状态和版本复核。
+2. 按知识库实施计划完成文档入库：知识资产与文档模型、阿里云 OSS 文件上传、文档处理 Outbox Worker、Docling / HybridChunker Pipeline 和 Chunk 持久化；所有阶段完成后统一验证。
+3. 文档入库完成后，再单独讨论 Embedding、Qdrant、混合检索和知识检索的技术方案与实施顺序。
+
 5. 按产品需求补齐六个业务领域的 Service 能力：完善学习管理中的进度、任务、评估及学习计划管理；实现知识资产管理与知识关联；实现深度阅读的目录、章节、原文和笔记能力；实现教学互动与理解分析；实现实践任务、代码分析和调试指导；补齐学习过程记录、薄弱知识点、复习和掌握状态管理。具体数据模型、业务规则和工具契约应在各领域实施前依据现有架构与专题设计核实，不在本路线中预设未经确认的技术方案。
 6. 实现跨会话摘要、长期记忆、知识检索和学习业务事实等上下文来源的检索协调。
 7. 实现 Context Builder、Token 预算管理与上下文裁剪。
