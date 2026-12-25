@@ -1,6 +1,6 @@
 # AI 学习伙伴（AI Learning Partner）文档导航
 
-本文说明 `learning_companion/docs/` 的文档分类、职责边界和权威来源。每类事实只在对应文档维护，其他文档通过链接引用。
+本文说明 `learning_partner/docs/` 的文档分类、职责边界和权威来源。每类事实只在对应文档维护，其他文档通过链接引用。
 
 ## 文档分类
 

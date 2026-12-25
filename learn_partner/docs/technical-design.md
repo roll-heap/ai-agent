@@ -99,7 +99,7 @@
 | `prompt_version` | VARCHAR(64) | 摘要 Prompt 版本 |
 | `created_at` | TIMESTAMPTZ | 版本创建时间 |
 
-唯一约束：`(summary_id, version)`。`version > 0`，`covered_message_count >= 0`。历史版本只追加，不原地修改。字段空值、默认值及 CHECK、UNIQUE 等约束以 `learning_companion/sql/004_create_conversation_summaries.sql` 中已执行并验证的 DDL 为准。
+唯一约束：`(summary_id, version)`。`version > 0`，`covered_message_count >= 0`。历史版本只追加，不原地修改。字段空值、默认值及 CHECK、UNIQUE 等约束以 `learning_partner/sql/004_create_conversation_summaries.sql` 中已执行并验证的 DDL 为准。
 
 **3. 摘要正文结构**
 
@@ -452,7 +452,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 | created_at | TIMESTAMPTZ | 创建时间 |
 | updated_at | TIMESTAMPTZ | 更新时间 |
 
-最终 DDL 应遵循项目数据库规范：表名使用 `lc_` 前缀；新增表和字段均添加中文注释；DDL 统一存放在 `learning_companion/sql/`，本专题文档不重复维护完整建表 SQL。
+最终 DDL 应遵循项目数据库规范：表名使用 `lc_` 前缀；新增表和字段均添加中文注释；DDL 统一存放在 `learning_partner/sql/`，本专题文档不重复维护完整建表 SQL。
 
 约束和索引至少需要考虑：
 
@@ -603,7 +603,7 @@ Handler 负责把工具参数转换为领域 Service 调用，不重复实现领
 
 应用启动时自动发现并注册内部 Handler，不再维护手工导入和注册清单：
 
-- `HandlerRegistry` 通过基础设施通用 `Registry`，间接调用 `ClassScanner` 扫描固定包 `learning_companion.tools.handlers`，只发现 `BaseToolHandler` 的具体实现类；不额外引入独立的 `HandlerDiscovery` 组件。
+- `HandlerRegistry` 通过基础设施通用 `Registry`，间接调用 `ClassScanner` 扫描固定包 `learning_partner.tools.handlers`，只发现 `BaseToolHandler` 的具体实现类；不额外引入独立的 `HandlerDiscovery` 组件。
 - 每个 Handler 类显式声明唯一的 `handler_key`。发现流程校验注册键并创建应用级实例，再通过业务适配层 `HandlerRegistry` 注册。
 - `HandlerRegistry` 内部复用基础设施通用 `Registry`，额外负责 Handler 注册键格式及业务契约约束；`InternalToolExecutor` 继续通过 `handler_key` 获取实例并调用 `execute()`。
 - 新增内部 Handler 时，只需在固定包下新增实现类并声明 `handler_key`，无需修改集中注册代码；如需新增工具定义，仍通过 SQL 引用该键。
@@ -633,7 +633,7 @@ ToolNode 继续负责执行这两个入口对应的 LangChain Tool；入口内�
 
 ### 10.2 LangGraph Adapter
 
-LangGraph 适配代码集中在 `learning_companion.tools.tool_adapter`（文件路径 `tools/tool_adapter.py`），作为工具系统与 LangGraph 的边界适配层，负责：
+LangGraph 适配代码集中在 `learning_partner.tools.tool_adapter`（文件路径 `tools/tool_adapter.py`），作为工具系统与 LangGraph 的边界适配层，负责：
 
 - 从可信 Runtime Context 获取用户、会话、数据库 Session 和当前 invocation 的 `ToolExecutionSession`。
 - 调用 Tool Search 或 Dispatcher。
@@ -748,7 +748,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 
 采用逻辑删除：将 `status` 更新为 `deleted`，保留工具定义记录，不设置 `deleted_at`。应用运行账号不授予 `lc_tools` 的物理 `DELETE` 权限，删除操作统一通过状态更新完成，不额外设置物理删除触发器。处于 `deleted` 状态的工具不参与检索和执行；如需恢复，可将状态更新为 `active` 或 `disabled`。状态变更由 `trg_lc_tools_before_update` 递增 `version`、由 `trg_lc_tools_updated_at` 更新 `updated_at`，并由审计触发器记录完整快照。由于 `name` 全局唯一，工具名称始终不得重复使用。
 
-具体 DDL 和可执行管理 SQL 统一维护在 `learning_companion/sql/`，本专题只定义操作语义。
+具体 DDL 和可执行管理 SQL 统一维护在 `learning_partner/sql/`，本专题只定义操作语义。
 
 ## 15. 分阶段实施计划
 
@@ -1158,7 +1158,7 @@ PostgreSQL 与 Qdrant 不组成分布式事务。需要向量化的记忆和知�
 
 ## 6. DDL 文件与部署约定
 
-- 九张上下文管理及向量索引相关表的完整 PostgreSQL DDL 统一保存在 `learning_companion/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
+- 九张上下文管理及向量索引相关表的完整 PostgreSQL DDL 统一保存在 `learning_partner/sql/004_create_conversation_summaries.sql` 至 `007_create_outbox_events.sql`；该目录是可执行 DDL 的唯一权威来源。
 - 本专题文档只维护数据模型、索引同步和业务处理规则，不重复维护完整 DDL。
 
 - 开发环境计划通过 Docker Compose 部署 Qdrant；生产环境独立部署，与应用服务分离。

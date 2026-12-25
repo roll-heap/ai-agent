@@ -4,7 +4,7 @@
 
 ## 1. 项目定位与工程边界
 
-- `learning_companion/` 是仓库唯一有效的企业级落地工程。
+- `learning_partner/` 是仓库唯一有效的企业级落地工程。
 - `book/` 用于书籍学习、源码分析和独立实验；其中的实现不代表本工程已实现。
 - 根目录 `server/` 是已作废的历史工程，不再开发、维护或验证新功能。
 - 两个有效工程独立管理，目录、依赖、配置、运行入口和实现状态不得混淆。
@@ -59,7 +59,7 @@
 
 - 新建 PostgreSQL 表统一使用 `lc_` 前缀，表名使用小写 snake_case；现有表不要求重命名。
 - 新建表必须使用 `COMMENT ON TABLE` 添加中文表注释；新增或修改字段必须使用 `COMMENT ON COLUMN` 添加或更新准确的中文字段注释。
-- `learning_companion/sql/` 是 PostgreSQL 可执行 DDL 的唯一权威存放位置，按编号组织 SQL 文件。
+- `learning_partner/sql/` 是 PostgreSQL 可执行 DDL 的唯一权威存放位置，按编号组织 SQL 文件。
 - 架构专题文档维护模型、约束和业务规则，不重复维护完整建表 DDL。
 
 ### 4.3 身份与数据隔离
