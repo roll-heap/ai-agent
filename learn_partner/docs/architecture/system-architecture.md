@@ -11,7 +11,7 @@
 
 本文同时描述产品目标下的逻辑架构和当前阶段的架构边界，阅读时必须区分：
 
-- **当前架构（Current Architecture）**：以 `learning_partner/src/learning_partner/` 的实际源码为准。当前已具备 FastAPI、单 Agent/LangGraph、PostgreSQL 持久化、部分领域 Service 和动态工具执行基础；具体实现与验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
+- **当前架构（Current Architecture）**：以 `learn_partner/src/learn_partner/` 的实际源码为准。当前已具备 FastAPI、单 Agent/LangGraph、PostgreSQL 持久化、部分领域 Service 和动态工具执行基础；具体实现与验证状态见[实施状态](../implementation/IMPLEMENTATION_STATUS.md)。
 - **目标架构（Target Architecture）**：本文描述的六大业务领域、知识资产层、完整上下文工程及未来专业 Agent 等，是产品和技术演进目标，不代表已经实现。
 - **演进约束**：当前以 ADR-001 确认的单 Agent + 多领域 Service 为实施基线。未来专业 Agent 仅为候选方向，不得据此提前引入多 Agent 实现。
 
