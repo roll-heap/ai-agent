@@ -1,13 +1,13 @@
 # AI Agent 学习与项目仓库
 
-本仓库包含两个相互独立的项目：书籍学习项目和 AI Learning Companion 应用项目。两个项目分别维护自己的配置、依赖和运行环境。
+本仓库包含两个相互独立的项目：书籍学习项目和 AI 学习伙伴（AI Learning Partner）应用项目。两个项目分别维护自己的配置、依赖和运行环境。
 
 ## 项目导航
 
 | 项目 | 内容 | 项目目录 | 环境 | 项目入口 |
 |---|---|---|---|---|
 | 书籍学习与独立实践 | 《深入理解 AI Agent》知识学习、书籍实验和独立实践 | [book/](book/) | 独立维护 | [book/README.md](book/README.md) |
-| 个人 AI 学习导师 | 个人知识资产驱动的学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆 | [learning_companion/](learning_companion/) | 独立维护 | [learning_companion/README.md](learning_companion/README.md) |
+| AI 学习伙伴（AI Learning Partner）| 个人知识资产驱动的学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆 | [learning_companion/](learning_companion/) | 独立维护 | [learning_companion/README.md](learning_companion/README.md) |
 
 ## 企业级落地工程约定
 
@@ -27,4 +27,4 @@
 ## 项目事实依据
 
 - book 学习进度以 [book/PROJECT_CONTEXT.md](book/PROJECT_CONTEXT.md) 和对应章节专题文档为准。
-- AI Learning Companion 的产品架构、技术决策和实现状态以 [learning_companion/PROJECT_CONTEXT.md](learning_companion/PROJECT_CONTEXT.md)、相关设计文档及目标分支实际源码为准。
+- AI 学习伙伴（AI Learning Partner）的产品架构、技术决策和实现状态以 [learning_companion/PROJECT_CONTEXT.md](learning_companion/PROJECT_CONTEXT.md)、相关设计文档及目标分支实际源码为准。
