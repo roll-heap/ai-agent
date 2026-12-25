@@ -14,7 +14,7 @@ class LoggingSettings(BaseModel):
     """日志配置。"""
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(default="INFO")
     directory: Path = Field(default=Path("logs"))
-    file_name: str = Field(default="learning_companion.log")
+    file_name: str = Field(default="learn_partner.log")
     # 日志文件最大容量，单位为字节
     rotation_size_bytes: int = Field(default=2 * 1024**3)
     # 每天触发时间轮转的时间
@@ -26,7 +26,7 @@ class LoggingSettings(BaseModel):
 
 class TraceSettings(BaseModel):
     """分布式追踪配置。"""
-    service_name: str = Field(default="learning-companion")
+    service_name: str = Field(default="learn-partner")
 
 
 class ModelSettings(BaseModel):
@@ -91,7 +91,7 @@ class Settings(BaseSettings):
         env_nested_delimiter=".",  # 使用 Pydantic Settings 的嵌套环境变量，需要确保配置了
     )
 
-    app_name: str = Field(default="Learning Companion")
+    app_name: str = Field(default="AI Learning Partner")
     app_env: str = Field(default="dev")
     debug: bool = Field(default=False)
 
