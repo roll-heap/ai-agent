@@ -27,7 +27,7 @@
 | 用户长期记忆 | 部分实现 | 基础生命周期和工具已实现；最新有效记忆查询修正待用户验证，索引消费未实现 |
 | 动态工具系统 | 部分实现 | 核心目录、检索、分发和 Handler 已有源码；迁移链路及权限、审计、异常边界仍需验证 |
 | 上下文工程 | 部分实现 | Checkpoint、摘要和长期记忆基础存在；统一 Context Builder、Token Budget 和多源协调未实现 |
-| 知识库文档入库 | 部分实现 | 新 ORM、Repository 和知识资产 / 文档 Service 已提交；SQL 未执行；文件上传、版本事件、Worker、解析 Pipeline 和 Chunk 持久化未实现 |
+| 知识库文档入库 | 未实现 | 知识库表结构已由用户执行 SQL 创建；当前无知识库 ORM、Repository、Service 和入库处理代码 |
 | Outbox | 部分实现 | 记忆事件生产已实现；Worker 领取、租约、重试、消费和对账未实现 |
 | 身份认证与授权 | 未实现 | 当前只有阶段性 user_id 传递及业务归属校验 |
 | 可观测性与运行治理 | 部分实现 | 日志和 HTTP Span 已接入；脱敏覆盖、Trace 导出、统一关联、指标和告警不完整 |
@@ -137,11 +137,11 @@
 - Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
 - 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
-- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；阶段 0 的新设计、ADR、实施计划、完整知识库 DDL 和 Outbox SQL / ORM 约束已提交。阶段 1 已重建 KnowledgeAsset、KnowledgeDocument、KnowledgeDocumentVersion、KnowledgeChunk ORM，四类 Repository，以及 KnowledgeService 的资产和文档元数据管理能力；代码提交 f8d3e8741329f302bd4fd4640faa066b397f105e。
-- 新知识库 DDL 位于 008_create_knowledge_base.sql，尚未在数据库执行；文档版本表不包含 parsed_structure、source_uri 或 indexing 状态。
+- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；此前未经授权提交的阶段 1 代码已通过后续 revert 提交回滚，当前分支不存在上述知识库 ORM、Repository 和 KnowledgeService 实现。阶段 0 的新设计、ADR、实施计划、完整知识库 DDL 和 Outbox SQL / ORM 约束已提交。
+- 新知识库 DDL 位于 `008_create_knowledge_base.sql`，Outbox DDL 位于 `009_create_outbox_events.sql`；用户已确认两份 SQL 均已执行。文档版本表不包含 `parsed_structure`、`source_uri` 或 `indexing` 状态。
 - 文件上传、版本创建与 knowledge.document.process 事件生产、Outbox Worker、Docling / HybridChunker Pipeline、Chunk 持久化和版本 ready 状态流转尚未实现。
 - 本轮不实施 Embedding 索引、Qdrant、BM25、混合检索、RRF、Reranker 和知识检索 API；知识检索架构后续另行讨论。
-- 本轮尚未执行数据库 SQL，未运行自动化测试或集成验证。
+- 数据库 SQL 已由用户执行；本轮尚未运行自动化测试或集成验证。
 
 **业务闭环与演进边界**
 
