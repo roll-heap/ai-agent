@@ -1,0 +1,1444 @@
+================================================================================
+代码块 #1
+Docling 原始文本：
+第一步：声明工具 第二步：模型决定调用 tools: [{ assistant: { name: "get_weather", tool_calls: [{ parameters: { id: "call_1", city: "string" function: "get_weather", } arguments: {city: " 北京"} }] }] } 第三步：结果追加到上下文 第四步：模型基于结果回复 tool: { assistant: { tool_call_id: "call_1", content: " 北京今天 28°C，晴。" content: '{"temp":28,"sky":" 晴"}' } }
+
+--- 来源区域 #1，页码：18 ---
+恢复后的文本：
+第一步：声明工具第二步：模型决定调用
+tools: [{assistant: {
+name: "get_weather",tool_calls: [{
+parameters: {id: "call_1",
+city: "string"function: "get_weather",
+}arguments: {city: " 北京"}
+}]}]
+}
+第三步：结果追加到上下文第四步：模型基于结果回复
+tool: {assistant: {
+tool_call_id: "call_1",content: " 北京今天 28°C，晴。"
+content: '{"temp":28,"sky":" 晴"}' }
+}
+
+逐行 repr（用于检查空格和缩进）：
+'第一步：声明工具第二步：模型决定调用'
+'tools: [{assistant: {'
+'name: "get_weather",tool_calls: [{'
+'parameters: {id: "call_1",'
+'city: "string"function: "get_weather",'
+'}arguments: {city: " 北京"}'
+'}]}]'
+'}'
+'第三步：结果追加到上下文第四步：模型基于结果回复'
+'tool: {assistant: {'
+'tool_call_id: "call_1",content: " 北京今天 28°C，晴。"'
+'content: \'{"temp":28,"sky":" 晴"}\' }'
+'}'
+================================================================================
+代码块 #2
+Docling 原始文本：
+history = [user_request] repeat: context = stable_prefix + history decision = Model(context) history.append(decision) if decision has no tool call: return decision.answer for call in decision.tool_calls: # 相互独立的调用可并行执行 validated_call = Harness.validate(call) observation = Harness.dispatch(validated_call) history.append(observation)
+
+--- 来源区域 #1，页码：23 ---
+恢复后的文本：
+history = [user_request]
+repeat:
+context = stable_prefix + history
+decision = Model(context)
+history.append(decision)
+if decision has no tool call:
+return decision.answer
+for call in decision.tool_calls: # 相互独立的调用可并行执行
+validated_call = Harness.validate(call)
+observation = Harness.dispatch(validated_call)
+history.append(observation)
+
+逐行 repr（用于检查空格和缩进）：
+'history = [user_request]'
+'repeat:'
+'context = stable_prefix + history'
+'decision = Model(context)'
+'history.append(decision)'
+'if decision has no tool call:'
+'return decision.answer'
+'for call in decision.tool_calls: # 相互独立的调用可并行执行'
+'validated_call = Harness.validate(call)'
+'observation = Harness.dispatch(validated_call)'
+'history.append(observation)'
+================================================================================
+代码块 #3
+Docling 原始文本：
+消息历史 = [ {role: "user", content: "Q1 250 万美元，Q2 210 万欧元，Q3 180 万英镑，Q4 3.8 亿日元。用工具换算为美元， 计算年度总收入和季度平均收入。"}, ↪ # 第一轮：提出三个换汇请求 {role: "assistant", reasoning: " 先将 EUR、GBP、JPY 收入换算为 USD。", tool_calls: [ {id: "convert_currency_0", name: "convert_currency", args: {amount: 2100000, from_currency: "EUR", to_currency: "USD"}}, {id: "convert_currency_1", name: "convert_currency", args: {amount: 1800000, from_currency: "GBP", to_currency: "USD"}}, {id: "convert_currency_2", name: "convert_currency", args: {amount: 380000000, from_currency: "JPY", to_currency: "USD"}} ]}, {role: "tool", tool_call_id: "convert_currency_0", content: "2282608.70 USD"}, {role: "tool", tool_call_id: "convert_currency_1", content: "2278481.01 USD"},
+
+--- 来源区域 #1，页码：23 ---
+恢复后的文本：
+消息历史 = [
+{role: "user",
+content: "Q1 250 万美元，Q2 210 万欧元，Q3 180 万英镑，Q4 3.8 亿日元。用工具换算为美元，
+↪计算年度总收入和季度平均收入。"},
+# 第一轮：提出三个换汇请求
+{role: "assistant",
+reasoning: " 先将 EUR、GBP、JPY 收入换算为 USD。",
+tool_calls: [
+{id: "convert_currency_0", name: "convert_currency",
+args: {amount: 2100000, from_currency: "EUR", to_currency: "USD"}},
+{id: "convert_currency_1", name: "convert_currency",
+args: {amount: 1800000, from_currency: "GBP", to_currency: "USD"}},
+{id: "convert_currency_2", name: "convert_currency",
+args: {amount: 380000000, from_currency: "JPY", to_currency: "USD"}}
+]},
+{role: "tool", tool_call_id: "convert_currency_0", content: "2282608.70 USD"},
+{role: "tool", tool_call_id: "convert_currency_1", content: "2278481.01 USD"},
+
+逐行 repr（用于检查空格和缩进）：
+'消息历史 = ['
+'{role: "user",'
+'content: "Q1 250 万美元，Q2 210 万欧元，Q3 180 万英镑，Q4 3.8 亿日元。用工具换算为美元，'
+'↪计算年度总收入和季度平均收入。"},'
+'# 第一轮：提出三个换汇请求'
+'{role: "assistant",'
+'reasoning: " 先将 EUR、GBP、JPY 收入换算为 USD。",'
+'tool_calls: ['
+'{id: "convert_currency_0", name: "convert_currency",'
+'args: {amount: 2100000, from_currency: "EUR", to_currency: "USD"}},'
+'{id: "convert_currency_1", name: "convert_currency",'
+'args: {amount: 1800000, from_currency: "GBP", to_currency: "USD"}},'
+'{id: "convert_currency_2", name: "convert_currency",'
+'args: {amount: 380000000, from_currency: "JPY", to_currency: "USD"}}'
+']},'
+'{role: "tool", tool_call_id: "convert_currency_0", content: "2282608.70 USD"},'
+'{role: "tool", tool_call_id: "convert_currency_1", content: "2278481.01 USD"},'
+================================================================================
+代码块 #4
+Docling 原始文本：
+{role: "tool", tool_call_id: "convert_currency_2", content: "2541806.02 USD"}, # 第二轮：根据换汇结果计算 {role: "assistant", reasoning: " 第一季度原本就是美元，加上其余三笔换汇结果，求和后除以 4。", tool_calls: [ {id: "code_interpreter_3", name: "code_interpreter", args: {code: """ total = 2500000 + 2282608.70 + 2278481.01 + 2541806.02 average = total / 4 print(round(total, 2), round(average, 2)) """}} ]}, {role: "tool", tool_call_id: "code_interpreter_3", content: "9602895.73 2400723.93"}, # 第三轮：交付结果 {role: "assistant", reasoning: " 计算完成，按两位小数报告结果。", content: " 年度总收入为 9,602,895.73 美元，季度平均收入为 2,400,723.93 美元。"} ]
+
+--- 来源区域 #1，页码：24 ---
+恢复后的文本：
+{role: "tool", tool_call_id: "convert_currency_2", content: "2541806.02 USD"},
+# 第二轮：根据换汇结果计算
+{role: "assistant",
+reasoning: " 第一季度原本就是美元，加上其余三笔换汇结果，求和后除以 4。",
+tool_calls: [
+{id: "code_interpreter_3", name: "code_interpreter",
+args: {code: """
+total = 2500000 + 2282608.70 + 2278481.01 + 2541806.02
+average = total / 4
+print(round(total, 2), round(average, 2))
+"""}}
+]},
+{role: "tool", tool_call_id: "code_interpreter_3",
+content: "9602895.73 2400723.93"},
+# 第三轮：交付结果
+{role: "assistant",
+reasoning: " 计算完成，按两位小数报告结果。",
+content: " 年度总收入为 9,602,895.73 美元，季度平均收入为 2,400,723.93 美元。"}
+]
+
+逐行 repr（用于检查空格和缩进）：
+'{role: "tool", tool_call_id: "convert_currency_2", content: "2541806.02 USD"},'
+'# 第二轮：根据换汇结果计算'
+'{role: "assistant",'
+'reasoning: " 第一季度原本就是美元，加上其余三笔换汇结果，求和后除以 4。",'
+'tool_calls: ['
+'{id: "code_interpreter_3", name: "code_interpreter",'
+'args: {code: """'
+'total = 2500000 + 2282608.70 + 2278481.01 + 2541806.02'
+'average = total / 4'
+'print(round(total, 2), round(average, 2))'
+'"""}}'
+']},'
+'{role: "tool", tool_call_id: "code_interpreter_3",'
+'content: "9602895.73 2400723.93"},'
+'# 第三轮：交付结果'
+'{role: "assistant",'
+'reasoning: " 计算完成，按两位小数报告结果。",'
+'content: " 年度总收入为 9,602,895.73 美元，季度平均收入为 2,400,723.93 美元。"}'
+']'
+================================================================================
+代码块 #5
+Docling 原始文本：
+history = [user_request, Environment.observe()] while Harness.within_budget(): decision = Model(Harness.build_context(history)) history.append(decision) if decision has no tool call: verdict = Harness.verify_completion(decision, Environment) if verdict.passed: return decision.answer history.append(verdict.feedback) continue for call in decision.tool_calls: permission = Harness.constrain(call) if permission.denied: history.append(permission.feedback) continue result = Harness.dispatch(call) verdict = Harness.verify(result, Environment) if not verdict.passed: result = Harness.correct(call, result, verdict) history.append(result) return Harness.report_incomplete(history)
+
+--- 来源区域 #1，页码：28 ---
+恢复后的文本：
+history = [user_request, Environment.observe()]
+while Harness.within_budget():
+decision = Model(Harness.build_context(history))
+history.append(decision)
+if decision has no tool call:
+verdict = Harness.verify_completion(decision, Environment)
+if verdict.passed:
+return decision.answer
+history.append(verdict.feedback)
+continue
+for call in decision.tool_calls:
+permission = Harness.constrain(call)
+if permission.denied:
+history.append(permission.feedback)
+continue
+result = Harness.dispatch(call)
+verdict = Harness.verify(result, Environment)
+if not verdict.passed:
+result = Harness.correct(call, result, verdict)
+history.append(result)
+return Harness.report_incomplete(history)
+
+逐行 repr（用于检查空格和缩进）：
+'history = [user_request, Environment.observe()]'
+'while Harness.within_budget():'
+'decision = Model(Harness.build_context(history))'
+'history.append(decision)'
+'if decision has no tool call:'
+'verdict = Harness.verify_completion(decision, Environment)'
+'if verdict.passed:'
+'return decision.answer'
+'history.append(verdict.feedback)'
+'continue'
+'for call in decision.tool_calls:'
+'permission = Harness.constrain(call)'
+'if permission.denied:'
+'history.append(permission.feedback)'
+'continue'
+'result = Harness.dispatch(call)'
+'verdict = Harness.verify(result, Environment)'
+'if not verdict.passed:'
+'result = Harness.correct(call, result, verdict)'
+'history.append(result)'
+'return Harness.report_incomplete(history)'
+================================================================================
+代码块 #6
+Docling 原始文本：
+// Harness 构造请求 { "model": "Qwen3-0.6B", "messages": [ { "role": "system", // 开发者提供的指令 "content": "You are a helpful coding assistant. Follow user instructions." }, { "role": "user", // 用户输入 "content": "Hello, who are you?" } ] }
+
+--- 来源区域 #1，页码：41 ---
+恢复后的文本：
+// Harness 构造请求
+{
+"model": "Qwen3-0.6B",
+"messages": [
+{
+"role": "system",// 开发者提供的指令
+"content": "You are a helpful coding assistant. Follow user instructions."
+},
+{
+"role": "user",// 用户输入
+"content": "Hello, who are you?"
+}
+]
+}
+
+逐行 repr（用于检查空格和缩进）：
+'// Harness 构造请求'
+'{'
+'"model": "Qwen3-0.6B",'
+'"messages": ['
+'{'
+'"role": "system",// 开发者提供的指令'
+'"content": "You are a helpful coding assistant. Follow user instructions."'
+'},'
+'{'
+'"role": "user",// 用户输入'
+'"content": "Hello, who are you?"'
+'}'
+']'
+'}'
+================================================================================
+代码块 #7
+Docling 原始文本：
+// API 返回响应 { "choices": [{ "message": { "role": "assistant", // 模型生成 "content": "Hi! I'm a coding assistant. I can help you write code, debug issues, and explain technical concepts. How can I help?" ↪ }
+
+--- 来源区域 #1，页码：41 ---
+恢复后的文本：
+// API 返回响应
+{
+"choices": [{
+"message": {
+"role": "assistant",// 模型生成
+"content": "Hi! I'm a coding assistant. I can help you write code, debug issues, and
+↪explain technical concepts. How can I help?"
+}
+
+逐行 repr（用于检查空格和缩进）：
+'// API 返回响应'
+'{'
+'"choices": [{'
+'"message": {'
+'"role": "assistant",// 模型生成'
+'"content": "Hi! I\'m a coding assistant. I can help you write code, debug issues, and'
+'↪explain technical concepts. How can I help?"'
+'}'
+================================================================================
+代码块 #8
+Docling 原始文本：
+}] }
+
+--- 来源区域 #1，页码：42 ---
+恢复后的文本：
+}]
+}
+
+逐行 repr（用于检查空格和缩进）：
+'}]'
+'}'
+================================================================================
+代码块 #9
+Docling 原始文本：
+// 第一次模型调用：Harness 构造请求 { "model": "Qwen3-0.6B", "messages": [ { "role": "system",
+
+--- 来源区域 #1，页码：42 ---
+恢复后的文本：
+// 第一次模型调用：Harness 构造请求
+{
+"model": "Qwen3-0.6B",
+"messages": [
+{
+"role": "system",
+
+逐行 repr（用于检查空格和缩进）：
+'// 第一次模型调用：Harness 构造请求'
+'{'
+'"model": "Qwen3-0.6B",'
+'"messages": ['
+'{'
+'"role": "system",'
+================================================================================
+代码块 #10
+Docling 原始文本：
+// 开发者提供的指令
+
+--- 来源区域 #1，页码：42 ---
+恢复后的文本：
+// 开发者提供的指令
+
+逐行 repr（用于检查空格和缩进）：
+'// 开发者提供的指令'
+================================================================================
+代码块 #11
+Docling 原始文本：
+"content": "You are a helpful assistant. Use the provided tools to get real-time information when needed." ↪ }, { "role": "user", // 用户输入 "content": "What's the current time and weather in Vancouver?" } ], "tools": [ // 开发者定义的工具 { "type": "function", "function": { "name": "get_current_time", "description": "Get the current date and time in a specific timezone", "parameters": { "type": "object", "properties": { "timezone": { "type": "string", "description": "Timezone name, e.g. America/Vancouver" } ↪ }, "required": ["timezone"] } } }, { "type": "function", "function": { "name": "get_weather", "description": "Get the current weather for a specific city", "parameters": { "type": "object", "properties": { "city": { "type": "string", "description": "City name" }, "unit": { "type": "string", "enum": ["celsius", "fahrenheit"] } }, "required": ["city", "unit"] } } } ] }
+
+--- 来源区域 #1，页码：43 ---
+恢复后的文本：
+"content": "You are a helpful assistant. Use the provided tools to get real-time
+↪information when needed."
+},
+{
+"role": "user",// 用户输入
+"content": "What's the current time and weather in Vancouver?"
+}
+],
+"tools": [// 开发者定义的工具
+{
+"type": "function",
+"function": {
+"name": "get_current_time",
+"description": "Get the current date and time in a specific timezone",
+"parameters": {
+"type": "object",
+"properties": {
+"timezone": { "type": "string", "description": "Timezone name, e.g.
+↪America/Vancouver" }
+},
+"required": ["timezone"]
+}
+}
+},
+{
+"type": "function",
+"function": {
+"name": "get_weather",
+"description": "Get the current weather for a specific city",
+"parameters": {
+"type": "object",
+"properties": {
+"city": { "type": "string", "description": "City name" },
+"unit": { "type": "string", "enum": ["celsius", "fahrenheit"] }
+},
+"required": ["city", "unit"]
+}
+}
+}
+]
+}
+
+逐行 repr（用于检查空格和缩进）：
+'"content": "You are a helpful assistant. Use the provided tools to get real-time'
+'↪information when needed."'
+'},'
+'{'
+'"role": "user",// 用户输入'
+'"content": "What\'s the current time and weather in Vancouver?"'
+'}'
+'],'
+'"tools": [// 开发者定义的工具'
+'{'
+'"type": "function",'
+'"function": {'
+'"name": "get_current_time",'
+'"description": "Get the current date and time in a specific timezone",'
+'"parameters": {'
+'"type": "object",'
+'"properties": {'
+'"timezone": { "type": "string", "description": "Timezone name, e.g.'
+'↪America/Vancouver" }'
+'},'
+'"required": ["timezone"]'
+'}'
+'}'
+'},'
+'{'
+'"type": "function",'
+'"function": {'
+'"name": "get_weather",'
+'"description": "Get the current weather for a specific city",'
+'"parameters": {'
+'"type": "object",'
+'"properties": {'
+'"city": { "type": "string", "description": "City name" },'
+'"unit": { "type": "string", "enum": ["celsius", "fahrenheit"] }'
+'},'
+'"required": ["city", "unit"]'
+'}'
+'}'
+'}'
+']'
+'}'
+================================================================================
+代码块 #12
+Docling 原始文本：
+// 模型返回工具调用请求 { "choices": [{ "message": { "role": "assistant", // 模型生成 "content": null, // 本轮没有文本回复 "tool_calls": [ // 请求调用两个工具 { "id": "call_abc123", "type": "function", "function": { "name": "get_current_time", "arguments": "{\"timezone\": \"America/Vancouver\"}" } }, { "id": "call_def456", "type": "function", "function": { "name": "get_weather", "arguments": "{\"city\": \"Vancouver\", \"unit\": \"celsius\"}" } } ] } }] }
+
+--- 来源区域 #1，页码：44 ---
+恢复后的文本：
+// 模型返回工具调用请求
+{
+"choices": [{
+"message": {
+"role": "assistant",// 模型生成
+"content": null,// 本轮没有文本回复
+"tool_calls": [// 请求调用两个工具
+{
+"id": "call_abc123",
+"type": "function",
+"function": {
+"name": "get_current_time",
+"arguments": "{\"timezone\": \"America/Vancouver\"}"
+}
+},
+{
+"id": "call_def456",
+"type": "function",
+"function": {
+"name": "get_weather",
+"arguments": "{\"city\": \"Vancouver\", \"unit\": \"celsius\"}"
+}
+}
+]
+}
+}]
+}
+
+逐行 repr（用于检查空格和缩进）：
+'// 模型返回工具调用请求'
+'{'
+'"choices": [{'
+'"message": {'
+'"role": "assistant",// 模型生成'
+'"content": null,// 本轮没有文本回复'
+'"tool_calls": [// 请求调用两个工具'
+'{'
+'"id": "call_abc123",'
+'"type": "function",'
+'"function": {'
+'"name": "get_current_time",'
+'"arguments": "{\\"timezone\\": \\"America/Vancouver\\"}"'
+'}'
+'},'
+'{'
+'"id": "call_def456",'
+'"type": "function",'
+'"function": {'
+'"name": "get_weather",'
+'"arguments": "{\\"city\\": \\"Vancouver\\", \\"unit\\": \\"celsius\\"}"'
+'}'
+'}'
+']'
+'}'
+'}]'
+'}'
+================================================================================
+代码块 #13
+Docling 原始文本：
+// 第二次模型调用：追加工具结果 { "model": "Qwen3-0.6B", "messages": [ { "role": "system", // 保留第一次请求中的消息 "content": "You are a helpful assistant. Use the provided tools to get real-time information when needed." ↪ }, {
+
+--- 来源区域 #1，页码：44 ---
+恢复后的文本：
+// 第二次模型调用：追加工具结果
+{
+"model": "Qwen3-0.6B",
+"messages": [
+{
+"role": "system",// 保留第一次请求中的消息
+"content": "You are a helpful assistant. Use the provided tools to get real-time
+↪information when needed."
+},
+{
+
+逐行 repr（用于检查空格和缩进）：
+'// 第二次模型调用：追加工具结果'
+'{'
+'"model": "Qwen3-0.6B",'
+'"messages": ['
+'{'
+'"role": "system",// 保留第一次请求中的消息'
+'"content": "You are a helpful assistant. Use the provided tools to get real-time'
+'↪information when needed."'
+'},'
+'{'
+================================================================================
+代码块 #14
+Docling 原始文本：
+"role": "user", // 保留第一次请求中的消息 "content": "What's the current time and weather in Vancouver?" }, { "role": "assistant", // 保留前一轮模型的调用请求 "content": null, "tool_calls": [ { "id": "call_abc123", "type": "function", "function": { "name": "get_current_time", "arguments": "{\"timezone\": \"America/Vancouver\"}" } }, ↪ { "id": "call_def456", "type": "function", "function": { "name": "get_weather", "arguments": "{\"city\": \"Vancouver\", \"unit\": \"celsius\"}" } } ↪ ] }, { "role": "tool", // Harness 写入工具执行结果 "tool_call_id": "call_abc123", "content": "{\"timezone\": \"America/Vancouver\", \"datetime\": \"2025-09-13T05:18:47\", \"day_of_week\": \"Saturday\"}" ↪ }, { "role": "tool", // Harness 写入工具执行结果 "tool_call_id": "call_def456", "content": "{\"city\": \"Vancouver\", \"temperature\": 13.2, \"unit\": \"celsius\", \"conditions\": \"clear\", \"humidity\": 93}" ↪ } ], "tools": [ ... ] // 沿用前面的工具定义，此处省略 }
+
+--- 来源区域 #1，页码：45 ---
+恢复后的文本：
+"role": "user",// 保留第一次请求中的消息
+"content": "What's the current time and weather in Vancouver?"
+},
+{
+"role": "assistant",// 保留前一轮模型的调用请求
+"content": null,
+"tool_calls": [
+{ "id": "call_abc123", "type": "function", "function": { "name":
+↪"get_current_time", "arguments": "{\"timezone\": \"America/Vancouver\"}" } },
+{ "id": "call_def456", "type": "function", "function": { "name": "get_weather",
+↪"arguments": "{\"city\": \"Vancouver\", \"unit\": \"celsius\"}" } }
+]
+},
+{
+"role": "tool",// Harness 写入工具执行结果
+"tool_call_id": "call_abc123",
+"content": "{\"timezone\": \"America/Vancouver\", \"datetime\":
+↪\"2025-09-13T05:18:47\", \"day_of_week\": \"Saturday\"}"
+},
+{
+"role": "tool",// Harness 写入工具执行结果
+"tool_call_id": "call_def456",
+"content": "{\"city\": \"Vancouver\", \"temperature\": 13.2, \"unit\": \"celsius\",
+↪\"conditions\": \"clear\", \"humidity\": 93}"
+}
+],
+"tools": [ ... ]// 沿用前面的工具定义，此处省略
+}
+
+逐行 repr（用于检查空格和缩进）：
+'"role": "user",// 保留第一次请求中的消息'
+'"content": "What\'s the current time and weather in Vancouver?"'
+'},'
+'{'
+'"role": "assistant",// 保留前一轮模型的调用请求'
+'"content": null,'
+'"tool_calls": ['
+'{ "id": "call_abc123", "type": "function", "function": { "name":'
+'↪"get_current_time", "arguments": "{\\"timezone\\": \\"America/Vancouver\\"}" } },'
+'{ "id": "call_def456", "type": "function", "function": { "name": "get_weather",'
+'↪"arguments": "{\\"city\\": \\"Vancouver\\", \\"unit\\": \\"celsius\\"}" } }'
+']'
+'},'
+'{'
+'"role": "tool",// Harness 写入工具执行结果'
+'"tool_call_id": "call_abc123",'
+'"content": "{\\"timezone\\": \\"America/Vancouver\\", \\"datetime\\":'
+'↪\\"2025-09-13T05:18:47\\", \\"day_of_week\\": \\"Saturday\\"}"'
+'},'
+'{'
+'"role": "tool",// Harness 写入工具执行结果'
+'"tool_call_id": "call_def456",'
+'"content": "{\\"city\\": \\"Vancouver\\", \\"temperature\\": 13.2, \\"unit\\": \\"celsius\\",'
+'↪\\"conditions\\": \\"clear\\", \\"humidity\\": 93}"'
+'}'
+'],'
+'"tools": [ ... ]// 沿用前面的工具定义，此处省略'
+'}'
+================================================================================
+代码块 #15
+Docling 原始文本：
+// 模型生成最终回复 { "choices": [{ "message": { "role": "assistant", // 模型生成 "content": "It's currently 5:18 AM on Saturday, September 13, 2025 in Vancouver.\n\nWeather: 13.2°C with clear skies and 93% humidity. It's quite cool this morning - you might want to grab a jacket." ↪↪ } }]
+
+--- 来源区域 #1，页码：45 ---
+恢复后的文本：
+// 模型生成最终回复
+{
+"choices": [{
+"message": {
+"role": "assistant",// 模型生成
+"content": "It's currently 5:18 AM on Saturday, September 13, 2025 in
+Vancouver.\n\nWeather: 13.2°C with clear skies and 93% humidity. It's quite
+↪↪
+cool this morning - you might want to grab a jacket."
+}
+}]
+
+逐行 repr（用于检查空格和缩进）：
+'// 模型生成最终回复'
+'{'
+'"choices": [{'
+'"message": {'
+'"role": "assistant",// 模型生成'
+'"content": "It\'s currently 5:18 AM on Saturday, September 13, 2025 in'
+"Vancouver.\\n\\nWeather: 13.2°C with clear skies and 93% humidity. It's quite"
+'↪↪'
+'cool this morning - you might want to grab a jacket."'
+'}'
+'}]'
+================================================================================
+代码块 #16
+Docling 原始文本：
+}
+
+--- 来源区域 #1，页码：46 ---
+恢复后的文本：
+}
+
+逐行 repr（用于检查空格和缩进）：
+'}'
+================================================================================
+代码块 #17
+Docling 原始文本：
+{"type": "function_call_output", "call_id": "call_weather", "output": "{\"temperature\": 13.2, \"unit\": \"celsius\"}"} ↪
+
+--- 来源区域 #1，页码：46 ---
+恢复后的文本：
+{"type": "function_call_output", "call_id": "call_weather", "output": "{\"temperature\":
+↪13.2, \"unit\": \"celsius\"}"}
+
+逐行 repr（用于检查空格和缩进）：
+'{"type": "function_call_output", "call_id": "call_weather", "output": "{\\"temperature\\":'
+'↪13.2, \\"unit\\": \\"celsius\\"}"}'
+================================================================================
+代码块 #18
+Docling 原始文本：
+import json import os from openai import OpenAI client = OpenAI( base_url=os.getenv("LLM_BASE_URL", "http://localhost:8000/v1"), api_key=os.getenv("LLM_API_KEY", "EMPTY"), ) # 工具定义：名称、用途和参数结构
+
+--- 来源区域 #1，页码：46 ---
+恢复后的文本：
+import json
+import os
+from openai import OpenAI
+client = OpenAI(
+base_url=os.getenv("LLM_BASE_URL", "http://localhost:8000/v1"),
+api_key=os.getenv("LLM_API_KEY", "EMPTY"),
+)
+# 工具定义：名称、用途和参数结构
+
+逐行 repr（用于检查空格和缩进）：
+'import json'
+'import os'
+'from openai import OpenAI'
+'client = OpenAI('
+'base_url=os.getenv("LLM_BASE_URL", "http://localhost:8000/v1"),'
+'api_key=os.getenv("LLM_API_KEY", "EMPTY"),'
+')'
+'# 工具定义：名称、用途和参数结构'
+================================================================================
+代码块 #19
+Docling 原始文本：
+tools = [ { "type": "function", "function": { "name": "get_current_time", "description": "Get the current date and time in a specific timezone", "parameters": { "type": "object", "properties": { "timezone": {"type": "string", "description": "Timezone name, e.g. America/Vancouver"} ↪ }, "required": ["timezone"], }, }, }, { "type": "function", "function": { "name": "get_weather", "description": "Get the current weather for a specific city", "parameters": { "type": "object", "properties": { "city": {"type": "string", "description": "City name"}, "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}, }, "required": ["city", "unit"], }, }, }, ] # 示例工具使用固定数据，参数与前面的温哥华查询一致。 def execute_tool(name, arguments): args = json.loads(arguments) if name == "get_current_time" and args == {"timezone": "America/Vancouver"}: result = { "timezone": "America/Vancouver", "datetime": "2025-09-13T05:18:47", "day_of_week": "Saturday", } elif name == "get_weather" and args == {"city": "Vancouver", "unit": "celsius"}: result = {
+
+--- 来源区域 #1，页码：47 ---
+恢复后的文本：
+tools = [
+{
+"type": "function",
+"function": {
+"name": "get_current_time",
+"description": "Get the current date and time in a specific timezone",
+"parameters": {
+"type": "object",
+"properties": {
+"timezone": {"type": "string", "description": "Timezone name, e.g.
+↪America/Vancouver"}
+},
+"required": ["timezone"],
+},
+},
+},
+{
+"type": "function",
+"function": {
+"name": "get_weather",
+"description": "Get the current weather for a specific city",
+"parameters": {
+"type": "object",
+"properties": {
+"city": {"type": "string", "description": "City name"},
+"unit": {"type": "string", "enum": ["celsius", "fahrenheit"]},
+},
+"required": ["city", "unit"],
+},
+},
+},
+]
+# 示例工具使用固定数据，参数与前面的温哥华查询一致。
+def execute_tool(name, arguments):
+args = json.loads(arguments)
+if name == "get_current_time" and args == {"timezone": "America/Vancouver"}:
+result = {
+"timezone": "America/Vancouver",
+"datetime": "2025-09-13T05:18:47",
+"day_of_week": "Saturday",
+}
+elif name == "get_weather" and args == {"city": "Vancouver", "unit": "celsius"}:
+result = {
+
+逐行 repr（用于检查空格和缩进）：
+'tools = ['
+'{'
+'"type": "function",'
+'"function": {'
+'"name": "get_current_time",'
+'"description": "Get the current date and time in a specific timezone",'
+'"parameters": {'
+'"type": "object",'
+'"properties": {'
+'"timezone": {"type": "string", "description": "Timezone name, e.g.'
+'↪America/Vancouver"}'
+'},'
+'"required": ["timezone"],'
+'},'
+'},'
+'},'
+'{'
+'"type": "function",'
+'"function": {'
+'"name": "get_weather",'
+'"description": "Get the current weather for a specific city",'
+'"parameters": {'
+'"type": "object",'
+'"properties": {'
+'"city": {"type": "string", "description": "City name"},'
+'"unit": {"type": "string", "enum": ["celsius", "fahrenheit"]},'
+'},'
+'"required": ["city", "unit"],'
+'},'
+'},'
+'},'
+']'
+'# 示例工具使用固定数据，参数与前面的温哥华查询一致。'
+'def execute_tool(name, arguments):'
+'args = json.loads(arguments)'
+'if name == "get_current_time" and args == {"timezone": "America/Vancouver"}:'
+'result = {'
+'"timezone": "America/Vancouver",'
+'"datetime": "2025-09-13T05:18:47",'
+'"day_of_week": "Saturday",'
+'}'
+'elif name == "get_weather" and args == {"city": "Vancouver", "unit": "celsius"}:'
+'result = {'
+================================================================================
+代码块 #20
+Docling 原始文本：
+"city": "Vancouver", "temperature": 13.2, "unit": "celsius", "conditions": "clear", "humidity": 93, } else: result = {"error": " 示例仅提供温哥华时间和摄氏天气数据"} return json.dumps(result, ensure_ascii=False) # 初始消息：指令与用户任务 messages = [ {"role": "system", "content": "You are a helpful assistant. Use tools to get real-time information when needed."}, ↪ {"role": "user", "content": "What's the current time and weather in Vancouver?"}, ] # 运行循环：最多调用模型八轮 rounds = 0 while rounds < 8: rounds += 1 response = client.chat.completions.create( model="Qwen3-0.6B", messages=messages, tools=tools ) assistant_message = response.choices[0].message # 保存模型回复，包括本轮的调用请求 messages.append(assistant_message.model_dump(exclude_none=True)) # 本例在模型给出不含工具调用的回复时结束 if not assistant_message.tool_calls: print(assistant_message.content) break # 逐个执行并追加结果；独立调用也可以改为并行调度 for tool_call in assistant_message.tool_calls: try: result = execute_tool(tool_call.function.name, tool_call.function.arguments) except json.JSONDecodeError: result = json.dumps({"error": " 工具参数需要有效的 JSON"}) messages.append({ "role": "tool", "tool_call_id": tool_call.id, "content": result, }) # 下一轮使用追加了结果的消息列表 else:
+
+--- 来源区域 #1，页码：48 ---
+恢复后的文本：
+"city": "Vancouver", "temperature": 13.2,
+"unit": "celsius", "conditions": "clear", "humidity": 93,
+}
+else:
+result = {"error": " 示例仅提供温哥华时间和摄氏天气数据"}
+return json.dumps(result, ensure_ascii=False)
+# 初始消息：指令与用户任务
+messages = [
+{"role": "system", "content": "You are a helpful assistant. Use tools to get real-time
+↪information when needed."},
+{"role": "user", "content": "What's the current time and weather in Vancouver?"},
+]
+# 运行循环：最多调用模型八轮
+rounds = 0
+while rounds < 8:
+rounds += 1
+response = client.chat.completions.create(
+model="Qwen3-0.6B", messages=messages, tools=tools
+)
+assistant_message = response.choices[0].message
+# 保存模型回复，包括本轮的调用请求
+messages.append(assistant_message.model_dump(exclude_none=True))
+# 本例在模型给出不含工具调用的回复时结束
+if not assistant_message.tool_calls:
+print(assistant_message.content)
+break
+# 逐个执行并追加结果；独立调用也可以改为并行调度
+for tool_call in assistant_message.tool_calls:
+try:
+result = execute_tool(tool_call.function.name, tool_call.function.arguments)
+except json.JSONDecodeError:
+result = json.dumps({"error": " 工具参数需要有效的 JSON"})
+messages.append({
+"role": "tool",
+"tool_call_id": tool_call.id,
+"content": result,
+})
+# 下一轮使用追加了结果的消息列表
+else:
+
+逐行 repr（用于检查空格和缩进）：
+'"city": "Vancouver", "temperature": 13.2,'
+'"unit": "celsius", "conditions": "clear", "humidity": 93,'
+'}'
+'else:'
+'result = {"error": " 示例仅提供温哥华时间和摄氏天气数据"}'
+'return json.dumps(result, ensure_ascii=False)'
+'# 初始消息：指令与用户任务'
+'messages = ['
+'{"role": "system", "content": "You are a helpful assistant. Use tools to get real-time'
+'↪information when needed."},'
+'{"role": "user", "content": "What\'s the current time and weather in Vancouver?"},'
+']'
+'# 运行循环：最多调用模型八轮'
+'rounds = 0'
+'while rounds < 8:'
+'rounds += 1'
+'response = client.chat.completions.create('
+'model="Qwen3-0.6B", messages=messages, tools=tools'
+')'
+'assistant_message = response.choices[0].message'
+'# 保存模型回复，包括本轮的调用请求'
+'messages.append(assistant_message.model_dump(exclude_none=True))'
+'# 本例在模型给出不含工具调用的回复时结束'
+'if not assistant_message.tool_calls:'
+'print(assistant_message.content)'
+'break'
+'# 逐个执行并追加结果；独立调用也可以改为并行调度'
+'for tool_call in assistant_message.tool_calls:'
+'try:'
+'result = execute_tool(tool_call.function.name, tool_call.function.arguments)'
+'except json.JSONDecodeError:'
+'result = json.dumps({"error": " 工具参数需要有效的 JSON"})'
+'messages.append({'
+'"role": "tool",'
+'"tool_call_id": tool_call.id,'
+'"content": result,'
+'})'
+'# 下一轮使用追加了结果的消息列表'
+'else:'
+================================================================================
+代码块 #21
+Docling 原始文本：
+messages = [ { role: "system", content: "You are a helpful assistant..." }, # 开发者写的 { role: "user", content: "What's the current time and weather in Vancouver?" }, # 用 户输入 ↪ ]
+
+--- 来源区域 #1，页码：49 ---
+恢复后的文本：
+messages = [
+{ role: "system", content: "You are a helpful assistant..." },# 开发者写的
+{ role: "user", content: "What's the current time and weather in Vancouver?" }, # 用
+↪户输入
+]
+
+逐行 repr（用于检查空格和缩进）：
+'messages = ['
+'{ role: "system", content: "You are a helpful assistant..." },# 开发者写的'
+'{ role: "user", content: "What\'s the current time and weather in Vancouver?" }, # 用'
+'↪户输入'
+']'
+================================================================================
+代码块 #22
+Docling 原始文本：
+messages = [ { role: "system", content: "..." }, { role: "user", content: "What's the current time..." }, { role: "assistant", tool_calls: [get_current_time, get_weather] }, # 模型生成的调用请求 { role: "tool", tool_call_id: "call_abc123", content: "{time...}" }, # 工具执行后 由 Harness 写入 ↪ { role: "tool", tool_call_id: "call_def456", content: "{weather...}" }, # 工具执行 后由 Harness 写入 ↪ ]
+
+--- 来源区域 #1，页码：49 ---
+恢复后的文本：
+messages = [
+{ role: "system",content: "..." },
+{ role: "user",content: "What's the current time..." },
+{ role: "assistant", tool_calls: [get_current_time, get_weather] }, # 模型生成的调用请求
+{ role: "tool",tool_call_id: "call_abc123", content: "{time...}" }, # 工具执行后
+↪由 Harness 写入
+{ role: "tool",tool_call_id: "call_def456", content: "{weather...}" }, # 工具执行
+↪后由 Harness 写入
+]
+
+逐行 repr（用于检查空格和缩进）：
+'messages = ['
+'{ role: "system",content: "..." },'
+'{ role: "user",content: "What\'s the current time..." },'
+'{ role: "assistant", tool_calls: [get_current_time, get_weather] }, # 模型生成的调用请求'
+'{ role: "tool",tool_call_id: "call_abc123", content: "{time...}" }, # 工具执行后'
+'↪由 Harness 写入'
+'{ role: "tool",tool_call_id: "call_def456", content: "{weather...}" }, # 工具执行'
+'↪后由 Harness 写入'
+']'
+================================================================================
+代码块 #23
+Docling 原始文本：
+messages = [ { role: "system", content: "..." }, { role: "user", content: "What's the current time..." }, { role: "assistant", tool_calls: [get_current_time, get_weather] }, { role: "tool", tool_call_id: "call_abc123", content: "{time...}" }, { role: "tool", tool_call_id: "call_def456", content: "{weather...}" }, { role: "assistant", content: "It's currently Saturday, Sep 13, 2025 in Vancouver..." }, # 最终回复 ↪ ]
+
+--- 来源区域 #1，页码：49 ---
+恢复后的文本：
+messages = [
+{ role: "system",content: "..." },
+{ role: "user",content: "What's the current time..." },
+{ role: "assistant", tool_calls: [get_current_time, get_weather] },
+{ role: "tool",tool_call_id: "call_abc123", content: "{time...}" },
+{ role: "tool",tool_call_id: "call_def456", content: "{weather...}" },
+{ role: "assistant", content: "It's currently Saturday, Sep 13, 2025 in Vancouver..." },
+↪# 最终回复
+]
+
+逐行 repr（用于检查空格和缩进）：
+'messages = ['
+'{ role: "system",content: "..." },'
+'{ role: "user",content: "What\'s the current time..." },'
+'{ role: "assistant", tool_calls: [get_current_time, get_weather] },'
+'{ role: "tool",tool_call_id: "call_abc123", content: "{time...}" },'
+'{ role: "tool",tool_call_id: "call_def456", content: "{weather...}" },'
+'{ role: "assistant", content: "It\'s currently Saturday, Sep 13, 2025 in Vancouver..." },'
+'↪# 最终回复'
+']'
+================================================================================
+代码块 #24
+Docling 原始文本：
+stable_prefix = system_message stable_tools = core_tool_schemas history = load_message_history(session) status_message = make_status_message(derive_current_state(history)) if estimated_tokens(stable_prefix, stable_tools, history, status_message) > budget: history = compress_old_evidence( history, preserve = [decisions, constraints, failures, citations] ) request.messages = [stable_prefix] + history + [status_message] request.tools = stable_tools response = call_model(request)
+
+--- 来源区域 #1，页码：50 ---
+恢复后的文本：
+stable_prefix = system_message
+stable_tools = core_tool_schemas
+history = load_message_history(session)
+status_message = make_status_message(derive_current_state(history))
+if estimated_tokens(stable_prefix, stable_tools, history, status_message) > budget:
+history = compress_old_evidence(
+history,
+preserve = [decisions, constraints, failures, citations]
+)
+request.messages = [stable_prefix] + history + [status_message]
+request.tools = stable_tools
+response = call_model(request)
+
+逐行 repr（用于检查空格和缩进）：
+'stable_prefix = system_message'
+'stable_tools = core_tool_schemas'
+'history = load_message_history(session)'
+'status_message = make_status_message(derive_current_state(history))'
+'if estimated_tokens(stable_prefix, stable_tools, history, status_message) > budget:'
+'history = compress_old_evidence('
+'history,'
+'preserve = [decisions, constraints, failures, citations]'
+')'
+'request.messages = [stable_prefix] + history + [status_message]'
+'request.tools = stable_tools'
+'response = call_model(request)'
+================================================================================
+代码块 #25
+Docling 原始文本：
+messages: [ { role: "system", content: "You are a customer service assistant..." } { role: "user", content: "Help me cancel my Xfinity plan" } { role: "assistant", tool_calls: [{ id: "call_1", ... }] } { role: "tool", tool_call_id: "call_1", content: "Call log..." } { role: "assistant", tool_calls: [{ id: "call_2", ... }] } { role: "tool", tool_call_id: "call_2", content: "Call log..." } ... 其余轮次... { role: "user", content: "Can you call them again to follow up?" } { role: "user", content: "<agent_status> Current State: - phone_call invoked 3 times (Xfinity: 3/3 max) - Current time: 2025-09-14 10:30:45 - TODO: [1] Cancel plan (in_progress) </agent_status>" } ]
+
+--- 来源区域 #1，页码：71 ---
+恢复后的文本：
+messages: [
+{ role: "system", content: "You are a customer service assistant..." }
+{ role: "user", content: "Help me cancel my Xfinity plan" }
+{ role: "assistant", tool_calls: [{ id: "call_1", ... }] }
+{ role: "tool", tool_call_id: "call_1", content: "Call log..." }
+{ role: "assistant", tool_calls: [{ id: "call_2", ... }] }
+{ role: "tool", tool_call_id: "call_2", content: "Call log..." }
+... 其余轮次...
+{ role: "user", content: "Can you call them again to follow up?" }
+{ role: "user", content: "<agent_status>
+Current State:
+- phone_call invoked 3 times (Xfinity: 3/3 max)
+- Current time: 2025-09-14 10:30:45
+- TODO: [1] Cancel plan (in_progress)
+</agent_status>" }
+]
+
+逐行 repr（用于检查空格和缩进）：
+'messages: ['
+'{ role: "system", content: "You are a customer service assistant..." }'
+'{ role: "user", content: "Help me cancel my Xfinity plan" }'
+'{ role: "assistant", tool_calls: [{ id: "call_1", ... }] }'
+'{ role: "tool", tool_call_id: "call_1", content: "Call log..." }'
+'{ role: "assistant", tool_calls: [{ id: "call_2", ... }] }'
+'{ role: "tool", tool_call_id: "call_2", content: "Call log..." }'
+'... 其余轮次...'
+'{ role: "user", content: "Can you call them again to follow up?" }'
+'{ role: "user", content: "<agent_status>'
+'Current State:'
+'- phone_call invoked 3 times (Xfinity: 3/3 max)'
+'- Current time: 2025-09-14 10:30:45'
+'- TODO: [1] Cancel plan (in_progress)'
+'</agent_status>" }'
+']'
+================================================================================
+代码块 #26
+Docling 原始文本：
+@dataclass class UserState: passport: PassportInfo trips: list[Trip] state = UserState( passport=PassportInfo("AB1234567", "US", date(2025, 2, 18)), trips=[ Trip("Tokyo", date(2025, 1, 15), True), Trip("Paris", date(2025, 6, 10), True), ], )
+
+--- 来源区域 #1，页码：84 ---
+恢复后的文本：
+@dataclass
+class UserState:
+passport: PassportInfo
+trips: list[Trip]
+state = UserState(
+passport=PassportInfo("AB1234567", "US", date(2025, 2, 18)),
+trips=[
+Trip("Tokyo", date(2025, 1, 15), True),
+Trip("Paris", date(2025, 6, 10), True),
+],
+)
+
+逐行 repr（用于检查空格和缩进）：
+'@dataclass'
+'class UserState:'
+'passport: PassportInfo'
+'trips: list[Trip]'
+'state = UserState('
+'passport=PassportInfo("AB1234567", "US", date(2025, 2, 18)),'
+'trips=['
+'Trip("Tokyo", date(2025, 1, 15), True),'
+'Trip("Paris", date(2025, 6, 10), True),'
+'],'
+')'
+================================================================================
+代码块 #27
+Docling 原始文本：
+count = sum( 1 for trip in state.trips if trip.is_international and trip.departure_date.year == 2025 ) # count == 2
+
+--- 来源区域 #1，页码：84 ---
+恢复后的文本：
+count = sum(
+1 for trip in state.trips
+if trip.is_international and trip.departure_date.year == 2025
+)
+# count == 2
+
+逐行 repr（用于检查空格和缩进）：
+'count = sum('
+'1 for trip in state.trips'
+'if trip.is_international and trip.departure_date.year == 2025'
+')'
+'# count == 2'
+================================================================================
+代码块 #28
+Docling 原始文本：
+def find_allergy_matches(profile): matches = [] for medication in profile.current_medications: for allergy in profile.allergies: if medication.drug_class == allergy.drug_class: matches.append((medication, allergy)) return matches
+
+--- 来源区域 #1，页码：84 ---
+恢复后的文本：
+def find_allergy_matches(profile):
+matches = []
+for medication in profile.current_medications:
+for allergy in profile.allergies:
+if medication.drug_class == allergy.drug_class:
+matches.append((medication, allergy))
+return matches
+
+逐行 repr（用于检查空格和缩进）：
+'def find_allergy_matches(profile):'
+'matches = []'
+'for medication in profile.current_medications:'
+'for allergy in profile.allergies:'
+'if medication.drug_class == allergy.drug_class:'
+'matches.append((medication, allergy))'
+'return matches'
+================================================================================
+代码块 #29
+Docling 原始文本：
+def passport_alerts(state, required_days): alerts = [] for trip in state.trips: if trip.is_international: days = (state.passport.expiry_date - trip.departure_date).days if days < required_days: alerts.append((trip.destination, days)) return alerts
+
+--- 来源区域 #1，页码：84 ---
+恢复后的文本：
+def passport_alerts(state, required_days):
+alerts = []
+for trip in state.trips:
+if trip.is_international:
+days = (state.passport.expiry_date - trip.departure_date).days
+if days < required_days:
+alerts.append((trip.destination, days))
+return alerts
+
+逐行 repr（用于检查空格和缩进）：
+'def passport_alerts(state, required_days):'
+'alerts = []'
+'for trip in state.trips:'
+'if trip.is_international:'
+'days = (state.passport.expiry_date - trip.departure_date).days'
+'if days < required_days:'
+'alerts.append((trip.destination, days))'
+'return alerts'
+================================================================================
+代码块 #30
+Docling 原始文本：
+query = " 退款流程" results = retriever.search(query, top_k=2) # results = [ # " 退款政策：订单签收后 7 天内可申请全额退款，需提供订单号。退款将在 3-5 个工作日内到账。", # " 退款操作：进入'我的订单'，选择订单，点击'申请退款'。" # ] answer = llm.generate(system=" 你是客服助手。", context=results, question=query) # 回答包含申请期限、所需信息、操作步骤和到账时间。
+
+--- 来源区域 #1，页码：88 ---
+恢复后的文本：
+query = " 退款流程"
+results = retriever.search(query, top_k=2)
+# results = [
+# " 退款政策：订单签收后 7 天内可申请全额退款，需提供订单号。退款将在 3-5 个工作日内到账。",
+# " 退款操作：进入'我的订单'，选择订单，点击'申请退款'。"
+# ]
+answer = llm.generate(system=" 你是客服助手。", context=results, question=query)
+# 回答包含申请期限、所需信息、操作步骤和到账时间。
+
+逐行 repr（用于检查空格和缩进）：
+'query = " 退款流程"'
+'results = retriever.search(query, top_k=2)'
+'# results = ['
+'# " 退款政策：订单签收后 7 天内可申请全额退款，需提供订单号。退款将在 3-5 个工作日内到账。",'
+'# " 退款操作：进入\'我的订单\'，选择订单，点击\'申请退款\'。"'
+'# ]'
+'answer = llm.generate(system=" 你是客服助手。", context=results, question=query)'
+'# 回答包含申请期限、所需信息、操作步骤和到账时间。'
+================================================================================
+代码块 #31
+Docling 原始文本：
+math = 40 * 60 // 100 # 24 人选数学 phys = 40 * 45 // 100 # 18 人选物理
+
+--- 来源区域 #1，页码：143 ---
+恢复后的文本：
+math = 40 * 60 // 100# 24 人选数学
+phys = 40 * 45 // 100# 18 人选物理
+
+逐行 repr（用于检查空格和缩进）：
+'math = 40 * 60 // 100# 24 人选数学'
+'phys = 40 * 45 // 100# 18 人选物理'
+================================================================================
+代码块 #32
+Docling 原始文本：
+def cancel_reservation( reservation_id: str, cancellation_reason: str, # "change_of_plan", "airline_cancelled", "other" expected_cabin_class: str | None = None, # 可选：模型预期的舱位 expected_has_insurance: bool | None = None # 可选：模型预期的保险状态 ) -> dict: """ 取消航班预订。 取消政策（服务端根据数据库真值强制执行）： - 规则 1: 已使用任何航段的订单不可取消 - 规则 2: 通过规则 1 后，预订后 24 小时内可取消 - 规则 3: 通过规则 1 后，航空公司取消的航班可取消 - 规则 4: 通过规则 1 后，商务舱可取消 - 规则 5: 基础经济舱和经济舱需购买旅行保险才可取消 调用前请先查询订单详情，逐条核对上述政策；expected_* 参数用于 陈述你的判断依据，仅供服务端比对与审计，不影响政策裁决。 """ # 从业务数据库读取政策判断所需的事实 r = db.get_reservation(reservation_id) now = server_clock.now() # 使用服务端时钟 # 记录预期值与当前事实的差异，供诊断和审计 if expected_cabin_class is not None and expected_cabin_class != r.cabin_class: log_mismatch(reservation_id, "cabin_class", expected_cabin_class, r.cabin_class) if expected_has_insurance is not None and expected_has_insurance != r.has_insurance:
+
+--- 来源区域 #1，页码：145 ---
+恢复后的文本：
+def cancel_reservation(
+reservation_id: str,
+cancellation_reason: str,# "change_of_plan", "airline_cancelled", "other"
+expected_cabin_class: str | None = None, # 可选：模型预期的舱位
+expected_has_insurance: bool | None = None # 可选：模型预期的保险状态
+) -> dict:
+"""
+取消航班预订。
+取消政策（服务端根据数据库真值强制执行）：
+- 规则 1: 已使用任何航段的订单不可取消
+- 规则 2: 通过规则 1 后，预订后 24 小时内可取消
+- 规则 3: 通过规则 1 后，航空公司取消的航班可取消
+- 规则 4: 通过规则 1 后，商务舱可取消
+- 规则 5: 基础经济舱和经济舱需购买旅行保险才可取消
+调用前请先查询订单详情，逐条核对上述政策；expected_* 参数用于
+陈述你的判断依据，仅供服务端比对与审计，不影响政策裁决。
+"""
+# 从业务数据库读取政策判断所需的事实
+r = db.get_reservation(reservation_id)
+now = server_clock.now() # 使用服务端时钟
+# 记录预期值与当前事实的差异，供诊断和审计
+if expected_cabin_class is not None and expected_cabin_class != r.cabin_class:
+log_mismatch(reservation_id, "cabin_class", expected_cabin_class, r.cabin_class)
+if expected_has_insurance is not None and expected_has_insurance != r.has_insurance:
+
+逐行 repr（用于检查空格和缩进）：
+'def cancel_reservation('
+'reservation_id: str,'
+'cancellation_reason: str,# "change_of_plan", "airline_cancelled", "other"'
+'expected_cabin_class: str | None = None, # 可选：模型预期的舱位'
+'expected_has_insurance: bool | None = None # 可选：模型预期的保险状态'
+') -> dict:'
+'"""'
+'取消航班预订。'
+'取消政策（服务端根据数据库真值强制执行）：'
+'- 规则 1: 已使用任何航段的订单不可取消'
+'- 规则 2: 通过规则 1 后，预订后 24 小时内可取消'
+'- 规则 3: 通过规则 1 后，航空公司取消的航班可取消'
+'- 规则 4: 通过规则 1 后，商务舱可取消'
+'- 规则 5: 基础经济舱和经济舱需购买旅行保险才可取消'
+'调用前请先查询订单详情，逐条核对上述政策；expected_* 参数用于'
+'陈述你的判断依据，仅供服务端比对与审计，不影响政策裁决。'
+'"""'
+'# 从业务数据库读取政策判断所需的事实'
+'r = db.get_reservation(reservation_id)'
+'now = server_clock.now() # 使用服务端时钟'
+'# 记录预期值与当前事实的差异，供诊断和审计'
+'if expected_cabin_class is not None and expected_cabin_class != r.cabin_class:'
+'log_mismatch(reservation_id, "cabin_class", expected_cabin_class, r.cabin_class)'
+'if expected_has_insurance is not None and expected_has_insurance != r.has_insurance:'
+================================================================================
+代码块 #33
+Docling 原始文本：
+log_mismatch(reservation_id, "has_insurance", expected_has_insurance, r.has_insurance) ↪ if r.any_segment_used: return {"success": False, "reason": "Cannot cancel with used segments"} hours_since_booking = (now - r.booking_time).total_seconds() / 3600 if hours_since_booking < 0: return {"success": False, "reason": "Booking time is in the future"} if hours_since_booking <= 24: execute_cancellation(reservation_id) return {"success": True, "reason": "Cancelled within 24-hour window"} if r.flight_status == "cancelled_by_airline": execute_cancellation(reservation_id) return {"success": True, "reason": "Airline cancelled flight"} if r.cabin_class == "business": execute_cancellation(reservation_id) return {"success": True, "reason": "Business class cancellation"} if r.cabin_class in ["basic_economy", "economy"]: if r.has_insurance: execute_cancellation(reservation_id) return {"success": True, "reason": f"{r.cabin_class} with insurance"} return {"success": False, "reason": f"{r.cabin_class} requires insurance"} return {"success": False, "reason": "Does not meet cancellation policy"}
+
+--- 来源区域 #1，页码：146 ---
+恢复后的文本：
+log_mismatch(reservation_id, "has_insurance", expected_has_insurance,
+↪r.has_insurance)
+if r.any_segment_used:
+return {"success": False, "reason": "Cannot cancel with used segments"}
+hours_since_booking = (now - r.booking_time).total_seconds() / 3600
+if hours_since_booking < 0:
+return {"success": False, "reason": "Booking time is in the future"}
+if hours_since_booking <= 24:
+execute_cancellation(reservation_id)
+return {"success": True, "reason": "Cancelled within 24-hour window"}
+if r.flight_status == "cancelled_by_airline":
+execute_cancellation(reservation_id)
+return {"success": True, "reason": "Airline cancelled flight"}
+if r.cabin_class == "business":
+execute_cancellation(reservation_id)
+return {"success": True, "reason": "Business class cancellation"}
+if r.cabin_class in ["basic_economy", "economy"]:
+if r.has_insurance:
+execute_cancellation(reservation_id)
+return {"success": True, "reason": f"{r.cabin_class} with insurance"}
+return {"success": False, "reason": f"{r.cabin_class} requires insurance"}
+return {"success": False, "reason": "Does not meet cancellation policy"}
+
+逐行 repr（用于检查空格和缩进）：
+'log_mismatch(reservation_id, "has_insurance", expected_has_insurance,'
+'↪r.has_insurance)'
+'if r.any_segment_used:'
+'return {"success": False, "reason": "Cannot cancel with used segments"}'
+'hours_since_booking = (now - r.booking_time).total_seconds() / 3600'
+'if hours_since_booking < 0:'
+'return {"success": False, "reason": "Booking time is in the future"}'
+'if hours_since_booking <= 24:'
+'execute_cancellation(reservation_id)'
+'return {"success": True, "reason": "Cancelled within 24-hour window"}'
+'if r.flight_status == "cancelled_by_airline":'
+'execute_cancellation(reservation_id)'
+'return {"success": True, "reason": "Airline cancelled flight"}'
+'if r.cabin_class == "business":'
+'execute_cancellation(reservation_id)'
+'return {"success": True, "reason": "Business class cancellation"}'
+'if r.cabin_class in ["basic_economy", "economy"]:'
+'if r.has_insurance:'
+'execute_cancellation(reservation_id)'
+'return {"success": True, "reason": f"{r.cabin_class} with insurance"}'
+'return {"success": False, "reason": f"{r.cabin_class} requires insurance"}'
+'return {"success": False, "reason": "Does not meet cancellation policy"}'
+================================================================================
+代码块 #34
+Docling 原始文本：
+{ "id": "evt_7f3a", "source": {"type": "app_chat", "sender": "user:u_5521", "verified": true},
+
+--- 来源区域 #1，页码：167 ---
+恢复后的文本：
+{
+"id": "evt_7f3a",
+"source": {"type": "app_chat", "sender": "user:u_5521", "verified": true},
+
+逐行 repr（用于检查空格和缩进）：
+'{'
+'"id": "evt_7f3a",'
+'"source": {"type": "app_chat", "sender": "user:u_5521", "verified": true},'
+================================================================================
+代码块 #35
+Docling 原始文本：
+"dedupe_key": "app:msg:msg_1029", "thread": "app:conv:conv_88", "kind": "message", "correlation": ["order:12345"], "content": {"type": "text", "text": " 这个订单我想退款"}, "raw_ref": "raw/2026-11-23/app/msg_1029.json", "reply": {"via": "app_chat", "target": "app:conv:conv_88"}, "occurred_at": "2026-11-23T14:02:09+08:00", "expires_at": null }
+
+--- 来源区域 #1，页码：168 ---
+恢复后的文本：
+"dedupe_key": "app:msg:msg_1029",
+"thread": "app:conv:conv_88",
+"kind": "message",
+"correlation": ["order:12345"],
+"content": {"type": "text", "text": " 这个订单我想退款"},
+"raw_ref": "raw/2026-11-23/app/msg_1029.json",
+"reply": {"via": "app_chat", "target": "app:conv:conv_88"},
+"occurred_at": "2026-11-23T14:02:09+08:00",
+"expires_at": null
+}
+
+逐行 repr（用于检查空格和缩进）：
+'"dedupe_key": "app:msg:msg_1029",'
+'"thread": "app:conv:conv_88",'
+'"kind": "message",'
+'"correlation": ["order:12345"],'
+'"content": {"type": "text", "text": " 这个订单我想退款"},'
+'"raw_ref": "raw/2026-11-23/app/msg_1029.json",'
+'"reply": {"via": "app_chat", "target": "app:conv:conv_88"},'
+'"occurred_at": "2026-11-23T14:02:09+08:00",'
+'"expires_at": null'
+'}'
+================================================================================
+代码块 #36
+Docling 原始文本：
+a = {(" 查订单", 7): 1, (" 换地址", 7): 1, (" 查配送", 7): 0, (" 改时段", 7): 0} b = {(" 查订单", 7): 1, (" 换地址", 7): 0, (" 查配送", 7): 1, (" 改时段", 7): 1} if a.keys() != b.keys(): raise ValueError(" 两个配置需要覆盖相同的任务和种子") changes = {key: b[key] - a[key] for key in a} gains = [task for (task, seed), diff in changes.items() if diff == 1] losses = [task for (task, seed), diff in changes.items() if diff == -1] print(gains, losses) print(f"{sum(changes.values()) / len(changes):+.0%}")
+
+--- 来源区域 #1，页码：223 ---
+恢复后的文本：
+a = {(" 查订单", 7): 1, (" 换地址", 7): 1,
+(" 查配送", 7): 0, (" 改时段", 7): 0}
+b = {(" 查订单", 7): 1, (" 换地址", 7): 0,
+(" 查配送", 7): 1, (" 改时段", 7): 1}
+if a.keys() != b.keys():
+raise ValueError(" 两个配置需要覆盖相同的任务和种子")
+changes = {key: b[key] - a[key] for key in a}
+gains = [task for (task, seed), diff in changes.items() if diff == 1]
+losses = [task for (task, seed), diff in changes.items() if diff == -1]
+print(gains, losses)
+print(f"{sum(changes.values()) / len(changes):+.0%}")
+
+逐行 repr（用于检查空格和缩进）：
+'a = {(" 查订单", 7): 1, (" 换地址", 7): 1,'
+'(" 查配送", 7): 0, (" 改时段", 7): 0}'
+'b = {(" 查订单", 7): 1, (" 换地址", 7): 0,'
+'(" 查配送", 7): 1, (" 改时段", 7): 1}'
+'if a.keys() != b.keys():'
+'raise ValueError(" 两个配置需要覆盖相同的任务和种子")'
+'changes = {key: b[key] - a[key] for key in a}'
+'gains = [task for (task, seed), diff in changes.items() if diff == 1]'
+'losses = [task for (task, seed), diff in changes.items() if diff == -1]'
+'print(gains, losses)'
+'print(f"{sum(changes.values()) / len(changes):+.0%}")'
+================================================================================
+代码块 #37
+Docling 原始文本：
+for prompt in batch: group = [rollout(policy, env.reset(prompt)) for _ in range(G)] rewards = [verify(trajectory) for trajectory in group] advantages = normalize_within_group(rewards) # GRPO baseline update(policy, group, advantages)
+
+--- 来源区域 #1，页码：252 ---
+恢复后的文本：
+for prompt in batch:
+group = [rollout(policy, env.reset(prompt)) for _ in range(G)]
+rewards = [verify(trajectory) for trajectory in group]
+advantages = normalize_within_group(rewards)# GRPO baseline
+update(policy, group, advantages)
+
+逐行 repr（用于检查空格和缩进）：
+'for prompt in batch:'
+'group = [rollout(policy, env.reset(prompt)) for _ in range(G)]'
+'rewards = [verify(trajectory) for trajectory in group]'
+'advantages = normalize_within_group(rewards)# GRPO baseline'
+'update(policy, group, advantages)'
+================================================================================
+代码块 #38
+Docling 原始文本：
+states, actions, returns = [], [], [] for trajectory in rollouts: states.extend(trajectory.states) # 每次选择动作之前的状态 actions.extend(trajectory.actions) # 与状态逐项对应 returns.extend(discounted_returns(trajectory.rewards)) returns = tensor(returns) values = value_model(states) advantages = returns - stop_gradient(values) ratio = exp(policy.log_prob(actions, given=states) - old_policy.log_prob(actions, given=states)) policy_loss = -mean(min( ratio * advantages, clip(ratio, 1 - epsilon, 1 + epsilon) * advantages )) value_loss = mean((values - returns) ** 2) update(policy, value_model, policy_loss + value_coef * value_loss)
+
+--- 来源区域 #1，页码：252 ---
+恢复后的文本：
+states, actions, returns = [], [], []
+for trajectory in rollouts:
+states.extend(trajectory.states)# 每次选择动作之前的状态
+actions.extend(trajectory.actions)# 与状态逐项对应
+returns.extend(discounted_returns(trajectory.rewards))
+returns = tensor(returns)
+values = value_model(states)
+advantages = returns - stop_gradient(values)
+ratio = exp(policy.log_prob(actions, given=states)
+- old_policy.log_prob(actions, given=states))
+policy_loss = -mean(min(
+ratio * advantages,
+clip(ratio, 1 - epsilon, 1 + epsilon) * advantages
+))
+value_loss = mean((values - returns) ** 2)
+update(policy, value_model, policy_loss + value_coef * value_loss)
+
+逐行 repr（用于检查空格和缩进）：
+'states, actions, returns = [], [], []'
+'for trajectory in rollouts:'
+'states.extend(trajectory.states)# 每次选择动作之前的状态'
+'actions.extend(trajectory.actions)# 与状态逐项对应'
+'returns.extend(discounted_returns(trajectory.rewards))'
+'returns = tensor(returns)'
+'values = value_model(states)'
+'advantages = returns - stop_gradient(values)'
+'ratio = exp(policy.log_prob(actions, given=states)'
+'- old_policy.log_prob(actions, given=states))'
+'policy_loss = -mean(min('
+'ratio * advantages,'
+'clip(ratio, 1 - epsilon, 1 + epsilon) * advantages'
+'))'
+'value_loss = mean((values - returns) ** 2)'
+'update(policy, value_model, policy_loss + value_coef * value_loss)'
+================================================================================
+代码块 #39
+Docling 原始文本：
+outcome_weight = (1 - 0.5) / 40 # 结果信号分摊到这批的全部 40 个动作 token penalty_weight = -0.3 / 10 # 违规扣分只分摊到甲第二轮的 10 个动作 token first_turn = outcome_weight second_turn = outcome_weight + penalty_weight
+
+--- 来源区域 #1，页码：265 ---
+恢复后的文本：
+outcome_weight = (1 - 0.5) / 40 # 结果信号分摊到这批的全部 40 个动作 token
+penalty_weight = -0.3 / 10# 违规扣分只分摊到甲第二轮的 10 个动作 token
+first_turn = outcome_weight
+second_turn = outcome_weight + penalty_weight
+
+逐行 repr（用于检查空格和缩进）：
+'outcome_weight = (1 - 0.5) / 40 # 结果信号分摊到这批的全部 40 个动作 token'
+'penalty_weight = -0.3 / 10# 违规扣分只分摊到甲第二轮的 10 个动作 token'
+'first_turn = outcome_weight'
+'second_turn = outcome_weight + penalty_weight'
+================================================================================
+代码块 #40
+Docling 原始文本：
+trajectory = rollout(student, task) loss = 0 for prefix in model_generated_positions(trajectory): target = stop_gradient(teacher.distribution(prefix)) loss += KL(student.distribution(prefix), target) update_student(loss)
+
+--- 来源区域 #1，页码：267 ---
+恢复后的文本：
+trajectory = rollout(student, task)
+loss = 0
+for prefix in model_generated_positions(trajectory):
+target = stop_gradient(teacher.distribution(prefix))
+loss += KL(student.distribution(prefix), target)
+update_student(loss)
+
+逐行 repr（用于检查空格和缩进）：
+'trajectory = rollout(student, task)'
+'loss = 0'
+'for prefix in model_generated_positions(trajectory):'
+'target = stop_gradient(teacher.distribution(prefix))'
+'loss += KL(student.distribution(prefix), target)'
+'update_student(loss)'
+================================================================================
+代码块 #41
+Docling 原始文本：
+trajectory = rollout(model, task_without_answer) loss = 0 for prefix in model_generated_positions(trajectory): privileged_prefix = add_verified_answer(prefix) target = stop_gradient(model.distribution(privileged_prefix)) loss += KL(model.distribution(prefix), target) update(model, loss)
+
+--- 来源区域 #1，页码：268 ---
+恢复后的文本：
+trajectory = rollout(model, task_without_answer)
+loss = 0
+for prefix in model_generated_positions(trajectory):
+privileged_prefix = add_verified_answer(prefix)
+target = stop_gradient(model.distribution(privileged_prefix))
+loss += KL(model.distribution(prefix), target)
+update(model, loss)
+
+逐行 repr（用于检查空格和缩进）：
+'trajectory = rollout(model, task_without_answer)'
+'loss = 0'
+'for prefix in model_generated_positions(trajectory):'
+'privileged_prefix = add_verified_answer(prefix)'
+'target = stop_gradient(model.distribution(privileged_prefix))'
+'loss += KL(model.distribution(prefix), target)'
+'update(model, loss)'
+================================================================================
+代码块 #42
+Docling 原始文本：
+import sqlite3 db = sqlite3.connect(":memory:") db.execute("CREATE TABLE task (id INTEGER PRIMARY KEY, winner TEXT)") db.execute("INSERT INTO task VALUES (1, NULL)") for worker in [" 甲", " 乙", " 甲"]: with db: claimed = db.execute( "UPDATE task SET winner = ? WHERE id = ? AND winner IS NULL", (worker, 1), ).rowcount print(worker, " 登记成功" if claimed else " 沿用已登记结果")
+
+--- 来源区域 #1，页码：312 ---
+恢复后的文本：
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE task (id INTEGER PRIMARY KEY, winner TEXT)")
+db.execute("INSERT INTO task VALUES (1, NULL)")
+for worker in [" 甲", " 乙", " 甲"]:
+with db:
+claimed = db.execute(
+"UPDATE task SET winner = ? WHERE id = ? AND winner IS NULL",
+(worker, 1),
+).rowcount
+print(worker, " 登记成功" if claimed else " 沿用已登记结果")
+
+逐行 repr（用于检查空格和缩进）：
+'import sqlite3'
+'db = sqlite3.connect(":memory:")'
+'db.execute("CREATE TABLE task (id INTEGER PRIMARY KEY, winner TEXT)")'
+'db.execute("INSERT INTO task VALUES (1, NULL)")'
+'for worker in [" 甲", " 乙", " 甲"]:'
+'with db:'
+'claimed = db.execute('
+'"UPDATE task SET winner = ? WHERE id = ? AND winner IS NULL",'
+'(worker, 1),'
+').rowcount'
+'print(worker, " 登记成功" if claimed else " 沿用已登记结果")'

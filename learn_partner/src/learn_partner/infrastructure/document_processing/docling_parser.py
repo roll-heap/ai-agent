@@ -8,10 +8,8 @@ from docling.datamodel.base_models import ConversionStatus, InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
-from learn_partner.infrastructure.document_processing.domain import (
-    ParsedBlock,
-    ParsedDocument,
-)
+from learn_partner.infrastructure.document_processing.domain import ParsedBlock, ParsedDocument
+
 
 
 class DocumentParsingError(Exception):
@@ -23,79 +21,36 @@ class DoclingParser:
 
     # 第一阶段支持的文件格式。
     # TXT 与 Markdown 都使用 Docling 的 InputFormat.MD。
-    FORMAT_MAPPING = {
-        ".pdf": InputFormat.PDF,
-        ".docx": InputFormat.DOCX,
-        ".md": InputFormat.MD,
-        ".markdown": InputFormat.MD,
-        ".txt": InputFormat.MD,
-        ".text": InputFormat.MD,
-    }
+    FORMAT_MAPPING = {".pdf": InputFormat.PDF, ".docx": InputFormat.DOCX, ".md": InputFormat.MD, ".markdown": InputFormat.MD, ".txt": InputFormat.MD, ".text": InputFormat.MD,}
 
     SUPPORTED_EXTENSIONS = set(FORMAT_MAPPING)
 
     def __init__(self) -> None:
         """初始化 Docling 转换器。"""
-
-        pdf_pipeline_options = PdfPipelineOptions(
-            do_ocr=False,
-            do_table_structure=True,
-        )
-
+        pdf_pipeline_options = PdfPipelineOptions(do_ocr=False, do_table_structure=True,)
         self.converter = DocumentConverter(
             allowed_formats=list(set(self.FORMAT_MAPPING.values())),
-            format_options={
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_options=pdf_pipeline_options
-                )
-            },
+            format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pdf_pipeline_options)}
         )
 
     def parse(self, file_path: Path) -> ParsedDocument:
         """解析文件并转换为项目统一领域模型。"""
-
         self._validate_file(file_path)
-
-        input_format = self.FORMAT_MAPPING[
-            file_path.suffix.lower()
-        ]
-
+        input_format = self.FORMAT_MAPPING[file_path.suffix.lower()]
         try:
-            result = self.converter.convert(
-                file_path,
-                raises_on_error=False,
-            )
+            result = self.converter.convert(file_path, raises_on_error=False,)
         except Exception as exc:
-            raise DocumentParsingError(
-                f"文档解析失败：{file_path.name}"
-            ) from exc
-
+            raise DocumentParsingError(f"文档解析失败：{file_path.name}") from exc
         # Docling 允许部分成功。
         # 部分页面失败时，仍然保留已经成功解析的内容。
-        accepted_statuses = {
-            ConversionStatus.SUCCESS,
-            ConversionStatus.PARTIAL_SUCCESS,
-        }
-
+        accepted_statuses = {ConversionStatus.SUCCESS, ConversionStatus.PARTIAL_SUCCESS,}
         if result.status not in accepted_statuses:
-            raise DocumentParsingError(
-                f"文档解析失败，状态：{result.status}"
-            )
-
+            raise DocumentParsingError(f"文档解析失败，状态：{result.status}")
         document = result.document
-
         blocks = self._transfer_to_domain(document)
-
         if not blocks:
-            raise DocumentParsingError(
-                f"文档没有提取到有效内容：{file_path.name}"
-            )
-
-        title = self._obtain_document_title(
-            blocks=blocks,
-            file_path=file_path,
-        )
-
+            raise DocumentParsingError(f"文档没有提取到有效内容：{file_path.name}")
+        title = self._obtain_document_title(blocks=blocks, file_path=file_path,)
         return ParsedDocument(
             title=title,
             blocks=blocks,
