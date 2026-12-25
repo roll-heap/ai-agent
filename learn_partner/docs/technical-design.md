@@ -963,7 +963,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 | Docling | 多格式文档解析、版面/结构识别、表格和图片等元素提取、来源定位 | 负责解析与结构化输出，不负责业务持久化 |
 | Docling HybridChunker | 结合文档结构与 Token 约束生成结构感知的初始 Chunk | 负责结构切分，特殊元素可由项目策略单独处理 |
 | LlamaIndex Core | 提供语义切分、句子切分等数据处理组件 | 不引入完整 Index、VectorStore、Query Engine 或 Retriever 体系 |
-| SemanticSplitterNodeParser | 根据句子 Embedding 相似度识别普通文本主题边界 | 只处理适合语义切分的普通文本 |
+| SemanticSplitterNodeParser | 可选地根据句子 Embedding 相似度识别普通文本主题边界 | 仅在离线评测证明有收益后启用；只处理适合语义切分的普通文本 |
 | SentenceSplitter | 对超长普通文本或语义结果执行长度兜底 | 不替代结构识别；最终长度由实际 Embedding Tokenizer 校验 |
 | 自有 Document Processing Pipeline | 元素分流、组件编排、元数据映射、异常处理、版本和幂等控制 | 业务流程和领域模型的唯一所有者 |
 | LangChain Embeddings + 适配器 | 提供统一 Embedding 服务，并适配 LlamaIndex BaseEmbedding | 复用项目既定 Provider，不额外创建第二套模型服务 |
@@ -994,7 +994,7 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 **语义切分策略**
 
-- 使用 LlamaIndex Core 的 SemanticSplitterNodeParser，但只将普通文本段落送入语义切分器。
+- SemanticSplitterNodeParser 是可选优化能力，不属于默认切分链路；只有离线评测证明其相较于 HybridChunker 能稳定改善检索效果，才对适合语义处理的普通文本启用。标题、列表、表格、图片和代码块不送入语义切分器。
 - 中文及中英文混合句子切分由项目提供自定义 sentence splitter。
 - 语义切分 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器实现 LlamaIndex BaseEmbedding 接口。
 - 不使用全局隐式 Settings；切分器、Embedding、Tokenizer 和参数通过显式依赖注入。
