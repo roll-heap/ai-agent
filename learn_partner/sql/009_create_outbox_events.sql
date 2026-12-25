@@ -87,13 +87,13 @@ CREATE INDEX ix_lc_outbox_events_aggregate_channel_version
     ON lc_outbox_events (aggregate_type, aggregate_id, event_type, aggregate_version, created_at)
     WHERE status IN ('pending', 'processing', 'failed');
 
-COMMENT ON TABLE lc_outbox_events IS 'Transactional Outbox 事件表，可靠同步用户记忆和知识文档处理、向量索引及删除操作';
+COMMENT ON TABLE lc_outbox_events IS 'Transactional Outbox 事件表，可靠同步用户记忆索引和知识文档处理事件';
 COMMENT ON COLUMN lc_outbox_events.id IS 'Outbox 事件唯一标识';
 COMMENT ON COLUMN lc_outbox_events.idempotency_key IS '逻辑操作稳定幂等键；同一逻辑操作重试必须复用';
 COMMENT ON COLUMN lc_outbox_events.event_type IS '事件类型：记忆索引 upsert/delete，知识文档 process';
 COMMENT ON COLUMN lc_outbox_events.aggregate_type IS '聚合类型：memory 或 knowledge_document';
 COMMENT ON COLUMN lc_outbox_events.aggregate_id IS '聚合对象标识；知识事件使用 document_id';
-COMMENT ON COLUMN lc_outbox_events.aggregate_version IS '事件对应的业务版本；知识 process/upsert 使用文档版本号，delete 使用该文档已创建的最大版本号加一';
+COMMENT ON COLUMN lc_outbox_events.aggregate_version IS '事件对应的业务版本；知识文档处理事件使用文档版本号';
 COMMENT ON COLUMN lc_outbox_events.event_payload IS '事件定位及处理所需元数据，不复制记忆正文、文档正文、Chunk 正文或向量';
 COMMENT ON COLUMN lc_outbox_events.status IS '事件状态：pending、processing、completed、failed 或 superseded';
 COMMENT ON COLUMN lc_outbox_events.attempt_count IS '已领取执行次数，范围零至八；租约过期后重新领取也计为一次尝试';
