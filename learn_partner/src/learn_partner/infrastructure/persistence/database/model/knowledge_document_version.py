@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,7 +49,7 @@ class KnowledgeDocumentVersion(Base):
         Index(
             "ix_lc_knowledge_document_versions_document_created",
             "document_id",
-            "created_at",
+            text("created_at DESC"),
         ),
     )
 

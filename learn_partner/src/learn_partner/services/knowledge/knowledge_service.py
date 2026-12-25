@@ -10,7 +10,6 @@ from learn_partner.infrastructure.persistence.database.model import (
 )
 from learn_partner.infrastructure.persistence.repository import (
     KnowledgeAssetRepository,
-    KnowledgeChunkRepository,
     KnowledgeDocumentRepository,
     KnowledgeDocumentVersionRepository,
     OutboxEventRepository,
@@ -21,7 +20,6 @@ class KnowledgeService:
     """知识库领域服务，负责同步业务规则与同一数据库事务内的业务协调。"""
 
     VALID_ASSET_TYPES = {"book", "course", "project", "topic"}
-    VALID_LIFECYCLE_STATUSES = {"active", "archived", "deleting"}
     VALID_CONTENT_ORIGINS = {"original", "user_note", "ai_generated", "user_confirmed"}
 
     def __init__(self, session: AsyncSession):
@@ -29,7 +27,6 @@ class KnowledgeService:
         self.asset_repository = KnowledgeAssetRepository(session)
         self.document_repository = KnowledgeDocumentRepository(session)
         self.version_repository = KnowledgeDocumentVersionRepository(session)
-        self.chunk_repository = KnowledgeChunkRepository(session)
         self.outbox_repository = OutboxEventRepository(session)
 
     @staticmethod
@@ -60,7 +57,6 @@ class KnowledgeService:
         normalized_title = self._normalize_required(title, "资产标题", 200)
         if asset_type not in self.VALID_ASSET_TYPES:
             raise ValueError("资产类型只能是 book、course、project 或 topic")
-
         asset = KnowledgeAsset(
             user_id=user_id,
             title=normalized_title,
@@ -87,7 +83,6 @@ class KnowledgeService:
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
         self._ensure_active(asset, "知识资产")
-
         fields = {}
         if title is not None:
             fields["title"] = self._normalize_required(title, "资产标题", 200)
@@ -121,7 +116,6 @@ class KnowledgeService:
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
         self._ensure_active(asset, "知识资产")
-
         document = KnowledgeDocument(
             asset_id=asset.id,
             title=self._normalize_required(title, "文档标题", 300),
@@ -150,19 +144,18 @@ class KnowledgeService:
         existing = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if existing is None:
             raise ValueError("知识文档不存在或无权访问")
-
         # 所有跨实体写操作统一按 Asset → Document 的顺序加锁。
         asset = await self.asset_repository.lock_by_id_and_user_id(existing.asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
         self._ensure_active(asset, "知识资产")
-
         document = await self.document_repository.lock_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或无权访问")
         self._ensure_active(document, "知识文档")
-
-        normalized_title = self._normalize_required(title, "文档标题", 300) if title is not None else None
+        normalized_title = (
+            self._normalize_required(title, "文档标题", 300) if title is not None else None
+        )
         if normalized_title is None:
             raise ValueError("请至少提供一个需要修改的字段")
         return await self.document_repository.update(document, title=normalized_title)
@@ -173,7 +166,6 @@ class KnowledgeService:
         existing = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if existing is None:
             raise ValueError("知识文档不存在或无权访问")
-
         asset = await self.asset_repository.lock_by_id_and_user_id(existing.asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
@@ -225,13 +217,11 @@ class KnowledgeService:
         existing = await self.document_repository.get_by_id_and_user_id(document_id, user_id)
         if existing is None:
             raise ValueError("知识文档不存在或无权访问")
-
-        # T2 必须再次检查父资产和文档状态；锁顺序固定为 Asset → Document。
+        # T2 再次检查父资产和文档状态；锁顺序固定为 Asset → Document。
         asset = await self.asset_repository.lock_by_id_and_user_id(existing.asset_id, user_id)
         if asset is None:
             raise ValueError("知识资产不存在或无权访问")
         self._ensure_active(asset, "知识资产")
-
         document = await self.document_repository.lock_by_id_and_user_id(document_id, user_id)
         if document is None:
             raise ValueError("知识文档不存在或无权访问")
@@ -240,7 +230,9 @@ class KnowledgeService:
         filename = self._normalize_required(original_filename, "原始文件名", 512)
         normalized_media_type = self._normalize_required(media_type, "媒体类型", 128)
         normalized_provider = self._normalize_required(storage_provider, "存储提供方", 32)
-        normalized_storage_key = self._normalize_required(storage_key, "存储对象键", 1_000_000)
+        normalized_storage_key = storage_key.strip()
+        if not normalized_storage_key:
+            raise ValueError("存储对象键不能为空")
         normalized_pipeline_version = self._normalize_required(pipeline_version, "Pipeline 版本", 64)
         if file_size_bytes < 0:
             raise ValueError("文件大小不能小于零")
@@ -254,7 +246,6 @@ class KnowledgeService:
         latest_version = await self.version_repository.get_latest_version_number(document.id)
         version_number = latest_version + 1
         version_id = uuid4()
-
         version = KnowledgeDocumentVersion(
             id=version_id,
             document_id=document.id,
