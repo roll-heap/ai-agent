@@ -121,7 +121,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 ## 决策
 
 - `book/` 承担书籍学习和独立实验。
-- `learning_companion/` 是唯一有效的企业级落地工程。
+- `learning_partner/` 是唯一有效的企业级落地工程。
 - 根目录 `server/` 已作废，不再开发或维护。
 
 ## 原因
@@ -130,7 +130,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 后果与边界
 
-书籍实验可以作为知识来源，但其实现不代表 `learning_companion/` 已实现相同能力；企业级功能统一在 `learning_companion/` 中开发和维护。
+书籍实验可以作为知识来源，但其实现不代表 `learning_partner/` 已实现相同能力；企业级功能统一在 `learning_partner/` 中开发和维护。
 
 
 ---
@@ -146,7 +146,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 决策
 
-产品需求文档维护产品定位与业务需求；总体架构和专题设计文档维护目标架构及技术方案；当前实现、提交和验证状态统一维护在 `learning_companion/docs/implementation/implementation/IMPLEMENTATION_STATUS.md`。 `learning_companion/PROJECT_CONTEXT.md` 仅维护工程边界、核心工程约束、技术基线和文档导航，并引用实施状态文档。
+产品需求文档维护产品定位与业务需求；总体架构和专题设计文档维护目标架构及技术方案；当前实现、提交和验证状态统一维护在 `learning_partner/docs/implementation/implementation/IMPLEMENTATION_STATUS.md`。 `learning_partner/PROJECT_CONTEXT.md` 仅维护工程边界、核心工程约束、技术基线和文档导航，并引用实施状态文档。
 
 ## 原因
 
