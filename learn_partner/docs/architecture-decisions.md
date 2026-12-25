@@ -341,58 +341,54 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ---
 
-## ADR-013：采用结构感知文档处理与混合检索架构
+## ADR-013：采用结构感知文档处理与知识入库架构
 
-- **状态：** 已确认。
+- **状态：** 已确认（当前实施范围为文档入库；检索能力暂缓实施）。
 
 ## 背景
 
-知识库需要稳定处理多种格式的复杂文档，并兼顾结构完整性、语义边界、原文定位、检索精度和上下文完整性。单一语义切分器无法统一处理标题、列表、表格、图片和代码块；仅依赖 Dense Retrieval 也难以可靠匹配专有名词、标识符和精确术语。知识处理流程还需要支持可重复构建、文档版本隔离和索引失败恢复。文档解析与切分必须保留 Docling 原生结构对象，避免中间格式转换破坏后续结构切分能力。
+知识库需要稳定处理多种格式的复杂文档，并兼顾结构完整性、语义边界和原文定位。解析与切分必须保留 Docling 原生结构对象，避免中间格式转换破坏后续结构切分能力。当前优先打通文件上传、异步解析、Chunk 持久化和版本状态管理；向量索引与知识检索后续单独讨论。
 
 ## 决策
 
-1. 使用 Docling 官方 SDK 的 `DocumentConverter` 作为文档解析入口，取得原生 `DoclingDocument`。项目维护轻量 Docling SDK Adapter，负责 SDK 初始化与配置、解析调用、异常转换和资源生命周期，不自行实现解析逻辑。
-2. 使用 Docling HybridChunker 直接消费原生 `DoclingDocument`，进行结构感知的初始切分。原生对象必须保留到 HybridChunker 执行完成，不得在此之前转换成可能丢失结构信息的内部 ParsedDocument / ParsedBlock。
-3. 不引入 `DoclingReader` 或 `llama-index-readers-docling`。不通过 Reader 将解析结果先导出为 Markdown / JSON 再包装成 LlamaIndex Document；该转换路径不能直接向 HybridChunker 提供原生 DoclingDocument，并引入额外转换或反序列化环节。
-4. 自有 Document Processing Pipeline 负责解析与切分编排、元素分流、特殊元素策略、标题路径、来源定位、版本控制和异常处理；自有 KnowledgeChunk Mapper 在第三方处理完成后，将结果映射为内部领域模型。
-5. LlamaIndex Core 仅提供必要的 `SemanticSplitterNodeParser` 和 `SentenceSplitter` 等切分能力，不引入其 Reader、VectorStore、Index、Query Engine 或 Retriever 体系。
-6. SemanticSplitterNodeParser 用于对 HybridChunker 生成的适合处理的普通文本 Chunk 做局部语义细分。每个结构化 Chunk 独立处理，禁止跨 Chunk 合并或突破标题、章节和文档边界；标题、列表、表格、图片和代码块使用专门策略，不送入普通文本语义切分器。语义切分的启用和参数必须通过代表性语料离线评测确认收益，不能假定与 HybridChunker 叠加必然改善结果；若无稳定收益或造成过度切分，应允许关闭或调整该阶段。
-7. 语义切分所需 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器满足 LlamaIndex `BaseEmbedding` 接口；不建立第二套 Embedding Provider。
-8. Chunk 数据模型支持可选 Parent-Child 关系；Child 用于检索，Parent 用于按需补充上下文。是否对具体文档建立父子结构由切分策略和评测决定。
-9. 知识检索采用 Dense + Sparse/BM25 混合召回、RRF 结果融合和 Cross-Encoder Reranker 精排；具体模型、参数及是否启用各阶段以离线评测和性能结果确定。
-10. PostgreSQL 保存文档、版本、Chunk 正文、关系和来源定位；Qdrant 保存可重建的 Dense/Sparse 检索索引及必要 Payload。检索命中后必须回查 PostgreSQL 校验权限、状态和版本。
-11. 原始文件存储采用 S3 兼容对象存储接口；开发环境可采用 MinIO，生产环境使用兼容的对象存储服务，具体部署和供应商按环境确定。
-12. 文档入库异步索引继续采用 PostgreSQL Transactional Outbox + 独立 Worker；不引入 Celery、Kafka 或 Redis 作为消息中间件。
-13. 不引入完整 LlamaIndex 应用框架；Agentic RAG、RAPTOR、GraphRAG 不作为当前基础链路的前置依赖。
+1. 使用 Docling 官方 SDK DocumentConverter 作为文档解析入口，取得原生 DoclingDocument。项目维护轻量 Docling SDK Adapter，负责 SDK 初始化与配置、解析调用、异常转换和资源生命周期，不自行实现解析逻辑。
+2. 使用 Docling HybridChunker 直接消费原生 DoclingDocument，进行结构感知初始切分。原生对象必须保留到 HybridChunker 执行完成，不得在此之前转换成可能丢失结构信息的内部模型。
+3. 不引入 DoclingReader 或 llama-index-readers-docling，不通过 Reader 将解析结果先导出为 Markdown / JSON 再包装成 LlamaIndex Document。
+4. 自有 Document Processing Pipeline 负责解析与切分编排、元素分流、特殊元素策略、标题路径、来源定位和异常处理；自有 KnowledgeChunk Mapper 在第三方处理完成后，将结果映射为内部领域模型。
+5. LlamaIndex Core 仅提供必要的 SemanticSplitterNodeParser 和 SentenceSplitter 等切分能力，不引入其 Reader、VectorStore、Index、Query Engine 或 Retriever 体系。
+6. SemanticSplitterNodeParser 只对 HybridChunker 生成的适合处理的普通文本 Chunk 做局部语义细分。每个结构化 Chunk 独立处理，不跨 Chunk 或突破标题、章节和文档边界；是否启用及参数必须通过代表性语料离线评测确认。
+7. 语义切分所需 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器满足 LlamaIndex BaseEmbedding 接口；该能力只服务于经评测启用的切分步骤，不代表本轮建设向量检索服务。
+8. Chunk 数据模型支持可选 Parent-Child 关系；本轮只保存关系字段，不实现 Parent-Child 检索或上下文扩展。
+9. PostgreSQL 保存知识资产、文档、文档版本、Chunk 正文及结构元数据，是知识入库数据的权威来源。
+10. 原始上传文件使用阿里云 OSS 原生 SDK 存储。保留项目 FileStorage Protocol，不引入 S3 兼容层、MinIO 或 Boto3。
+11. 文档版本创建与 knowledge.document.process Outbox 事件在同一 PostgreSQL 事务提交；使用独立 Document Processing Worker 消费。继续使用 PostgreSQL Transactional Outbox，不引入 Celery、Kafka 或 Redis。
+12. DocumentVersion 使用单一 processing_status：pending → parsing → chunking → ready，失败进入 failed。ready 只表示解析、切分及 Chunk 持久化完成，不表示已建立向量索引。
+13. 文档版本只有在状态为 ready 后才允许成为 Document 当前版本；较早版本的迟到任务不得覆盖较新版本指针。
+14. 当前实施范围不包括 Embedding 索引、Qdrant、Sparse/BM25、RRF、Reranker 和知识检索。未来检索架构另行评估和决策。
 
 ## 原因
 
-- Docling 官方 SDK 直接提供原生 DoclingDocument，HybridChunker 可基于该结构对象工作；直接调用 SDK 能避免 Reader 中间导出 Markdown / JSON 带来的信息转换和额外反序列化，同时让 Pipeline 明确控制处理顺序。
+- Docling 官方 SDK 直接提供原生 DoclingDocument，HybridChunker 可基于该结构对象工作；直接调用 SDK 能避免 Reader 中间导出 Markdown / JSON 带来的信息转换和额外反序列化。
 - 自有轻量 Adapter 将第三方 SDK 生命周期与业务编排隔离，但不重复实现文档解析；Pipeline 和 Mapper 保持内部领域模型不依赖第三方对象。
-- HybridChunker 已结合结构和 Token 约束完成初始切分；SemanticSplitterNodeParser 只在单个适合处理的普通文本 Chunk 内局部细分。两阶段组合的实际收益必须由离线评测验证，以防过度切分、Chunk 数量膨胀及额外 Embedding 成本。
-- LlamaIndex Core 只承担必要切分能力，Embedding 复用 LangChain 抽象，避免引入完整 RAG 框架及重复的模型、索引和检索体系。
-- Dense 与 Sparse/BM25 互补，RRF 融合不同召回通道，Reranker 提升候选排序质量；最终收益由项目评测集验证。
-- Parent-Child 允许精确检索与完整上下文之间解耦，且通过可选关系控制复杂度。
-- PostgreSQL 权威数据、Qdrant 可重建索引及 Outbox Worker 保持数据一致性和故障恢复边界。
+- HybridChunker 负责结构感知初始切分；SemanticSplitter 仅作为可评测的局部细分步骤，避免未经验证地增加 Chunk 数量和 Embedding 成本。
+- PostgreSQL 保存权威业务内容，OSS 保存原始文件；两者职责明确，不将对象存储设计扩展成多云兼容层。
+- Transactional Outbox 将文档版本与异步处理事件原子提交；独立 Worker 使长时间解析任务不占用 API 请求生命周期。
+- 先完成文档入库，可以独立验证文档结构保留、来源定位、Chunk 质量和版本管理，不将检索链路作为入库交付的前置条件。
 
 ## 后果与约束
 
-- 处理链路必须遵循“DocumentConverter 解析并保留原生 DoclingDocument → HybridChunker 初始切分 → Pipeline 元素分流与专用策略 → 普通文本局部语义细分（经评测启用）→ KnowledgeChunk Mapper 映射内部模型”的顺序。
-- 自有 Docling SDK Adapter 只封装 SDK 调用边界，不实现解析器；不得在 HybridChunker 执行前丢弃或替换原生 DoclingDocument。
-- 需要维护 HybridChunker 输出、Docling 结构信息及必要 LlamaIndex Node 到内部 KnowledgeChunk 的映射，并保证标题路径、来源定位和来源 Chunk 关联可追溯。
-- 普通文本语义切分只能在单个 HybridChunker Chunk 内进行；必须通过代表性离线评测比较仅使用 HybridChunker 与叠加 SemanticSplitter 的检索质量、Chunk 数量、平均长度、上下文完整性、处理耗时和 Embedding 成本。评测未证明收益时，不应强制启用语义细分。
-- `lc_knowledge_chunks` 增加可空的 `parent_chunk_id` 领域字段；关联存在性、所属文档版本和用户权限由 Service 显式校验，不使用数据库外键或 ORM relationship。
-- Dense/Sparse 索引、RRF 和 Reranker 的具体实现与参数需要基于实际组件兼容性、语料质量和性能评测确认；本 ADR 不指定未经验证的模型版本、Token 上限或切分阈值。
-- 文件存储接口、MinIO/S3 部署和凭证管理需要单独配置；不得将对象存储作为 PostgreSQL 权威业务数据的替代。
-- 本 ADR 描述目标设计，不代表依赖、解析链路、对象存储、索引或检索功能已经实现或验证。
+- 处理链路遵循 DocumentConverter → 原生 DoclingDocument → HybridChunker → Pipeline →（经评测启用的）局部语义细分 → KnowledgeChunk Mapper。
+- 不得在 HybridChunker 执行前丢弃或替换原生 DoclingDocument。
+- 必须维护标题路径、来源定位和必要结构元数据；源文件未提供的信息不得伪造。
+- lc_knowledge_document_versions 不保存 parsed_structure 或 source_uri；lc_knowledge_chunks 保存正文、标题路径、来源定位和扩展元数据。
+- 文档版本状态不包含 indexing；Chunk 持久化完成后即进入 ready。
+- 文件上传和 PostgreSQL 事务不构成分布式事务；上传后数据库事务失败必须执行 OSS 删除补偿，补偿失败要留下可追踪记录。
+- 本 ADR 描述目标设计，不代表依赖、解析链路、对象存储、Worker 或 Chunk 持久化已经实现或验证。
 
 ## 关联文档
 
-- [知识上下文](technical-design.md#知识上下文)
-- [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
-- [知识检索链路](technical-design.md#知识检索链路)
 - [知识资产与文档数据模型](technical-design.md#知识资产与文档数据模型)
-- [向量索引与同步架构](technical-design.md#向量索引与同步架构)
+- [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
+- [Transactional Outbox 与文档处理 Worker](technical-design.md#transactional-outbox-与文档处理-worker)
 - [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
-- [ADR-010：Qdrant](architecture-decisions.md#adr-010采用-qdrant-作为统一向量检索基础设施)
 - [实施状态](implementation/IMPLEMENTATION_STATUS.md)

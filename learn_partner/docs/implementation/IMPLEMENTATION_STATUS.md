@@ -27,7 +27,7 @@
 | 用户长期记忆 | 部分实现 | 基础生命周期和工具已实现；最新有效记忆查询修正待用户验证，索引消费未实现 |
 | 动态工具系统 | 部分实现 | 核心目录、检索、分发和 Handler 已有源码；迁移链路及权限、审计、异常边界仍需验证 |
 | 上下文工程 | 部分实现 | Checkpoint、摘要和长期记忆基础存在；统一 Context Builder、Token Budget 和多源协调未实现 |
-| 知识/RAG | 未实现完整链路 | 有数据模型、DDL 和设计；文件处理、Embedding、Qdrant、Worker、语义检索未落地 |
+| 知识库文档入库 | 未实现 | 旧知识库业务 ORM / Repository / Service 已删除；新 DDL 与目标设计正在重建，未执行 SQL；文件上传、解析 Worker 和 Chunk 持久化未实现 |
 | Outbox | 部分实现 | 记忆事件生产已实现；Worker 领取、租约、重试、消费和对账未实现 |
 | 身份认证与授权 | 未实现 | 当前只有阶段性 user_id 传递及业务归属校验 |
 | 可观测性与运行治理 | 部分实现 | 日志和 HTTP Span 已接入；脱敏覆盖、Trace 导出、统一关联、指标和告警不完整 |
@@ -137,7 +137,7 @@
 - Chat API 的自动摘要调用当前暂时关闭；摘要模块代码保留，具体实现能力和历史验证证据见本节 2.1。
 - 用户长期记忆当前通过 PostgreSQL 按业务键查询；Embedding 生成、Qdrant 向量索引、语义检索和索引一致性处理尚未实现。
 - 独立 Worker、事件领取、租约、重试、并发控制、死信处理和事件消费尚未实现；现有事件生产代码及覆盖范围见本节 2.1 的用户长期记忆索引事件记录。
-- 知识上下文、文档导入、解析、Chunk 切分、索引、检索和原文来源追踪尚未实现；完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
+- 知识库旧业务 ORM、Repository 和 Service 已按用户要求删除；当前正在按新的文档入库方案重建。新知识库 DDL 以 008_create_knowledge_base.sql 为准，尚未在数据库执行；文档版本表不再包含 parsed_structure、source_uri 或 indexing 状态。\n- 新入库链路规划使用阿里云 OSS 原生 SDK、knowledge.document.process Outbox 事件、独立 Document Processing Worker、Docling DocumentConverter、HybridChunker、Pipeline / Mapper 和 PostgreSQL Chunk 持久化。上述能力当前尚未实现；Outbox Worker 尚未实现。\n- 本轮不实施 Embedding 索引、Qdrant、BM25、混合检索、RRF、Reranker 和知识检索 API；知识检索架构后续另行讨论。\n- 完整 Context Builder、上下文裁剪和 Token Budget Manager 尚未实现。
 
 **业务闭环与演进边界**
 

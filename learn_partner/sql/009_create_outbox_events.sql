@@ -1,5 +1,5 @@
 -- Transactional Outbox 通用事件表
--- 统一承载用户记忆索引事件、知识文档处理事件、知识索引事件和知识删除事件。
+-- 统一承载用户记忆索引事件和知识文档处理事件。
 -- 业务数据与对应 Outbox 事件必须在同一 PostgreSQL 事务中写入。
 -- Worker 通过短事务领取事件，外部服务调用期间不持有 PostgreSQL 行锁。
 
@@ -30,9 +30,7 @@ CREATE TABLE lc_outbox_events (
         CHECK (event_type IN (
             'memory.index.upsert',
             'memory.index.delete',
-            'knowledge.document.process',
-            'knowledge.index.upsert',
-            'knowledge.index.delete'
+            'knowledge.document.process'
         )),
     CONSTRAINT ck_lc_outbox_events_aggregate_type
         CHECK (aggregate_type IN ('memory', 'knowledge_document')),
@@ -92,7 +90,7 @@ CREATE INDEX ix_lc_outbox_events_aggregate_channel_version
 COMMENT ON TABLE lc_outbox_events IS 'Transactional Outbox 事件表，可靠同步用户记忆和知识文档处理、向量索引及删除操作';
 COMMENT ON COLUMN lc_outbox_events.id IS 'Outbox 事件唯一标识';
 COMMENT ON COLUMN lc_outbox_events.idempotency_key IS '逻辑操作稳定幂等键；同一逻辑操作重试必须复用';
-COMMENT ON COLUMN lc_outbox_events.event_type IS '事件类型：记忆索引 upsert/delete，知识文档 process、索引 upsert/delete';
+COMMENT ON COLUMN lc_outbox_events.event_type IS '事件类型：记忆索引 upsert/delete，知识文档 process';
 COMMENT ON COLUMN lc_outbox_events.aggregate_type IS '聚合类型：memory 或 knowledge_document';
 COMMENT ON COLUMN lc_outbox_events.aggregate_id IS '聚合对象标识；知识事件使用 document_id';
 COMMENT ON COLUMN lc_outbox_events.aggregate_version IS '事件对应的业务版本；知识 process/upsert 使用文档版本号，delete 使用该文档已创建的最大版本号加一';

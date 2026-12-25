@@ -948,298 +948,188 @@ Payload 字段、Point ID 规则和索引参数统一由本专题维护，具体
 
 ### 3.2 知识资产与文档数据模型
 
-知识资产采用四层结构：Asset → Document → DocumentVersion → Chunk。PostgreSQL 保存完整正文、版本关系和原文定位；Qdrant 只保存向量及检索所需 Payload。
+知识资产采用四层结构：Asset → Document → DocumentVersion → Chunk。PostgreSQL 保存知识资产、文档版本、Chunk 正文及结构元数据；阿里云 OSS 保存原始上传文件。本轮只建设文档入库，不建设向量索引和知识检索。
 
 #### 文档解析与 Chunk 切分设计
 
-**目标与边界**
+Docling 官方 SDK DocumentConverter 负责解析并输出原生 DoclingDocument；自有 Docling SDK Adapter 只封装 SDK 初始化、配置、解析调用、异常转换和资源生命周期，不自行实现解析。Docling HybridChunker 直接消费原生 DoclingDocument，执行结构感知初始切分。原生对象在 HybridChunker 执行前不得转换为可能丢失结构信息的内部模型。
 
-建立独立、可版本化的文档处理流水线，将原始文档转换为保留结构、语义和原文定位的 Chunk。Docling 负责解析与结构化表示，HybridChunker 负责结构感知初始切分，自有 Pipeline 负责业务策略编排和领域模型映射。第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
+Document Processing Pipeline 负责解析与切分编排、元素分流、特殊元素策略、标题路径、来源定位和异常处理。ElementRouter 识别标题、普通文本、列表、表格、图片、代码块等元素；KnowledgeChunk Mapper 将第三方处理结果映射为内部 KnowledgeChunk。第三方对象不直接成为数据库实体。
 
-**组件选型与职责**
-
-| 组件 / 能力 | 职责 | 使用边界 |
-|---|---|---|
-| Docling SDK `DocumentConverter` | 多格式文档解析、版面/结构识别、表格和图片等元素提取、来源定位 | 直接使用官方 SDK；输出原生 `DoclingDocument`，不负责业务持久化 |
-| 自有 Docling SDK Adapter | 封装 Converter 初始化与配置、解析调用、异常转换和资源生命周期 | 只做 SDK 适配与边界管理，不自行实现解析，不提前把原生对象转换为内部模型 |
-| Docling HybridChunker | 基于原生 `DoclingDocument`，结合文档结构和 Token 约束生成初始 Chunk | 必须直接消费原生 DoclingDocument；作为结构感知初始切分的唯一基础 |
-| 自有 Document Processing Pipeline | 编排解析、HybridChunker、元素分流、特殊元素策略、语义细分和处理状态 | 业务流程和领域策略的唯一所有者 |
-| 自有 KnowledgeChunk Mapper | 将 Docling / HybridChunker / LlamaIndex 处理结果映射为内部 KnowledgeChunk | 第三方对象不得直接成为数据库实体；映射前保留来源对象和定位信息 |
-| LlamaIndex Core | 提供必要的 `SemanticSplitterNodeParser`、`SentenceSplitter` 等切分组件 | 只引入 Core 必要能力，不使用 Reader、Index、VectorStore、Query Engine 或 Retriever |
-| SemanticSplitterNodeParser | 对适合处理的普通文本 Chunk 做局部语义细分 | 每个 HybridChunker Chunk 独立处理；不得跨 Chunk 或突破原有结构边界；收益须经离线评测确认 |
-| SentenceSplitter | 对语义处理后仍超出长度约束的普通文本执行兜底拆分 | 不替代结构识别；最终长度由实际 Embedding Tokenizer 校验 |
-| LangChain Embeddings + 适配器 | 提供统一 Embedding 服务，并适配 LlamaIndex `BaseEmbedding` | 复用项目既定 Provider，不额外创建第二套模型服务 |
-
-**明确排除的组件**
-
-- 不引入 `DoclingReader`，也不引入 `llama-index-readers-docling`。
-- 不通过 Reader 将 Docling 结果先导出为 Markdown / JSON，再包装成 LlamaIndex Document 作为处理主链路。该路径无法直接向后续 HybridChunker 交付原生 `DoclingDocument`，会增加格式转换或反序列化环节，并弱化对原始结构对象的控制。
-- 不引入完整 LlamaIndex 应用框架；LlamaIndex Core 仅承担明确需要的语义切分和长度兜底能力。
+不引入 DoclingReader、llama-index-readers-docling 或完整 LlamaIndex 应用框架。LlamaIndex Core 只提供经评测确有必要的 SemanticSplitterNodeParser、SentenceSplitter 等切分能力；Embedding Provider 复用项目既定 LangChain 抽象，不为知识检索提前建设独立服务。
 
 **处理流程**
 
-1. 原始文件写入 S3 兼容对象存储，PostgreSQL 保存文件标识、校验和、媒体类型和版本元数据。
-2. 自有 Docling SDK Adapter 调用 Docling 官方 `DocumentConverter` 解析文件，取得并保留原生 `DoclingDocument`；在后续结构切分完成前，不将其替换为自有 ParsedDocument / ParsedBlock。
-3. Document Processing Pipeline 将原生 `DoclingDocument` 直接交给 Docling HybridChunker，生成结构感知的初始 Chunk。
-4. Pipeline 结合原生 DoclingDocument 的结构信息和 HybridChunker 输出，识别元素类型、标题层级、段落边界及来源定位；对表格、图片、代码块、列表等特殊元素执行专用策略，对适合组合的普通文本保留 HybridChunker 的结构切分结果。
-5. 对适合语义处理的普通文本 Chunk，逐 Chunk 转换为 SemanticSplitterNodeParser 所需的输入对象并独立执行局部语义细分；禁止跨 Chunk 合并，也不得突破标题、章节和文档边界。语义切分收益需通过离线评测验证，若相较仅使用 HybridChunker 未体现稳定收益或导致过度切分，应通过配置关闭或调整该阶段，不将叠加使用视为无条件收益。
-6. 对语义细分后仍超出 Embedding 输入限制的普通文本，使用 SentenceSplitter 兜底；特殊元素不送入普通文本语义切分器。
-7. KnowledgeChunk Mapper 将处理结果映射为内部 KnowledgeChunk，补充标题路径、父级关联、内容类型、Token 数、内容哈希和原文定位，并保留来源 Chunk 关联。
-8. 在同一 PostgreSQL 事务中持久化 Chunk 和索引 Outbox 事件；独立 Worker 读取权威数据、生成 Embedding 并写入 Qdrant。
-9. 当前文档版本只有在解析、切分和索引均成功后才切换为可检索版本。
+1. 文件上传到阿里云 OSS，PostgreSQL 保存文件标识、校验和、媒体类型及版本元数据。
+2. Document Processing Worker 根据 Outbox Payload 中的 document_version_id 查询权威记录并下载文件。
+3. Docling SDK Adapter 调用 DocumentConverter，取得原生 DoclingDocument。
+4. 原生对象直接交给 HybridChunker；执行完成前不得将其替换为可能丢失结构信息的内部模型。
+5. Pipeline 结合原生结构和 HybridChunker 输出完成元素分流、标题路径、来源定位和特殊元素策略。
+6. SemanticSplitter 只对适合处理的普通文本初始 Chunk 做局部语义细分，必须局限在当前 Chunk 内；离线评测未证明稳定收益时关闭。
+7. KnowledgeChunk Mapper 将结果映射为内部 Chunk，保留内容类型、标题路径、Token 数、内容哈希、来源定位和必要元数据。
+8. 全部 Chunk 持久化到 PostgreSQL；同一事务中将版本状态更新为 ready，并按版本规则推进 Document 当前版本指针。
+9. 当前版本指针只指向已完成解析、切分和 Chunk 持久化的版本；本轮不代表该版本已经具备向量检索能力。
 
-**按元素类型分流**
+**元素分流规则**
 
-| 元素类型 | 处理策略 | 语义切分 |
+| 元素 | 处理策略 | SemanticSplitter |
 |---|---|---|
 | 标题 | 保留层级，作为 Chunk 上下文 | 否 |
-| 普通段落 | 使用 HybridChunker 生成结构感知初始 Chunk；评测确认收益后，在各 Chunk 内按句子语义边界细分 | 可配置启用，仅限当前 Chunk 内 |
-| 列表 | 尽量保留列表项、编号和父级说明；超长列表按完整项分组 | 默认否 |
+| 普通段落 | HybridChunker 结构切分 | 可配置，只限当前初始 Chunk |
+| 列表 | 尽量保留列表项、编号和父级说明；超长时按完整项分组 | 默认否 |
 | 表格 | 保留表头、行列关系和说明；必要时按行组拆分并重复表头 | 否 |
-| 图片 | 保留图片引用、图注、周边说明和来源定位；视觉理解能力单独配置 | 否 |
-| 代码块 | 尽量整体保留语言标识和代码上下文；超长时按函数、类或语法结构拆分 | 否 |
-| 引用/脚注等 | 保留元素类型及与正文的关联，按具体语料制定策略 | 默认否 |
+| 图片 | 保留图片引用、图注、周边说明和来源定位 | 否 |
+| 代码块 | 尽量整体保留语言标识和代码上下文；超长时按语法结构拆分 | 否 |
+| 引用、脚注 | 保留元素类型及与正文的关联 | 默认否 |
 
-**语义切分策略**
+SemanticSplitter 是可选局部细分步骤，必须对照“仅 HybridChunker”与“HybridChunker + SemanticSplitter”，评估 Chunk 数量、平均长度、上下文完整性、处理耗时和额外 Embedding 成本。不得预设叠加后必然改善结果。若启用，子 Chunk 继承标题路径、来源定位及必要元数据。
 
-- SemanticSplitterNodeParser 只作用于 HybridChunker 生成的适合处理的普通文本 Chunk；每个输入 Chunk 独立执行，禁止跨 Chunk 合并，也不得突破原有标题、章节和文档边界。
-- HybridChunker 已具备基于结构与 Token 约束的初始切分能力，语义切分属于可评测的后续细分阶段，不预设叠加后必然提升检索质量。必须使用代表性语料比较“仅 HybridChunker”与“HybridChunker + SemanticSplitter”两条链路，综合评估检索质量、Chunk 数量、平均长度、上下文完整性、处理耗时和 Embedding 成本。
-- 语义细分后的子 Chunk 必须继承父 Chunk 的标题路径、来源定位及必要元数据，并保留来源 Chunk 关联。
-- 中文及中英文混合句子切分由项目提供自定义 sentence splitter。
-- 语义切分 Embedding 复用项目统一的 LangChain Embeddings Provider，通过适配器实现 LlamaIndex BaseEmbedding 接口。
-- 不使用全局隐式 Settings；切分器、Embedding、Tokenizer 和参数通过显式依赖注入。
-- 不预设固定 Token 上限、buffer size 或 breakpoint percentile；按实际模型 Tokenizer、语料和检索评测确定。
-- 超长文本使用 SentenceSplitter 兜底，并通过实际 Embedding Tokenizer 再次校验。
-- 语义切分失败时可降级为结构切分结果，降级状态记录在处理元数据中。
+#### 知识库数据模型
 
-**Parent-Child Chunk**
-
-- 支持可选 Parent-Child 结构：Child 用于精确召回，Parent 用于补充上下文。
-- Parent 与 Child 均保留文档版本和原文定位；Child 通过 parent_chunk_id 关联 Parent。
-- 默认对 Child 建立索引；是否同时索引 Parent 由评测决定，避免重复召回。
-- 命中 Child 后先校验其版本和权限，再按需加载 Parent；不得跨文档版本扩展上下文。
-- 不要求每份文档、每个 Chunk 都必须建立父子关系。
-
-**Embedding 与索引**
-
-- 业务层统一依赖 langchain_core.embeddings.Embeddings，Provider 由项目技术基线和配置决定。
-- LlamaIndex 只通过适配器调用该 Provider，不维护独立 Embedding 模型配置。
-- Dense Embedding 与 Sparse/BM25 索引分别管理；模型、Tokenizer、维度和索引版本写入 Pipeline 元数据。
-- 批量调用支持批大小控制、限流、超时、重试和失败记录。
-- 更换 Embedding 模型或向量维度时，采用新索引版本/Collection 重建并切换，不在同一向量空间中混写不兼容向量。
-
-**数据映射与可追溯性**
-
-- 原生 DoclingDocument 在 HybridChunker 执行前必须保留；Docling 对象、HybridChunker 输出及 LlamaIndex Node 均属于处理层对象，不直接作为数据库实体。
-- 最终通过自有 KnowledgeChunk Mapper 转换为内部 KnowledgeChunk，保留 chunk_type、heading_path、source_locator、chunk_metadata 和可选 parent_chunk_id。
-- Source locator 尽可能保存页码、元素索引、坐标或 Markdown 标题路径；源格式不提供的信息不得伪造。
-- pipeline_version 标识解析器、切分策略和关键配置版本，保证处理可重复和可比较。
-
-**异常、重试与验收条件**
-
-- 解析失败、部分元素解析失败、切分失败、Embedding 失败和索引失败应区分记录。
-- Worker 使用既有 Outbox 租约、幂等键、版本顺序和重试机制；索引写入可重复执行。
-- 新版本构建失败时保留旧版本可检索，不提前切换当前版本。
-- 验收覆盖多格式解析、元素类型分流、标题上下文、表格表头、代码块完整性、来源定位、超长文本兜底、父子上下文扩展、Embedding 失败恢复和索引版本切换。
-- 切分参数和检索策略通过可重复的离线评测集比较，不以单个示例文档或主观观感定型。
-
-**依赖边界**
-
-只采用 Docling 官方 SDK（`DocumentConverter`、`DoclingDocument`、HybridChunker）、LlamaIndex Core 的必要切分组件及项目已有 LangChain Embeddings 抽象。自有 Adapter 只封装 SDK 边界，自有 Pipeline / Mapper 承担业务编排和领域模型映射。不引入 `llama-index-readers-docling`、`DoclingReader` 或完整 LlamaIndex 应用框架，不使用其 VectorStore、Index、Query Engine 或 Retriever。具体版本在实施时核实兼容性并锁定，不指定未经验证的版本号。
-
-
-**1. `lc_knowledge_assets`：知识资产表**
-
-| 字段 | 建议类型 | 约束与说明 |
-|---|---|---|
-| `id` | UUID | 主键 |
-| `user_id` | VARCHAR(128) | 用户归属，与现有身份字段类型一致 |
-| `title` | VARCHAR(200) | 资产标题 |
-| `asset_type` | VARCHAR(32) | 资产类型；当前合法值为 `book`、`course`、`project`、`topic`，通过 CHECK 约束限制 |
-| `description` | TEXT | 可空；资产说明 |
-| `status` | VARCHAR(20) | `active`、`archived`、`deleting`，通过 CHECK 约束限制 |
-| `created_at` | TIMESTAMPTZ | 创建时间 |
-| `updated_at` | TIMESTAMPTZ | 更新时间 |
-
-索引：`(user_id, status, updated_at)`。
-
-**2. `lc_knowledge_documents`：知识文档表**
-
-| 字段 | 建议类型 | 约束与说明 |
-|---|---|---|
-| `id` | UUID | 主键 |
-| `asset_id` | UUID | 所属 Asset ID；普通 ID |
-| `title` | VARCHAR(300) | 文档标题 |
-| `current_version` | INTEGER | 可空；当前版本号 |
-| `current_version_id` | UUID | 可空；当前文档版本 ID |
-| `status` | VARCHAR(20) | `active`、`archived`、`deleting` |
-| `created_at` | TIMESTAMPTZ | 创建时间 |
-| `updated_at` | TIMESTAMPTZ | 更新时间 |
-
-约束：`current_version` 与 `current_version_id` 必须同时为空或同时非空；指针必须属于当前文档，由 Service 校验。索引：`(asset_id, status, updated_at)`。
-
-**3. `lc_knowledge_document_versions`：文档版本表**
-
-| 字段 | 建议类型 | 约束与说明 |
-|---|---|---|
-| `id` | UUID | 主键 |
-| `document_id` | UUID | 所属 Document ID；普通 ID |
-| `version` | INTEGER | 版本号；与 `document_id` 唯一，且大于 0 |
-| `original_filename` | VARCHAR(512) | 可空；原始文件名 |
-| `media_type` | VARCHAR(128) | 可空；媒体类型 |
-| `file_size_bytes` | BIGINT | 可空；文件大小，不得小于 0 |
-| `checksum_sha256` | VARCHAR(64) | 可空；原始文件 SHA-256 |
-| `storage_provider` | VARCHAR(32) | 可空；文件存储提供方 |
-| `storage_key` | TEXT | 可空；文件存储定位键，与 provider 同空/同非空 |
-| `source_uri` | TEXT | 可空；外部来源 URI |
-| `content_origin` | VARCHAR(32) | `original`、`user_note`、`ai_generated`、`user_confirmed` |
-| `processing_status` | VARCHAR(20) | `pending`、`parsing`、`chunking`、`indexing`、`ready`、`failed` |
-| `parsed_structure` | JSONB | 结构化正文与目录信息；无文件笔记、AI 生成内容等正文直接存储于此，不另设正文列 |
-| `pipeline_version` | VARCHAR(64) | 解析/切分处理流程版本 |
-| `processing_error` | TEXT | 可空；处理失败信息 |
-| `created_at` | TIMESTAMPTZ | 版本创建时间 |
-| `processed_at` | TIMESTAMPTZ | 可空；处理完成时间 |
-
-约束：唯一 `(document_id, version)`；`version > 0`；`file_size_bytes >= 0`（非空时）；`storage_provider` 与 `storage_key` 同空或同非空。`content_origin` 限定为 `original`、`user_note`、`ai_generated`、`user_confirmed`；`processing_status` 限定为 `pending`、`parsing`、`chunking`、`indexing`、`ready`、`failed`，均通过 CHECK 约束限制。原始文件相关字段仅在存在原始文件时使用；无文件内容直接存入 `parsed_structure`，其中同时承载结构化正文和目录信息，不新增独立正文列。
-
-处理规则：源文件未变化但解析或切分策略变化时，可创建新文档版本。新版本处理期间旧版本继续可检索；只有解析、切分和向量索引均完成后才切换 Document 当前版本指针。版本状态描述处理流程，不额外使用 `superseded`；是否当前由 Document 指针决定。
-
-**4. `lc_knowledge_chunks`：知识 Chunk 表**
-
-| 字段 | 建议类型 | 约束与说明 |
-|---|---|---|
-| `id` | UUID | 主键，同时作为 Qdrant Point ID |
-| `document_version_id` | UUID | 所属文档版本 ID；普通 ID |
-| `parent_chunk_id` | UUID | 可空；父 Chunk ID，普通 ID；Parent-Child 检索使用，不存在父块时为空 |
-| `chunk_index` | INTEGER | 当前版本内顺序，从 0 开始；与版本 ID 唯一 |
-| `content` | TEXT | Chunk 正文 |
-| `content_hash` | VARCHAR(64) | 正文内容哈希 |
-| `token_count` | INTEGER | 可空；Token 数量 |
-| `chunk_type` | VARCHAR(32) | Chunk 类型 |
-| `heading_path` | JSONB | 标题层级路径 |
-| `source_locator` | JSONB | 原文定位，如 PDF 页码、Markdown 标题、源码行号 |
-| `chunk_metadata` | JSONB | 其他结构化元数据 |
-| `created_at` | TIMESTAMPTZ | 创建时间 |
-
-约束：唯一 `(document_version_id, chunk_index)`；`chunk_index >= 0`；`token_count >= 0`（非空时）。不冗余保存 `document_id`，通过文档版本回查所属文档。
-
-**5. 归属校验、版本切换与删除**
-
-- 所有用户数据操作沿 Asset → Document → DocumentVersion → Chunk 显式回查并校验 Asset.user_id；不使用数据库外键或 ORM 自动级联。
-- 归档将资产或文档标记为 `archived`，停止正常检索但保留历史版本、Chunk 和文件；恢复后可重新启用。
-- 彻底删除 Asset 时，先将 Asset 及其全部子 Document 标记为 `deleting` 并立即阻断检索；在同一事务中为每个 Document 创建一个 `knowledge.index.delete` Outbox 事件，事件仍以 Document 为聚合对象，不新增 Asset 级事件类型。
-- Worker 按 Document 清理对应的全部 Qdrant Point 和原始文件。只有全部 Document 的外部清理事件成功后，才按 Chunk → DocumentVersion → Document → Asset 顺序物理删除 PostgreSQL 数据。
-- 删除期间保留 PostgreSQL 权威记录和定位信息，确保 Worker 能完成清理；任何外部清理失败都不得提前物理删除。
-- Qdrant 命中后回查 PostgreSQL，校验用户归属、Asset/Document 状态、Document 当前版本 ID，以及 Chunk 与 DocumentVersion 的关系；不属于当前有效版本或状态不可检索时不得注入模型。
-- Chunk 数据与对应 Outbox 事件必须在同一 PostgreSQL 事务写入。
-
-**6. 索引规划**
-
-- Asset：`(user_id, status, updated_at)`。
-- Document：`(asset_id, status, updated_at)`。
-- DocumentVersion：唯一 `(document_id, version)`。
-- Chunk：唯一 `(document_version_id, chunk_index)`。
-- 第一阶段不额外建立 PostgreSQL 全文检索、JSONB GIN 或正文索引；检索目标采用 Dense + Sparse/BM25 混合召回、RRF 融合和 Cross-Encoder Reranker，具体存储与召回实现按 ADR-013 及离线评测确定。
-
-四张表的命名、中文注释和关联约束遵循 [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) 的工程规范；本节维护知识资产模型自身的字段与业务约束。
-
-
-
-### 3.3 Outbox 事件数据模型
-
-采用一张通用表 `lc_outbox_events`，统一承载用户记忆索引事件，以及知识文档处理、索引和删除事件。
+**1. lc_knowledge_assets：知识资产表**
 
 | 字段 | 类型 | 约束与说明 |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `idempotency_key` | VARCHAR(128) | 非空唯一；同一逻辑操作重试必须复用 |
-| `event_type` | VARCHAR(64) | `memory.index.upsert`、`memory.index.delete`、`knowledge.document.process`、`knowledge.index.upsert`、`knowledge.index.delete` |
-| `aggregate_type` | VARCHAR(64) | `memory` 或 `knowledge_document` |
-| `aggregate_id` | UUID | 聚合对象 ID；知识事件使用 `document_id` |
-| `aggregate_version` | INTEGER | 必须大于零；知识 process/upsert 使用文档版本号，delete 使用该文档已创建的最大版本号加一 |
-| `event_payload` | JSONB | 仅保存定位和处理元数据，不复制正文或向量 |
-| `status` | VARCHAR(20) | `pending`、`processing`、`completed`、`failed`、`superseded` |
-| `attempt_count` | INTEGER | 已领取执行次数，范围 0～8 |
-| `available_at` | TIMESTAMPTZ | 最早可领取时间 |
-| `locked_until` | TIMESTAMPTZ | 当前租约截止时间 |
-| `lease_token` | UUID | 当前处理租约令牌 |
-| `worker_id` | VARCHAR(128) | 当前 Worker 标识 |
-| `last_error` | TEXT | 最近一次处理错误 |
-| `created_at` / `updated_at` | TIMESTAMPTZ | 创建及最近更新时间 |
-| `completed_at` | TIMESTAMPTZ | 仅 completed 状态有值 |
+| id | UUID | 主键 |
+| user_id | VARCHAR(128) | 用户归属 |
+| title | VARCHAR(200) | 非空白资产标题 |
+| asset_type | VARCHAR(32) | book、course、project、topic |
+| description | TEXT | 可空 |
+| status | VARCHAR(20) | active、archived、deleting |
+| created_at / updated_at | TIMESTAMPTZ | 创建及更新时间 |
 
-**约束与索引**
+索引：(user_id, status, updated_at DESC)。
 
-- `idempotency_key` 建立唯一约束；不对聚合、版本和事件类型建立全局唯一约束，以支持独立重建、修复和删除后重建。
-- `attempt_count` 限制在 0～8；`aggregate_version > 0)。
-- `status = processing` 时，`locked_until`、`lease_token`、`worker_id` 必须全部非空；其他状态下必须全部为空。
-- `completed_at` 仅在 `completed` 状态写入，其他状态必须为空。
-- 使用待领取事件、租约中的事件及聚合事件通道/版本建立部分索引，避免终态事件进入 Worker 热路径。
-- 具体可执行结构以 `sql/009_create_outbox_events.sql` 为准。
+**2. lc_knowledge_documents：知识文档表**
 
-**事件契约与幂等键**
+| 字段 | 类型 | 约束与说明 |
+|---|---|---|
+| id | UUID | 主键 |
+| asset_id | UUID | 所属 Asset ID，普通 ID |
+| title | VARCHAR(300) | 非空白文档标题 |
+| current_version | INTEGER | 可空；当前已完成入库的版本号 |
+| current_version_id | UUID | 可空；当前已完成入库的版本 ID |
+| status | VARCHAR(20) | active、archived、deleting |
+| created_at / updated_at | TIMESTAMPTZ | 创建及更新时间 |
 
-- `knowledge.document.process`：由 KnowledgeService 在创建 DocumentVersion 的同一事务中写入；`aggregate_id = document_id`，`aggregate_version = document_version.version`；Payload 至少包含 `document_version_id`、`pipeline_version`。
-- `knowledge.index.upsert`：由 Document Processing Worker 在 Chunk 持久化、版本状态改为 `indexing` 的同一事务中写入；聚合标识和版本号同上；Payload 至少包含 `document_version_id`。Index Worker 批量读取该版本全部 Chunk。
-- 上述两个事件每个文档版本各产生一条，幂等键分别为 `knowledge.document.process:{document_version_id}` 和 `knowledge.index.upsert:{document_version_id}`。
-- `knowledge.index.delete`：文档进入 `deleting` 状态时，在同一事务写入；`aggregate_version = MAX(document_version.version) + 1`，没有任何版本时取 1。这里使用已创建的最大版本号，而不是当前已激活版本号，避免未激活的新版本与删除事件发生版本号冲突。
-- 记忆事件以 Memory 为聚合对象；Payload 保存记忆标识、版本及操作所需信息。记忆每个版本使用独立确定性 Point ID；记忆删除事件版本号使用当前版本号加一。
-- 同一逻辑操作复用幂等键；独立重建/修复操作使用新的幂等键。Worker 始终回查 PostgreSQL 权威数据，不从 Payload 获取正文或向量。
+当前版本号与版本 ID 必须同时为空或同时非空；指针所属关系由 Service 校验。索引：(asset_id, status, updated_at DESC)。
 
-## 4. Transactional Outbox 与 Worker
+**3. lc_knowledge_document_versions：文档版本表**
 
-PostgreSQL 与 Qdrant 不组成分布式事务。业务数据与对应 Outbox 事件必须在同一个 PostgreSQL 事务中写入。
+| 字段 | 类型 | 约束与说明 |
+|---|---|---|
+| id | UUID | 主键 |
+| document_id | UUID | 所属 Document ID，普通 ID |
+| version | INTEGER | 大于零；与 document_id 组合唯一 |
+| original_filename | VARCHAR(512) | 原始上传文件名 |
+| media_type | VARCHAR(128) | 文件媒体类型 |
+| file_size_bytes | BIGINT | 文件大小，非负 |
+| checksum_sha256 | VARCHAR(64) | 原始文件 SHA-256 |
+| storage_provider | VARCHAR(32) | 对象存储提供方；当前使用阿里云 OSS |
+| storage_key | TEXT | OSS 对象键 |
+| content_origin | VARCHAR(32) | original、user_note、ai_generated、user_confirmed |
+| processing_status | VARCHAR(20) | pending、parsing、chunking、ready、failed |
+| pipeline_version | VARCHAR(64) | 处理流水线版本 |
+| processing_error | TEXT | 最近一次失败信息，可空 |
+| created_at | TIMESTAMPTZ | 版本创建时间 |
+| processed_at | TIMESTAMPTZ | 成功处理时间，可空 |
 
-处理流程：
+唯一 (document_id, version)；version > 0；文件大小非负；SHA-256 格式合法；storage_provider 和 storage_key 非空白；content_origin 与 processing_status 使用 CHECK 限定合法值。
 
-```text
-KnowledgeService
-   └─ 创建 DocumentVersion + knowledge.document.process
-             │
-             ▼
-Document Processing Worker
-   └─ Docling → HybridChunker → Pipeline → Chunk
-      同事务持久化 Chunk + processing_status=indexing
-      + knowledge.index.upsert
-             │
-             ▼
-Index Worker
-   └─ 批量 Embedding → Qdrant
-      成功后同事务完成事件，并按版本规则激活 Document
-```
+不保存 source_uri 和 parsed_structure。解析后的正文、标题路径、来源定位和扩展结构信息分别保存在 Chunk 的 content、heading_path、source_locator 和 chunk_metadata。
+
+状态语义：pending 等待处理，parsing 正在解析，chunking 正在切分和映射，ready 表示全部 Chunk 已持久化，failed 表示处理失败。本轮不存在 indexing 状态。
+
+**4. lc_knowledge_chunks：知识 Chunk 表**
+
+| 字段 | 类型 | 约束与说明 |
+|---|---|---|
+| id | UUID | 主键 |
+| document_version_id | UUID | 所属文档版本 ID，普通 ID |
+| parent_chunk_id | UUID | 可空；Parent ID，普通 ID |
+| chunk_index | INTEGER | 当前版本内顺序，从零开始；与版本 ID 唯一 |
+| content | TEXT | Chunk 正文 |
+| content_hash | VARCHAR(64) | 正文 SHA-256 |
+| token_count | INTEGER | Token 数量，可空 |
+| chunk_type | VARCHAR(32) | 内容类型 |
+| heading_path | JSONB | 标题层级路径 |
+| source_locator | JSONB | 原文定位信息 |
+| chunk_metadata | JSONB | 扩展结构化元数据 |
+| created_at | TIMESTAMPTZ | 创建时间 |
+
+唯一 (document_version_id, chunk_index)；Chunk 序号非负；Token 数量非负；内容哈希合法；标题路径为 JSON 数组，来源定位和扩展元数据为 JSON 对象。Parent 关系由 Service 校验为同一文档版本内的 Chunk，不声明数据库外键或 ORM relationship。
+
+**5. 归属、版本和生命周期规则**
+
+- 所有用户数据操作沿 Asset → Document → DocumentVersion → Chunk 显式校验归属和关联。
+- 新版本创建时锁定 Document，分配递增版本号；版本记录与 process Outbox 事件在同一事务提交。
+- 只有 ready 版本可以成为当前版本；版本号较小的迟到任务不得覆盖较新版本指针。
+- 新版本失败不影响旧版本指针及其 Chunk。
+- 归档和彻底删除的完整生命周期不属于本轮主链路；具体删除屏障、OSS 清理及物理删除流程后续单独设计。
+
+### 3.3 Outbox 事件数据模型
+
+使用通用 lc_outbox_events，继续承载用户记忆索引事件；本轮知识库只新增 knowledge.document.process 事件，不创建 knowledge.index.upsert 或 knowledge.index.delete 事件。
+
+| 字段 | 类型 | 约束与说明 |
+|---|---|---|
+| id | UUID | 主键 |
+| idempotency_key | VARCHAR(128) | 非空唯一；同一逻辑操作重试复用 |
+| event_type | VARCHAR(64) | memory.index.upsert、memory.index.delete、knowledge.document.process |
+| aggregate_type | VARCHAR(64) | memory 或 knowledge_document |
+| aggregate_id | UUID | 聚合对象 ID；知识事件使用 document_id |
+| aggregate_version | INTEGER | 大于零；知识事件使用文档版本号 |
+| event_payload | JSONB | 仅保存定位和处理元数据 |
+| status | VARCHAR(20) | pending、processing、completed、failed、superseded |
+| attempt_count | INTEGER | 已领取执行次数，0～8 |
+| available_at | TIMESTAMPTZ | 最早可领取时间 |
+| locked_until | TIMESTAMPTZ | 当前租约截止时间 |
+| lease_token | UUID | 当前租约令牌 |
+| worker_id | VARCHAR(128) | 当前 Worker 标识 |
+| last_error | TEXT | 最近错误 |
+| created_at / updated_at | TIMESTAMPTZ | 创建及更新时间 |
+| completed_at | TIMESTAMPTZ | 仅 completed 状态有值 |
+
+知识事件契约：
+- knowledge.document.process 由文档版本创建流程生产；aggregate_id=document_id，aggregate_version=document_version.version。
+- Payload 至少包含 document_version_id 和 pipeline_version，不得保存文件正文、Chunk 正文或向量。
+- 幂等键为 knowledge.document.process:{document_version_id}。
+- Worker 读取 PostgreSQL 权威版本记录，并通过 storage_provider / storage_key 下载原始文件。
+
+## 4. Transactional Outbox 与文档处理 Worker
+
+业务数据与 Outbox 事件必须在同一 PostgreSQL 事务中写入。PostgreSQL 与 OSS 不构成分布式事务，OSS 上传失败补偿规则见知识库实施计划。
+
+流程：KnowledgeService 创建 DocumentVersion 和 knowledge.document.process 事件；Document Processing Worker 领取事件、校验租约、查询版本元数据、从 OSS 下载文件、执行 Docling DocumentConverter、HybridChunker、Pipeline 和 Mapper；随后在同一 PostgreSQL 事务中批量持久化 Chunk、将版本置为 ready、更新 Document 当前版本指针并将 Outbox 事件标记 completed。
 
 **事件领取与租约**
 
-1. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 原子领取事件；领取事务只负责选取和更新事件，随后立即提交。外部 Docling、Embedding、Qdrant 调用期间不持有 PostgreSQL 行锁。
-2. 领取时将状态改为 `processing`，`attempt_count + 1`，生成新的 UUID `lease_token`，写入 `worker_id` 和 `locked_until`。
+1. Worker 使用 SELECT ... FOR UPDATE SKIP LOCKED 原子领取事件；领取事务只负责选取和更新事件，随后立即提交。OSS 下载、Docling 解析和切分期间不持有 PostgreSQL 行锁。
+2. 领取时将状态改为 processing，attempt_count + 1，生成新的 UUID lease_token，写入 worker_id 和 locked_until。
 3. 初始租约 60 秒；长任务每 20 秒续租。续租要求事件仍为 processing、令牌匹配且租约尚未过期。
-4. 完成、失败和续租均必须校验 `lease_token`；完成或失败时清空三个租约字段。租约过期重新领取时必须生成新令牌，旧 Worker 不得再更新事件状态。
+4. 完成、失败和续租均校验 lease_token；完成或失败时清空租约字段。租约过期重新领取必须生成新令牌，旧 Worker 不得再更新事件状态。
 
 **重试与失败处置**
 
-1. 临时网络错误、超时、限流和依赖服务暂不可用采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多领取执行 8 次。
-2. 可确定为永久错误的输入或业务错误直接进入 `failed`，保留错误分类和最近错误信息。
-3. 达到最大尝试次数后进入 `failed`，不自动无限重试；等待人工诊断和重新投递。新的人工修复/重建操作使用新的幂等键。
+1. 临时网络错误、超时、限流和依赖服务暂不可用采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多 8 次。
+2. 可确定为永久错误的输入或业务错误直接进入 failed。
+3. 达到最大尝试次数后进入 failed，不自动无限重试；人工重新投递使用明确的重投递策略。
 4. Worker 崩溃导致租约过期时，事件可重新领取；重新领取计入一次尝试。
 
-**版本顺序与删除屏障**
+**版本顺序**
 
-1. `knowledge.document.process` 与 `knowledge.index.upsert` 是两个独立处理通道，分别由 Document Processing Worker 和 Index Worker 消费；各通道内按同一 Document 的文档版本递增处理。不能把两个事件类型合并成一个简单的全局版本队列，因为同一文档版本会各自产生一条事件。
-2. 同一通道的较早版本处于 pending、processing 或 failed 时，后续版本默认不得越过；只有核验 PostgreSQL 文档状态、当前版本指针和目标索引状态后，才能将已无处理价值的旧事件标记为 superseded。
-3. 新版本索引成功后才允许切换 Document 当前版本指针；切换必须校验目标版本仍属于该 Document、处理状态仍为 indexing，且版本号大于当前版本。新版本失败不得影响旧版本检索。
-4. Document 进入 deleting 必须先在 PostgreSQL 事务中阻断检索并写入 delete 事件。此后两个知识处理 Worker 不得再领取该 Document 的 process/upsert 事件；尚未开始的旧事件应标记为 superseded。删除 Worker 必须等待已领取的相关处理事件退出 processing，再清理该 Document 的全部 Qdrant Point 和原始对象。
-5. 租约令牌只能 fencing PostgreSQL 状态更新，不能对 Qdrant 外部请求提供原子 fencing。迟到写入仍可能造成孤儿 Point，因此删除操作必须幂等，并由周期性 PostgreSQL/Qdrant 对账清理孤儿索引；检索始终回查 PostgreSQL，已删除或 deleting 的文档不能进入结果。
-6. 删除事件成功前保留 PostgreSQL 权威记录和对象定位信息；全部外部清理完成后，才按 Chunk → DocumentVersion → Document → Asset 顺序物理删除业务数据。
+- Document Processing Worker 按同一 Document 的版本递增顺序处理 process 事件。
+- 较早版本处于 pending、processing 或 failed 时，后续版本默认不得越过；只有核验权威数据后才能将已无处理价值的事件标记为 superseded。
+- 版本处理成功时，只有目标版本仍属于该 Document、状态已完成且版本号大于当前版本，才推进当前版本指针。
+- 迟到的旧版本不得覆盖新版本；失败不得影响旧版本。
 
 **一致性约束**
 
-- 使用确定性 Point ID，保证同一版本重复 upsert 可幂等执行。
-- Qdrant 写入成功但 PostgreSQL 状态提交失败时，允许事件重试；重复 upsert 不产生额外 Point。
-- 旧版本事件不得覆盖新版本当前指针；Qdrant 迟到写入通过 PostgreSQL 版本校验和对账最终收敛。
+- 事件领取、租约续期、完成和失败状态更新必须校验 lease_token。
+- Chunk 持久化、版本 ready、当前版本指针推进和 Outbox 事件完成在同一 PostgreSQL 事务提交。
+- 不在外部 OSS / Docling 调用期间持有数据库行锁。
 - 不引入 Celery、Kafka 或 Redis 作为消息中间件。
 - API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动并分别管理资源生命周期。
-
-会话摘要不向量化，因此不产生摘要索引事件。会话摘要的持久化与版本管理由摘要专题设计，不能机械套用 Qdrant 索引流程。
 
 ## 5. 知识检索链路
 
