@@ -161,7 +161,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 决策索引
 
-当前收录 ADR-001～ADR-008、ADR-010～ADR-013。ADR-009 为历史编号空缺，不代表漏载决策。ADR-012 已被 ADR-013 替代，其余已确认决策按各 ADR 状态执行。
+当前收录 ADR-001～ADR-008、ADR-010～ADR-014。ADR-009 为历史编号空缺，不代表漏载决策。ADR-012 已被 ADR-013 替代，其余已确认决策按各 ADR 状态执行。
 
 ---
 
@@ -391,4 +391,52 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 - [文档解析与 Chunk 切分设计](technical-design.md#文档解析与-chunk-切分设计)
 - [Transactional Outbox 与文档处理 Worker](technical-design.md#transactional-outbox-与文档处理-worker)
 - [ADR-008：Transactional Outbox 与独立 Worker](architecture-decisions.md#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+- [实施状态](implementation/IMPLEMENTATION_STATUS.md)
+
+
+---
+
+## ADR-014：知识文档处理 Worker 采用独立版本并发与事务 fencing
+
+- **状态：** 已确认。
+
+## 背景
+
+知识文档的每个 DocumentVersion 都是完整文件快照，解析、切分和 Chunk 持久化不依赖前一版本。严格 FIFO 会使较早版本的失败或长时间处理阻塞后续版本，也无法充分利用 Worker 并发能力。同时，Worker 处理包含耗时 OSS 下载、文档解析和切分，必须避免在这些外部处理期间持有数据库行锁，并确保租约过期后的旧 Worker 无法写入业务结果。
+
+## 决策
+
+1. 同一 Document 的不同 DocumentVersion 独立处理，允许不同 Worker 并发消费，不采用严格 FIFO；旧版本失败不阻塞新版本。
+2. Document 当前版本表示最新已成功完成的版本。只有 `ready` 版本可以成为当前版本；当前版本指针只能通过版本号更大的条件更新推进，迟到的较小版本不得覆盖较大版本。
+3. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 在短事务中领取 OutboxEvent，领取事务提交后再执行 OSS 下载、Docling 解析和 Chunk 切分。
+4. 初始租约 60 秒，每 20 秒续租；领取、续租、完成和失败均使用 `lease_token` 校验所有权。每次领取计入一次 `attempt_count`。
+5. Worker 对 DocumentVersion 或 Chunk 的任何状态写入，必须先在同一事务中锁定并校验对应 OutboxEvent 的状态、`lease_token` 和租约有效性。租约丢失的 Worker 不得继续写入业务数据。
+6. 最终持久化事务按 `OutboxEvent → Document → DocumentVersion → Chunk` 的顺序加锁；锁定 OutboxEvent 后使用 PostgreSQL `clock_timestamp()` 检查租约，持有事件行锁直到事务提交或回滚。
+7. Chunk 批量插入、DocumentVersion 置为 `ready`、Document 当前版本指针推进和 OutboxEvent 置为 `completed` 必须在同一 PostgreSQL 事务中提交；任一步失败则整体回滚。
+8. Worker 崩溃后重新领取事件，允许 DocumentVersion 从 `parsing` 或 `chunking` 重新开始完整处理；不得假设中间状态对应的 Chunk 已经持久化。
+9. 临时错误采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多 8 次；永久错误或重试耗尽进入 `failed`。人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
+10. 不因出现较新版本而自动将较旧事件标记为 `superseded`；`lease_token` 只 fencing PostgreSQL 内的状态更新，不构成对 OSS 等外部系统的原子 fencing。
+
+## 原因
+
+- 每个版本是独立快照，不存在必须按版本顺序执行的业务依赖；取消 FIFO 可避免失败版本阻塞后续版本。
+- 当前版本指针单调递增即可保证版本正确性，无需通过串行执行实现顺序保证。
+- 先锁定 OutboxEvent 并校验租约，再持有该行锁完成最终事务，可以阻止其他 Worker 在最终写入期间重新领取同一事件。
+- 最终业务写入与事件完成原子提交，避免 Chunk 已写入但事件仍可被重复执行，或版本已 ready 但事件未完成的常规部分提交状态。
+- 允许从中间处理状态重新开始，可恢复 Worker 在任意处理阶段崩溃的情况。
+
+## 后果与约束
+
+- Worker 领取和外部处理期间不持有长事务或业务行锁；只有最终持久化事务持有必要行锁。
+- 最终事务锁顺序必须保持一致，避免 Worker 之间因锁顺序不一致形成死锁。
+- 取得 OutboxEvent 行锁后，若租约在取得锁时已过期，必须放弃并回滚；取得锁并通过租约校验后，持有该行锁直到事务结束，其他使用 `SKIP LOCKED` 的领取者无法同时取得该事件。
+- 当前版本指针的条件更新必须同时验证目标版本归属、`ready` 状态和版本号单调递增；`current_version` 与 `current_version_id` 在同一 SQL 更新中修改。
+- 租约 fencing 仅保护 PostgreSQL 状态；OSS 上传、下载和删除等外部操作仍须使用幂等及补偿策略。
+- 本 ADR 描述已确认的目标设计，不代表 Worker、知识库处理链路或相关测试已经实现和验证。
+
+## 关联文档
+
+- [Transactional Outbox 与文档处理 Worker](technical-design.md#transactional-outbox-与文档处理-worker)
+- [知识库文档入库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md)
+- [ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker](#adr-008采用-postgresql-transactional-outbox-与独立-worker)
 - [实施状态](implementation/IMPLEMENTATION_STATUS.md)
