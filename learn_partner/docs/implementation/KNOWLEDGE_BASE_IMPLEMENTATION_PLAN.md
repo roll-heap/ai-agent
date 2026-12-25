@@ -35,15 +35,18 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 
 ### 2.4 Outbox 与 Worker
 
-- DocumentVersion 创建和 knowledge.document.process 事件必须在同一 PostgreSQL 事务提交。
-- 事件 aggregate_type=knowledge_document、aggregate_id=document_id、aggregate_version=document_version.version。
-- Payload 只保存 document_version_id、pipeline_version 等定位元数据，不保存文件正文、Chunk 正文或向量。
-- 幂等键为 knowledge.document.process:{document_version_id}。
-- Worker 使用短事务和 FOR UPDATE SKIP LOCKED 领取事件；领取事务提交后再执行 OSS 下载、Docling 解析和切分，不在外部调用期间持有数据库行锁。
-- 初始租约 60 秒，每 20 秒续租；完成、失败和续租均校验 lease_token。
-- 临时错误采用带随机抖动的指数退避，基础间隔 5 秒、上限 15 分钟，最多 8 次；永久错误直接失败。
-- 同一 Document 的 process 事件按版本递增处理；较早版本处于 pending、processing 或 failed 时，后续版本默认不得越过。确认旧事件已无处理价值后才允许标记 superseded。
-- 达到最大尝试次数后进入 failed，等待人工诊断和重新投递，不自动无限重试。
+- DocumentVersion 创建和 `knowledge.document.process` 事件必须在同一 PostgreSQL 事务提交。
+- 事件 `aggregate_type=knowledge_document`、`aggregate_id=document_id`、`aggregate_version=document_version.version`。
+- Payload 只保存 `document_version_id`、`pipeline_version` 等定位元数据，不保存文件正文、Chunk 正文或向量；幂等键为 `knowledge.document.process:{document_version_id}`。
+- Worker 使用短事务和 `FOR UPDATE SKIP LOCKED` 领取事件；领取事务提交后再执行 OSS 下载、Docling 解析和切分，不在外部调用期间持有数据库行锁。
+- 初始租约 60 秒，每 20 秒续租；完成、失败和续租均校验 `lease_token`。每次成功领取都计入 `attempt_count`。
+- 同一 Document 的不同版本独立并发处理，不采用严格 FIFO；失败版本不阻塞后续版本。
+- 只有 `ready` 版本可以成为当前版本；通过版本号单调递增的条件更新防止迟到旧版本覆盖新版本。
+- 最终持久化事务锁顺序为 OutboxEvent → Document → DocumentVersion → Chunk；先锁定并校验 OutboxEvent 的状态、令牌和租约，再写入业务数据，并持有事件行锁直到事务提交。
+- Chunk 批量插入、DocumentVersion 置为 `ready`、Document 当前版本指针推进和 OutboxEvent 置为 `completed` 必须在同一 PostgreSQL 事务中完成。
+- Worker 崩溃后重新领取事件，允许 DocumentVersion 从 `parsing` 或 `chunking` 重新开始完整处理；租约丢失的 Worker 不得继续写入版本或 Chunk。
+- 临时错误采用带随机抖动的指数退避，基础间隔 5 秒、上限 15 分钟，最多 8 次；永久错误直接失败。达到最大尝试次数后进入 `failed`，等待人工诊断和重新投递，不自动无限重试。
+- 人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
 
 ### 2.5 文件上传与补偿
 
@@ -63,16 +66,16 @@ ready 表示文档已完成解析、切分和 Chunk PostgreSQL 持久化，不�
 保留 FileStorage Protocol，使用阿里云 OSS 原生 SDK 实现上传、下载和删除；实现文件校验、对象键、SHA-256 和文件元数据；上传对象后创建 DocumentVersion，并在同一 PostgreSQL 事务中写入 process Outbox 事件；事务失败时执行 OSS 删除补偿并记录补偿失败；提供本轮必要的资产、文档、版本和上传 API。
 
 ### 阶段 3：通用 Outbox Worker 基础设施
-实现事件领取、租约、续租、完成、失败、重试和版本顺序；使用 FOR UPDATE SKIP LOCKED 短事务；校验 lease_token；API 与 Worker 共用代码和镜像，但作为独立进程启动。
+实现事件领取、租约、续租、完成、失败和重试；使用 FOR UPDATE SKIP LOCKED 短事务；按事件类型分发；不同文档版本独立并发，不采用 FIFO；实现最终事务的 OutboxEvent → Document → DocumentVersion → Chunk 锁顺序及 lease_token fencing；API 与 Worker 共用代码和镜像，但作为独立进程启动。
 
 ### 阶段 4：Docling 解析与 Chunk Pipeline
 实现 DoclingSDKAdapter、DocumentProcessingPipeline、ElementRouter、ChunkingStrategy、可选 SemanticChunker 和 KnowledgeChunkMapper。处理顺序为 DocumentConverter → 原生 DoclingDocument → HybridChunker → Pipeline 元素分流及元数据整理 →（经评测启用的）局部 SemanticSplitter → Mapper。SemanticSplitter 不得跨越单个 HybridChunker Chunk、标题、章节或文档边界；不引入 DoclingReader、llama-index-readers-docling 或完整 LlamaIndex 应用框架。
 
 ### 阶段 5：Chunk 持久化与版本完成
-按文档版本批量持久化 Chunk；采用稳定 chunk_index 和内容哈希支持幂等；校验 Parent-Child 关系只指向同版本 Parent；Chunk 全部持久化、版本状态更新为 ready、当前版本指针推进在同一 PostgreSQL 事务中完成；成功后 Outbox 事件标记 completed。
+按文档版本批量持久化 Chunk；采用稳定 chunk_index 和内容哈希支持幂等；校验 Parent-Child 关系只指向同版本 Parent；Chunk 全部持久化、版本状态更新为 ready、当前版本指针单调递增推进及 Outbox 事件标记 completed，必须在同一 PostgreSQL 事务中完成。不同版本可以并发完成，迟到的较小版本不得回退当前版本指针。
 
 ### 阶段 6：自动化测试与统一验证
-为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、重试耗尽、版本乱序、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
+为 ORM、Repository、Service、OSS Adapter、Outbox Worker、Pipeline 和 Chunk 持久化编写测试，覆盖事务回滚、上传补偿、重复事件、租约过期、租约丢失后的旧 Worker 写入拦截、并发领取、最终事务锁顺序、重试耗尽、不同版本并发及乱序完成、当前版本指针单调递增、解析失败和 Chunk 幂等。所有实施阶段完成后再统一运行测试和集成验证。
 
 ## 4. 本轮明确不实施
 
