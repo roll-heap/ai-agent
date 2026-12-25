@@ -353,7 +353,7 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 1. 使用 Docling 作为文档解析核心，第一阶段目标格式为 PDF、DOCX、PPTX、HTML、TXT 和 Markdown；OCR 作为独立能力评估，不默认启用。
 2. 使用 Docling HybridChunker 进行结构感知的初始切分；项目自有 Document Processing Pipeline 负责元素分流、策略编排、内部领域模型转换、来源定位和版本控制。
-3. 使用 LlamaIndex Core 的 SemanticSplitterNodeParser 处理适合语义切分的普通文本；使用 SentenceSplitter 作为超长文本兜底。标题、列表、表格、图片和代码块按元素类型使用专门策略，不全部送入语义切分器。
+3. SemanticSplitterNodeParser 作为可选优化能力，不属于默认切分链路；只有离线评测证明其相较于 HybridChunker 能稳定改善检索效果时，才用于适合语义切分的普通文本。启用后可使用 SentenceSplitter 对仍超出 Embedding 输入限制的文本兜底拆分。标题、列表、表格、图片和代码块按元素类型使用专门策略，不送入语义切分器。
 4. 复用项目统一的 LangChain Embeddings Provider，通过适配器满足 LlamaIndex BaseEmbedding 接口；不建立第二套 Embedding Provider。
 5. Chunk 数据模型支持可选 Parent-Child 关系；Child 用于检索，Parent 用于按需补充上下文。是否对具体文档建立父子结构由切分策略和评测决定。
 6. 知识检索采用 Dense + Sparse/BM25 混合召回、RRF 结果融合和 Cross-Encoder Reranker 精排；具体模型、参数及是否启用各阶段以离线评测和性能结果确定。
@@ -364,7 +364,7 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 
 ## 原因
 
-- Docling 负责复杂文档解析，HybridChunker 先利用文档结构形成合理边界，再由语义切分处理普通文本主题变化，避免一种算法承担所有元素类型。
+- Docling 负责复杂文档解析，HybridChunker 作为默认切分组件利用文档结构和 Token 约束形成 Chunk；语义切分仅作为普通文本的可选优化，必须通过离线评测证明收益后才启用，避免把额外模型调用和处理复杂度变成默认成本。
 - 自有 Pipeline 保留业务领域模型和处理策略控制权，避免业务逻辑绑定第三方 Node/Document 类型。
 - Dense 与 Sparse/BM25 互补，RRF 融合不同召回通道，Reranker 提升候选排序质量；最终收益由项目评测集验证。
 - Parent-Child 允许精确检索与完整上下文之间解耦，且通过可选关系控制复杂度。
