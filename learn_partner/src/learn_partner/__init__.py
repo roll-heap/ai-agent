@@ -1,1 +1,1 @@
-"""AI Learning Companion application package."""
+"""AI Learning Partner application package."""
