@@ -87,8 +87,8 @@ ADR 至少包含：编号和标题、状态、背景、决策、决策理由、�
 
 - 文档内部统一使用相对 Markdown 链接。
 - 移动或重命名文件时，检查项目 README、文档导航、专题文档、ADR 和项目上下文中的全部引用。
-- 新增专题文档时，必须同步更新 `docs/README.md`；若属于项目核心入口，也更新 `learning_partner/README.md` 或 `PROJECT_CONTEXT.md`。
-- 可执行 PostgreSQL DDL 只存放在 `learning_partner/sql/`；设计文档维护模型和规则，不复制完整 DDL。
+- 新增专题文档时，必须同步更新 `docs/README.md`；若属于项目核心入口，也更新 `learn_partner/README.md` 或 `PROJECT_CONTEXT.md`。
+- 可执行 PostgreSQL DDL 只存放在 `learn_partner/sql/`；设计文档维护模型和规则，不复制完整 DDL。
 - 避免在多个文档中维护相同字段清单、实施状态或阶段进度。
 
 ## 8. 文档更新流程
