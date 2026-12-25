@@ -153,7 +153,7 @@ class DoclingParser:
             locations.append(location)
             if not locations:
                 return None
-            return {"locations": locations}
+        return {"locations": locations}
 
 
 
