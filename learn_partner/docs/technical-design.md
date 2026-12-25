@@ -1152,11 +1152,40 @@ DocumentVersion 使用单一 `processing_status`：`pending → parsing → chun
 
 **失败分类、重试与人工处置**
 
+失败结果区分四类，避免把租约所有权问题误判为业务失败：
+
+| 分类 | 含义 | 处理方式 |
+|---|---|---|
+| Permanent | 可确定由输入或业务条件导致，重试相同输入不会成功 | 直接将 DocumentVersion 与 OutboxEvent 置为 `failed` |
+| Transient | 网络、超时、限流或依赖服务暂时不可用 | 在同一事务中恢复版本和事件状态，按退避时间重新排队 |
+| Lost Lease | 租约过期、令牌不匹配或事件已被其他 Worker 接管 | 当前 Worker 立即放弃，不得修改 DocumentVersion、Chunk 或 OutboxEvent |
+| Unexpected | 尚未归类的程序异常 | 默认按临时错误处理，受最多 8 次领取限制；排查后再补充明确分类 |
+
+具体异常到 Permanent / Transient 的映射由处理组件专题确定；不能仅凭异常基类或错误消息文本做粗糙判断。数据库异常还需结合事务是否已提交判断结果是否确定。
+
+**临时错误与崩溃恢复**
+
 1. 临时网络错误、超时、限流和依赖服务暂不可用采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多 8 次。
-2. 可确定为永久错误的输入或业务错误直接进入 `failed`。
-3. 达到最大尝试次数后进入 `failed`，不自动无限重试；人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
-4. Worker 崩溃导致租约过期时，事件可重新领取；重新领取计入一次尝试。
-5. `lease_token` 只 fencing PostgreSQL 内的事件和业务状态更新，不构成对 OSS 等外部系统的原子 fencing；外部操作仍需依靠幂等设计和补偿机制。
+2. 在一个 PostgreSQL 事务中，按 `OutboxEvent → Document → DocumentVersion` 顺序锁定并校验事件所有权、文档和版本；校验事件仍为 `processing`、租约令牌匹配且租约有效。
+3. 同一事务将 DocumentVersion 从 `parsing` 或 `chunking` 恢复为 `pending`，将 OutboxEvent 从 `processing` 恢复为 `pending`，设置下一次 `available_at`，记录错误，并清空 `locked_until`、`lease_token` 和 `worker_id`。两者必须原子提交。
+4. 永久错误或达到最大尝试次数时，使用同一锁顺序和租约校验，在一个事务中将 DocumentVersion 与 OutboxEvent 一并置为 `failed`，记录错误并清空租约字段。
+5. Worker 崩溃导致租约过期时，事件可重新领取；重新领取计入一次尝试。新 Worker 可以从 `parsing` 或 `chunking` 重新开始完整处理。
+6. 若状态更新事务提交结果不确定，不得直接假定成功或失败；使用新 Session 查询权威状态。数据库仍不可用时不做推断，等待租约恢复机制接管。
+7. `lease_token` 只 fencing PostgreSQL 内的事件和业务状态更新，不构成对 OSS 等外部系统的原子 fencing；外部操作仍需依靠幂等设计和补偿机制。
+
+**人工重新投递契约**
+
+1. 只允许 OutboxEvent 与对应 DocumentVersion 均为 `failed` 时重新投递；如果两者状态不一致，拒绝直接重投并作为数据一致性异常处理。
+2. 复用原 OutboxEvent，不创建新事件；保留原事件 ID、幂等键、aggregate 信息、Payload 和 `pipeline_version`。
+3. 在一个 PostgreSQL 事务中按 `OutboxEvent → Document → DocumentVersion` 顺序加锁，校验关联关系、两者均为 `failed` 且不存在有效租约。
+4. 同一事务将 DocumentVersion 和 OutboxEvent 恢复为 `pending`，重置本轮 `attempt_count`，设置可领取时间并清空租约字段。恢复必须原子提交。
+5. 人工重投不允许隐式切换 `pipeline_version`。需要使用新 Pipeline 重新处理时，应作为独立的重新处理需求设计。
+6. 当前不增加人工重投审计表或审计记录；后续确有审计需求时再单独设计。
+7. 失败版本若意外残留 Chunk，应先作为数据一致性异常排查，不得在人工重投时盲目删除或覆盖。
+
+**重试上限**
+
+临时错误和未分类异常使用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，每轮最多 8 次成功领取。达到上限后 DocumentVersion 与 OutboxEvent 一并进入 `failed`，不自动无限重试；人工重新投递开启新的执行轮次。
 
 **一致性约束**
 
