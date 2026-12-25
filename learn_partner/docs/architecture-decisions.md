@@ -161,7 +161,7 @@ PostgreSQL 作为关系型数据库，业务数据访问采用 SQLAlchemy 2.x As
 
 ## 决策索引
 
-当前收录 ADR-001～ADR-008、ADR-010～ADR-014。ADR-009 为历史编号空缺，不代表漏载决策。ADR-012 已被 ADR-013 替代，其余已确认决策按各 ADR 状态执行。
+当前收录 ADR-001～ADR-008、ADR-010～ADR-015。ADR-009 为历史编号空缺，不代表漏载决策。ADR-012 已被 ADR-013 替代，其余已确认决策按各 ADR 状态执行。
 
 ---
 
@@ -442,4 +442,47 @@ Checkpointer 保存原始会话 State，PostgreSQL 保存权威业务数据，Qd
 - [Transactional Outbox 与文档处理 Worker](technical-design.md#transactional-outbox-与文档处理-worker)
 - [知识库文档入库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md)
 - [ADR-008：采用 PostgreSQL Transactional Outbox 与独立 Worker](#adr-008采用-postgresql-transactional-outbox-与独立-worker)
+- [实施状态](implementation/IMPLEMENTATION_STATUS.md)
+
+---
+
+## ADR-015：知识文档处理统一异常分类与依赖映射
+
+- **状态：** 已确认。
+
+## 背景
+
+知识文档入库依赖阿里云 OSS、Docling 和 PostgreSQL。不同组件的异常体系、错误码和失败语义不同；如果由 Worker 直接识别第三方异常，或由各 Adapter 自行决定重试与事件状态，会造成分类规则分散、异常语义不一致及故障恢复行为不可预测。数据库提交结果不确定和 Worker 租约丢失也不能被误判为普通处理失败。
+
+## 决策
+
+1. Worker 统一采用 Permanent、Transient、Lost Lease、Unexpected 四类处理结果。Permanent 表示相同输入重试不会成功；Transient 表示临时依赖故障；Lost Lease 表示当前 Worker 已失去事件所有权；Unexpected 表示尚未识别的程序异常，默认有限重试，最多 8 次成功领取。
+2. 定义项目内部处理异常契约：ProcessingError 基类携带稳定 error_code、可读错误信息、处理阶段和 provider 等上下文；已知错误映射为 PermanentProcessingError 或 TransientProcessingError。错误码由项目维护，不依赖供应商原始消息。
+3. LeaseLostError 是 Worker / Repository 的控制流结果，不继承普通处理异常；发生后立即放弃，不修改 DocumentVersion、Chunk 或 OutboxEvent。
+4. CommitOutcomeUnknownError 独立表达数据库提交结果不确定。必须通过新 Session 查询权威状态；数据库仍不可用时不推断，也不盲目重放原事务。
+5. Infrastructure Adapter 只映射已知第三方异常为项目内部异常，并通过异常链保留原始原因；不决定重试或 Outbox 状态。Pipeline 传播异常；Worker 统一分类并执行重试、失败或放弃。
+6. 未知第三方异常保留原始异常链，由 Worker 归为 Unexpected，默认有限重试。取消信号不归为普通失败，不得因此将版本标记为 failed。
+7. OSS 映射：网络连接失败、超时、响应读取中断、HTTP 429 和 5xx 为 Transient；对象不存在（NoSuchKey / 404）、AccessDenied、签名错误及确定性 Bucket / Region / Endpoint 配置错误为 Permanent；无法识别的错误为 Unexpected。上传请求超时属于结果不确定，按 storage_key 进入查询 / 补偿流程，不得假定对象不存在。
+8. 文件校验映射：空文件、超大小、格式不支持、声明格式与实际内容不符、文件损坏、当前不支持的密码保护、下载后大小或 SHA-256 不匹配为 Permanent；下载流中断为 Transient。
+9. Docling 映射：不支持格式、损坏文件和当前不支持的密码保护为 Permanent；可恢复页面超时或临时资源故障为 Transient；未知原因归为 Unexpected。PARTIAL_SUCCESS 一律不得作为成功结果，不得持久化部分 Chunk 或将版本标记为 ready；必须根据具体页面错误分类，临时故障重试整个文档，不可恢复错误直接失败，原因不明则有限重试。
+10. PostgreSQL 映射：临时连接故障、暂时不可用、连接池暂时耗尽、Deadlock 和 Serialization Failure 为 Transient；死锁和序列化失败必须回滚并重试整个事务。意外主键 / 唯一约束冲突、CHECK 约束冲突及 ORM / DDL 不一致为 Unexpected。预期幂等唯一键并发冲突由对应业务流程识别并读取权威结果。提交期间连接中断且无法确认提交结果时归为 Commit Outcome Unknown，不进入普通重试。
+11. 语句超时只有在确认事务已回滚后才可按 Transient 重试；若提交结果无法确认，按 Commit Outcome Unknown 处理。
+12. 错误码与供应商原始错误文本分离；日志保留 request_id、event_id、document_version_id、pipeline_version、处理阶段、provider、错误码、堆栈及可用的供应商请求标识，不记录文件正文、Chunk 正文、凭据或签名 URL。可选 retry_after 不得突破既定退避上限和重试次数。
+13. Worker 关闭时的取消信号不归为 Unexpected 或 Permanent；优先在仍持有有效租约时受控释放，无法确认释放时依赖租约过期恢复。
+
+## 原因与后果
+
+- 统一异常契约使 Worker 不依赖 OSS、Docling 和数据库驱动的第三方异常体系。
+- Adapter 只做技术异常映射，领域处理和重试策略集中在 Worker，避免异常处理职责分散。
+- Lost Lease 与 Commit Outcome Unknown 是控制流 / 事务结果状态，不是普通文档处理错误，必须独立处理。
+- 对 Docling PARTIAL_SUCCESS 禁止部分入库，保证 ready 只表示完整解析、切分和 Chunk 持久化成功。
+- 具体 SDK 异常类及错误码必须在实施时按项目锁定版本核实；本 ADR 确认的是业务分类边界，不将未经核实的第三方异常类名写成事实。
+- 本 ADR 描述目标设计，不代表异常体系、Adapter 映射或 Worker 处理代码已经实现或验证。
+
+## 关联文档
+
+- [知识资产与文档数据模型](technical-design.md#知识资产与文档数据模型)
+- [Transactional Outbox 与文档处理 Worker](technical-design.md#transactional-outbox-与文档处理-worker)
+- [知识库文档入库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md)
+- [ADR-014：知识文档处理 Worker 采用独立版本并发与事务 fencing](#adr-014知识文档处理-worker-采用独立版本并发与事务-fencing)
 - [实施状态](implementation/IMPLEMENTATION_STATUS.md)
