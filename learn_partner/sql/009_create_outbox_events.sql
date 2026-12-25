@@ -5,14 +5,14 @@
 
 CREATE TABLE lc_outbox_events (
     id UUID NOT NULL,
-    idempotency_key VARCHAR(160) NOT NULL,
+    idempotency_key VARCHAR(128) NOT NULL,
     event_type VARCHAR(64) NOT NULL,
     aggregate_type VARCHAR(64) NOT NULL,
     aggregate_id UUID NOT NULL,
     aggregate_version INTEGER NOT NULL,
     event_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    attempt_count SMALLINT NOT NULL DEFAULT 0,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
     available_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     locked_until TIMESTAMPTZ,
     lease_token UUID,
