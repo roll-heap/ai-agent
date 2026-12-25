@@ -1,6 +1,6 @@
-# AI Learning Companion
+# AI 学习伙伴（AI Learning Partner）
 
-AI Learning Companion 是个人专属 AI 学习导师项目，以个人知识资产为基础，辅助用户进行学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆。
+AI 学习伙伴（AI Learning Partner）是个人专属 AI 学习伙伴项目，以个人知识资产为基础，辅助用户进行学习管理、知识管理、深度阅读、教学互动、实践指导和学习记忆。
 
 ## 工程定位与边界
 
