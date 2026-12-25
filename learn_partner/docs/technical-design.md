@@ -1092,36 +1092,79 @@ SemanticSplitter 是可选局部细分步骤，必须对照“仅 HybridChunker�
 
 业务数据与 Outbox 事件必须在同一 PostgreSQL 事务中写入。PostgreSQL 与 OSS 不构成分布式事务，OSS 上传失败补偿规则见知识库实施计划。
 
-流程：KnowledgeService 创建 DocumentVersion 和 knowledge.document.process 事件；Document Processing Worker 领取事件、校验租约、查询版本元数据、从 OSS 下载文件、执行 Docling DocumentConverter、HybridChunker、Pipeline 和 Mapper；随后在同一 PostgreSQL 事务中批量持久化 Chunk、将版本置为 ready、更新 Document 当前版本指针并将 Outbox 事件标记 completed。
+KnowledgeService 在同一事务中创建 DocumentVersion 和 `knowledge.document.process` 事件。独立 Document Processing Worker 负责领取事件、下载 OSS 原始文件、执行 Docling DocumentConverter、HybridChunker、Pipeline 和 Mapper，并将处理结果持久化到 PostgreSQL。
+
+**Worker 组件边界**
+
+- `OutboxWorker`：独立进程入口，负责消费循环、并发控制、优雅关闭和资源生命周期。
+- `OutboxDispatcher`：按 `event_type` 分发事件。
+- `DocumentProcessingHandler`：执行知识文档版本处理。
+- `MemoryIndexHandler`：保留给用户记忆索引事件消费。
+- Repository 提供事件领取、租约、续租、完成、失败和重试所需的数据操作；业务状态决策由 Handler / 应用服务负责。
+- Worker 使用独立 `AsyncSession` / `async_sessionmaker` 管理事务，不依赖 FastAPI 请求级 Session。API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动并分别管理资源生命周期。
 
 **事件领取与租约**
 
-1. Worker 使用 SELECT ... FOR UPDATE SKIP LOCKED 原子领取事件；领取事务只负责选取和更新事件，随后立即提交。OSS 下载、Docling 解析和切分期间不持有 PostgreSQL 行锁。
-2. 领取时将状态改为 processing，attempt_count + 1，生成新的 UUID lease_token，写入 worker_id 和 locked_until。
-3. 初始租约 60 秒；长任务每 20 秒续租。续租要求事件仍为 processing、令牌匹配且租约尚未过期。
-4. 完成、失败和续租均校验 lease_token；完成或失败时清空租约字段。租约过期重新领取必须生成新令牌，旧 Worker 不得再更新事件状态。
+1. Worker 使用 `SELECT ... FOR UPDATE SKIP LOCKED` 原子领取可执行事件。领取事务只负责选择和更新事件，随后立即提交；OSS 下载、Docling 解析和切分期间不持有 PostgreSQL 行锁。
+2. 领取时将事件状态改为 `processing`，`attempt_count` 加一，生成新的 UUID `lease_token`，写入 `worker_id` 和 `locked_until`。每次成功领取都计为一次执行尝试，包括领取后进程崩溃的情况。
+3. 初始租约为 60 秒；长任务每 20 秒续租。续租必须同时满足事件仍为 `processing`、`lease_token` 匹配且租约尚未过期。
+4. 完成、失败和续租均校验 `lease_token`。完成或失败时清空租约字段；过期事件重新领取时必须生成新令牌。
+5. 所有 Worker 对业务状态的写入必须先在同一事务中取得并校验对应 OutboxEvent 的所有权，再修改 DocumentVersion。租约已过期或令牌不匹配时，Worker 立即放弃，不得继续写入版本或 Chunk 数据。
 
-**重试与失败处置**
+**文档版本并发策略**
+
+- 同一 Document 的不同 DocumentVersion 是独立的完整文件快照；解析、切分和 Chunk 持久化不依赖前一个版本。
+- 不采用同一 Document 内版本事件的严格 FIFO。不同版本可以由不同 Worker 并发处理；较早版本处于 `pending`、`processing` 或 `failed` 不阻塞后续版本。
+- 版本处理失败只影响该版本，不修改 Document 当前版本指针，也不影响其他版本。
+- 只有处理完成且状态为 `ready` 的版本才可以成为当前版本。当前版本表示该 Document 最新一个已成功完成的版本，不表示最新创建的版本。
+- 推进当前版本指针时，必须验证目标版本属于当前 Document、状态为 `ready`，且版本号大于当前版本号；`current_version` 与 `current_version_id` 必须在同一 SQL 更新中修改。
+- 较小版本迟到完成时仍可保存为历史版本，但不得覆盖较大版本的当前指针。例如 V3 先于 V2 完成时当前版本指向 V3，V2 后续完成也不能将指针回退到 V2。
+- 新版本创建与版本处理并发时，版本号分配由 KnowledgeService 锁定 Document 并基于所有已创建版本的最大版本号递增；Worker 不依赖版本创建顺序调度。
+
+**处理状态与崩溃恢复**
+
+DocumentVersion 使用单一 `processing_status`：`pending → parsing → chunking → ready`，不可恢复错误或重试耗尽后进入 `failed`。OutboxEvent 使用独立状态：`pending → processing → completed/failed`；两套状态各自表达版本处理进度和事件消费结果，不相互替代。
+
+- Worker 开始处理时，将版本从 `pending` 更新为 `parsing`；解析与初始切分完成后更新为 `chunking`。
+- Worker 可能在更新版本状态后崩溃，因此事件重新领取后允许版本从 `parsing` 或 `chunking` 重新开始完整处理；重新执行前应按版本维度重新生成完整 Chunk 结果，不能假定中间结果已持久化。
+- 临时错误时，在校验 Outbox 租约后，将版本状态恢复为 `pending`，并将 Outbox 事件安排重试；永久错误或达到最大尝试次数时，在同一事务中将版本和事件置为 `failed`。
+- 租约丢失时不修改 DocumentVersion；由持有新租约的 Worker 接管恢复。
+- `ready` 表示解析、切分和 Chunk PostgreSQL 持久化完成，不代表已经生成 Embedding、写入 Qdrant 或具备知识检索能力。
+
+**最终持久化事务与锁顺序**
+
+解析和切分属于耗时外部处理，不持有 PostgreSQL 行锁。全部 Chunk 在内存或临时工作区准备完成后，进入一个短的最终 PostgreSQL 事务。锁顺序固定为：
+
+`OutboxEvent → Document → DocumentVersion → Chunk`
+
+最终事务按以下顺序执行：
+
+1. 根据事件 ID 锁定 OutboxEvent 行；获得行锁后，检查状态仍为 `processing`、`lease_token` 与当前 Worker 持有的令牌一致，并使用 PostgreSQL `clock_timestamp()` 检查租约在取得锁时尚未过期。不要用事务开始时间语义的 `now()` 判断租约有效性。
+2. 持有 OutboxEvent 行锁直到最终事务提交或回滚。其他 Worker 领取事件时使用 `SKIP LOCKED`，因此在最终事务持锁期间不能重新领取该事件；这将事件所有权校验与最终写入串行化，阻止旧 Worker 和新 Worker 同时完成同一事件。
+3. 锁定目标 Document，随后锁定 DocumentVersion；验证事件的 `aggregate_id`、`aggregate_version`、Payload 中的 `document_version_id` 与权威记录一致，并验证版本属于该 Document、处理状态允许完成。
+4. 批量插入该版本的全部 Chunk。Chunk 的唯一约束 `(document_version_id, chunk_index)` 与稳定的 Chunk 顺序共同支持幂等；不逐 Chunk 提交。
+5. 将 DocumentVersion 更新为 `ready` 并写入处理完成时间。
+6. 通过条件更新推进 Document 当前版本指针：目标版本必须属于该 Document、已为 `ready`，且当前版本为空或目标版本号更大。两个当前版本字段在同一 SQL 更新中写入；条件不满足时保留现有指针，不视为处理失败。
+7. 将 OutboxEvent 更新为 `completed`，写入完成时间并清空租约字段。
+8. 提交事务。任一步失败均回滚 Chunk、版本状态、当前版本指针和事件状态。
+
+取得 OutboxEvent 行锁后，租约即使在最终事务执行期间经过原定截止时间，也不会被其他领取事务抢占，因为领取使用 `SKIP LOCKED`；最终事务必须持有该锁直至提交。若取得事件行锁时租约已经过期，则不得执行后续业务写入，应回滚并释放锁，让后续领取流程接管。
+
+**失败分类、重试与人工处置**
 
 1. 临时网络错误、超时、限流和依赖服务暂不可用采用带随机抖动的指数退避，基础间隔 5 秒、最大间隔 15 分钟，最多 8 次。
-2. 可确定为永久错误的输入或业务错误直接进入 failed。
-3. 达到最大尝试次数后进入 failed，不自动无限重试；人工重新投递使用明确的重投递策略。
+2. 可确定为永久错误的输入或业务错误直接进入 `failed`。
+3. 达到最大尝试次数后进入 `failed`，不自动无限重试；人工重新投递必须同时恢复 OutboxEvent 和 DocumentVersion 状态。
 4. Worker 崩溃导致租约过期时，事件可重新领取；重新领取计入一次尝试。
-
-**版本顺序**
-
-- Document Processing Worker 按同一 Document 的版本递增顺序处理 process 事件。
-- 较早版本处于 pending、processing 或 failed 时，后续版本默认不得越过；只有核验权威数据后才能将已无处理价值的事件标记为 superseded。
-- 版本处理成功时，只有目标版本仍属于该 Document、状态已完成且版本号大于当前版本，才推进当前版本指针。
-- 迟到的旧版本不得覆盖新版本；失败不得影响旧版本。
+5. `lease_token` 只 fencing PostgreSQL 内的事件和业务状态更新，不构成对 OSS 等外部系统的原子 fencing；外部操作仍需依靠幂等设计和补偿机制。
 
 **一致性约束**
 
-- 事件领取、租约续期、完成和失败状态更新必须校验 lease_token。
-- Chunk 持久化、版本 ready、当前版本指针推进和 Outbox 事件完成在同一 PostgreSQL 事务提交。
-- 不在外部 OSS / Docling 调用期间持有数据库行锁。
+- Chunk 批量持久化、版本 `ready`、当前版本指针推进和 OutboxEvent `completed` 必须在同一 PostgreSQL 事务提交。
+- 同一事件的任何 Worker 状态更新都必须先校验 Outbox 租约；租约丢失后不得写入 DocumentVersion 或 Chunk。
+- 不在 OSS 下载、Docling 解析和 Chunk 切分期间持有 PostgreSQL 行锁。
 - 不引入 Celery、Kafka 或 Redis 作为消息中间件。
-- API 与 Worker 共用项目代码和 Docker Image，但作为独立进程启动并分别管理资源生命周期。
+- 事件 `superseded` 不因出现更新版本而自动使用；取消或删除等明确业务场景如需终止事件，另行定义状态迁移规则。
 
 ## 5. 知识检索链路
 
