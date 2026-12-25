@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
 
 
 
-app = FastAPI(title="AI Learn Partner", lifespan=lifespan)
+app = FastAPI(title="AI Learning Partner", lifespan=lifespan)
 app.include_router(router=api_router, prefix="/api")
 
 if __name__=="__main__":
