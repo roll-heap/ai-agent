@@ -54,26 +54,6 @@ class PgSqlSettings(BaseModel):
 
 class OSSSettings(BaseModel):
     """阿里云OSS配置"""
-    enabled: bool = Field(default=False)
-    region: str | None = Field(default=None)
-    bucket: str | None = Field(default=None)
-    endpoint: str | None = Field(default=None)
-    max_upload_size_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
-    presigned_url_expires_seconds: int = Field(default=300, gt=0, le=7 * 24 * 60 * 60)
-    connect_timeout_seconds: float = Field(default=10, gt=0)
-    readwrite_timeout_seconds: float = Field(default=60, gt=0)
-    retry_max_attempts: int = Field(default=3, ge=0)
-    access_key_id: SecretStr | None = Field(default=None,)
-    access_key_secret: SecretStr | None = Field(default=None)
-
-    @model_validator(mode="after")
-    def validate_oss_settings(self):
-        if self.enabled:
-            if not self.region or not self.region.strip():
-                raise ValueError("启用 OSS 时必须配置 region")
-            if not self.bucket or not self.bucket.strip():
-                raise ValueError("启用 OSS 时必须配置 bucket")
-        return self
 
 
 
@@ -100,7 +80,6 @@ class Settings(BaseSettings):
     tracing: TraceSettings = Field(default_factory=TraceSettings)
     model: ModelSettings = Field(default_factory=ModelSettings)
     pgsql:PgSqlSettings = Field(default_factory=PgSqlSettings)
-    oss: OSSSettings = Field(default_factory=OSSSettings)
 
 @lru_cache
 def get_settings() -> Settings:

@@ -3,7 +3,6 @@ from typing import Annotated, AsyncGenerator
 from fastapi import Depends, Request, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from learn_partner.infrastructure.storage.file_storage import FileStorage
 from learn_partner.services.conversation.conversation_service import ConversationService
 from learn_partner.services.conversation.conversation_summary_service import ConversationSummaryService
 
@@ -47,11 +46,3 @@ def get_conversation_summary_service(request:Request, session:DatabaseSession) -
 
 ConversationSummaryServiceDep = Annotated[ConversationSummaryService, Depends(get_conversation_summary_service)]
 
-def get_file_storage(request: Request) -> FileStorage:
-    """获取应用级文件存储实例。"""
-    file_storage = getattr(request.app.state, "file_storage", None,)
-    if file_storage is None:
-        raise HTTPException(status_code=503, detail="文件存储服务尚未启用",)
-    return file_storage
-
-FileStorageDep = Annotated[FileStorage, Depends(get_file_storage)]
