@@ -8,6 +8,10 @@ from learn_partner.infrastructure.config import get_settings, PgSqlSettings, OSS
 from learn_partner.infrastructure.logging_config import LogConfig
 from learn_partner.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
+from learn_partner.infrastructure.storage.aliyun_oss_storage import (
+    AliyunOSSFileStorage,
+    create_oss_client,
+)
 from learn_partner.infrastructure.tracing import Tracing
 from learn_partner.llm.model_factory import create_chat_model
 from learn_partner.tools.dispatch.tool_dispatcher import ToolDispatcher
