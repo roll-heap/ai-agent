@@ -21,17 +21,11 @@ class KnowledgeUploadIntentRepository:
         return intent
 
     async def get_by_id(self, intent_id: UUID) -> KnowledgeUploadIntent | None:
-        statement = select(KnowledgeUploadIntent).where(
-            KnowledgeUploadIntent.id == intent_id
-        )
+        statement = select(KnowledgeUploadIntent).where(KnowledgeUploadIntent.id == intent_id)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def get_by_user_and_idempotency_key(
-        self,
-        user_id: str,
-        idempotency_key: str,
-    ) -> KnowledgeUploadIntent | None:
+    async def get_by_user_and_idempotency_key(self, user_id: str, idempotency_key: str,) -> KnowledgeUploadIntent | None:
         """按用户作用域和幂等键查询上传意图。"""
         statement = select(KnowledgeUploadIntent).where(
             KnowledgeUploadIntent.user_id == user_id,
@@ -51,12 +45,7 @@ class KnowledgeUploadIntentRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def renew_upload_lease(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-        lease_seconds: int,
-    ) -> KnowledgeUploadIntent | None:
+    async def renew_upload_lease(self, intent_id: UUID, lease_token: UUID, lease_seconds: int,) -> KnowledgeUploadIntent | None:
         """续租 initiated/uploaded 上传任务；过期租约不能复活。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -74,11 +63,7 @@ class KnowledgeUploadIntentRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def mark_uploaded(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-    ) -> KnowledgeUploadIntent | None:
+    async def mark_uploaded(self, intent_id: UUID, lease_token: UUID,) -> KnowledgeUploadIntent | None:
         """OSS 上传成功后标记 uploaded，并保留原租约直到 T2 提交。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -94,11 +79,7 @@ class KnowledgeUploadIntentRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def mark_committed(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-    ) -> KnowledgeUploadIntent | None:
+    async def mark_committed(self, intent_id: UUID, lease_token: UUID,) -> KnowledgeUploadIntent | None:
         """在 T2 事务中提交上传意图；调用方需与版本和 Outbox 写入共用事务。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -107,24 +88,18 @@ class KnowledgeUploadIntentRepository:
                 KnowledgeUploadIntent.status == "uploaded",
                 KnowledgeUploadIntent.lease_token == lease_token,
                 KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
+            ).values(
                 status="committed",
                 lease_token=None,
                 lease_expires_at=None,
                 committed_at=func.now(),
                 next_attempt_at=None,
-            )
-            .returning(KnowledgeUploadIntent)
+            ).returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def claim_expired_upload_intents(
-        self,
-        batch_size: int,
-        lease_seconds: int,
-    ) -> list[KnowledgeUploadIntent]:
+    async def claim_expired_upload_intents(self, batch_size: int, lease_seconds: int,) -> list[KnowledgeUploadIntent]:
         """原子领取过期上传意图，并直接转为持有补偿租约的 cleanup_pending。"""
         now = func.now()
         candidate_ids = (
@@ -148,17 +123,12 @@ class KnowledgeUploadIntentRepository:
                 lease_expires_at=now + timedelta(seconds=lease_seconds),
                 attempt_count=KnowledgeUploadIntent.attempt_count + 1,
                 next_attempt_at=now,
-            )
-            .returning(KnowledgeUploadIntent)
+            ).returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
-    async def claim_due_cleanup_intents(
-        self,
-        batch_size: int,
-        lease_seconds: int,
-    ) -> list[KnowledgeUploadIntent]:
+    async def claim_due_cleanup_intents(self, batch_size: int, lease_seconds: int,) -> list[KnowledgeUploadIntent]:
         """原子领取到期清理任务；过期租约可被新 Worker 接管。"""
         now = func.now()
 
@@ -173,8 +143,7 @@ class KnowledgeUploadIntentRepository:
                     KnowledgeUploadIntent.lease_token.is_(None),
                     KnowledgeUploadIntent.lease_expires_at <= now,
                 ),
-            )
-            .values(
+            ).values(
                 status="cleanup_failed",
                 lease_token=None,
                 lease_expires_at=None,
@@ -212,12 +181,7 @@ class KnowledgeUploadIntentRepository:
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
-    async def renew_cleanup_lease(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-        lease_seconds: int,
-    ) -> KnowledgeUploadIntent | None:
+    async def renew_cleanup_lease(self, intent_id: UUID, lease_token: UUID, lease_seconds: int,) -> KnowledgeUploadIntent | None:
         """续租清理任务；必须仍处于有效租约内。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -226,20 +190,13 @@ class KnowledgeUploadIntentRepository:
                 KnowledgeUploadIntent.status == "cleanup_pending",
                 KnowledgeUploadIntent.lease_token == lease_token,
                 KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
-                lease_expires_at=func.now() + timedelta(seconds=lease_seconds),
-            )
+            ).values(lease_expires_at=func.now() + timedelta(seconds=lease_seconds),)
             .returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def mark_cleaned(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-    ) -> KnowledgeUploadIntent | None:
+    async def mark_cleaned(self, intent_id: UUID, lease_token: UUID,) -> KnowledgeUploadIntent | None:
         """OSS 对象确认删除后标记清理完成。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -248,27 +205,19 @@ class KnowledgeUploadIntentRepository:
                 KnowledgeUploadIntent.status == "cleanup_pending",
                 KnowledgeUploadIntent.lease_token == lease_token,
                 KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
+            ).values(
                 status="cleaned",
                 lease_token=None,
                 lease_expires_at=None,
                 next_attempt_at=None,
                 cleaned_at=func.now(),
                 last_error=None,
-            )
-            .returning(KnowledgeUploadIntent)
+            ).returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def schedule_cleanup_retry(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-        retry_delay_seconds: int,
-        error: str,
-    ) -> KnowledgeUploadIntent | None:
+    async def schedule_cleanup_retry(self, intent_id: UUID, lease_token: UUID, retry_delay_seconds: int, error: str,) -> KnowledgeUploadIntent | None:
         """临时错误安排重试；达到领取上限后转入 cleanup_failed。"""
         # 通过 SQL CASE 在数据库侧判断领取次数，避免应用读取后再更新的竞态。
         statement = (
@@ -278,8 +227,7 @@ class KnowledgeUploadIntentRepository:
                 KnowledgeUploadIntent.status == "cleanup_pending",
                 KnowledgeUploadIntent.lease_token == lease_token,
                 KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
+            ).values(
                 status=case(
                     (KnowledgeUploadIntent.attempt_count >= 8, "cleanup_failed"),
                     else_="cleanup_pending",
@@ -291,18 +239,12 @@ class KnowledgeUploadIntentRepository:
                     else_=func.now() + timedelta(seconds=retry_delay_seconds),
                 ),
                 last_error=error,
-            )
-            .returning(KnowledgeUploadIntent)
+            ).returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
-    async def mark_cleanup_failed(
-        self,
-        intent_id: UUID,
-        lease_token: UUID,
-        error: str,
-    ) -> KnowledgeUploadIntent | None:
+    async def mark_cleanup_failed(self, intent_id: UUID, lease_token: UUID, error: str,) -> KnowledgeUploadIntent | None:
         """永久错误或重试耗尽时终止自动清理。"""
         statement = (
             update(KnowledgeUploadIntent)
@@ -311,15 +253,13 @@ class KnowledgeUploadIntentRepository:
                 KnowledgeUploadIntent.status == "cleanup_pending",
                 KnowledgeUploadIntent.lease_token == lease_token,
                 KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
+            ).values(
                 status="cleanup_failed",
                 lease_token=None,
                 lease_expires_at=None,
                 next_attempt_at=None,
                 last_error=error,
-            )
-            .returning(KnowledgeUploadIntent)
+            ).returning(KnowledgeUploadIntent)
         )
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
