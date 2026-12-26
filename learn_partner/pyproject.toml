@@ -15,7 +15,6 @@ readme = "README.md"
 # 通过命令python -m pip install -e . 安装
 dependencies = [
     "fastapi==0.168.0",
-    "python-multipart==0.0.37",
     "langchain==1.6.0",
     "langgraph==1.3.3",
     "langchain-openai==1.8.10",
