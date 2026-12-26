@@ -1,7 +1,7 @@
 from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from sqlalchemy import and_, or_, select, update, func
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from learn_partner.infrastructure.persistence.database.model import KnowledgeUploadIntent
@@ -144,7 +144,7 @@ class KnowledgeUploadIntentRepository:
             .where(KnowledgeUploadIntent.id.in_(select(candidate_ids.c.id)))
             .values(
                 status="cleanup_pending",
-                lease_token=uuid4(),
+                lease_token=func.gen_random_uuid(),
                 lease_expires_at=now + timedelta(seconds=lease_seconds),
                 attempt_count=KnowledgeUploadIntent.attempt_count + 1,
                 next_attempt_at=now,
@@ -203,7 +203,7 @@ class KnowledgeUploadIntentRepository:
             update(KnowledgeUploadIntent)
             .where(KnowledgeUploadIntent.id.in_(select(candidate_ids.c.id)))
             .values(
-                lease_token=uuid4(),
+                lease_token=func.gen_random_uuid(),
                 lease_expires_at=now + timedelta(seconds=lease_seconds),
                 attempt_count=KnowledgeUploadIntent.attempt_count + 1,
             )
@@ -270,27 +270,7 @@ class KnowledgeUploadIntentRepository:
         error: str,
     ) -> KnowledgeUploadIntent | None:
         """临时错误安排重试；达到领取上限后转入 cleanup_failed。"""
-        statement = (
-            update(KnowledgeUploadIntent)
-            .where(
-                KnowledgeUploadIntent.id == intent_id,
-                KnowledgeUploadIntent.status == "cleanup_pending",
-                KnowledgeUploadIntent.lease_token == lease_token,
-                KnowledgeUploadIntent.lease_expires_at > func.now(),
-            )
-            .values(
-                status=(
-                    "cleanup_failed"
-                    if False
-                    else KnowledgeUploadIntent.status
-                ),
-            )
-            .returning(KnowledgeUploadIntent)
-        )
-
         # 通过 SQL CASE 在数据库侧判断领取次数，避免应用读取后再更新的竞态。
-        from sqlalchemy import case
-
         statement = (
             update(KnowledgeUploadIntent)
             .where(
