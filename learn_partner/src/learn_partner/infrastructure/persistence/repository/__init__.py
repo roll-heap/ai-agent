@@ -12,6 +12,7 @@ __all__ = [
     "KnowledgeDocumentRepository",
     "KnowledgeDocumentVersionRepository",
     "KnowledgeChunkRepository",
+    "KnowledgeUploadIntentRepository",
 ]
 
 from learn_partner.infrastructure.persistence.repository.conversation_repository import ConversationRepository
@@ -29,3 +30,4 @@ from learn_partner.infrastructure.persistence.repository.knowledge_document_vers
     KnowledgeDocumentVersionRepository,
 )
 from learn_partner.infrastructure.persistence.repository.knowledge_chunk_repository import KnowledgeChunkRepository
+from learn_partner.infrastructure.persistence.repository.knowledge_upload_intent_repository import KnowledgeUploadIntentRepository

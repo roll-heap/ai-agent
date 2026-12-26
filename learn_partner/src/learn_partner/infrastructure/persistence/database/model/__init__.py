@@ -15,6 +15,7 @@ __all__ = [
     "KnowledgeDocument",
     "KnowledgeDocumentVersion",
     "KnowledgeChunk",
+    "KnowledgeUploadIntent",
 ]
 
 from learn_partner.infrastructure.persistence.database.model.conversation import Conversation
@@ -39,3 +40,4 @@ from learn_partner.infrastructure.persistence.database.model.knowledge_document_
     KnowledgeDocumentVersion,
 )
 from learn_partner.infrastructure.persistence.database.model.knowledge_chunk import KnowledgeChunk
+from learn_partner.infrastructure.persistence.database.model.knowledge_upload_intent import KnowledgeUploadIntent
