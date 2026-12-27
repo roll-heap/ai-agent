@@ -1,8 +1,10 @@
 -- 为工具目录增加供第一级渐进式披露使用的简短摘要。
--- 现有工具摘要由本迁移显式回填；新工具定义由种子 SQL 或后续管理 SQL 提供摘要。
+-- 兼容两种执行路径：
+-- 1. 已有数据库：006 已执行且 lc_tools 尚无 summary，由本脚本新增并回填。
+-- 2. 全新数据库：006 已创建 summary，007 已写入摘要；本脚本保持现有摘要不变。
 
 ALTER TABLE lc_tools
-    ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+    ADD COLUMN IF NOT EXISTS summary TEXT;
 
 UPDATE lc_tools
 SET summary = CASE name
@@ -21,13 +23,25 @@ SET summary = CASE name
     WHEN 'delete_user_memory' THEN '逻辑删除当前用户指定的长期记忆，并写入后续清理事件。'
     WHEN 'list_user_memories' THEN '查询当前用户全部有效的长期记忆。'
     ELSE LEFT(btrim(description), 160)
+END
+WHERE summary IS NULL OR btrim(summary) = '';
+
+ALTER TABLE lc_tools
+    ALTER COLUMN summary SET NOT NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'ck_lc_tools_summary_nonblank'
+          AND conrelid = 'lc_tools'::regclass
+    ) THEN
+        ALTER TABLE lc_tools
+            ADD CONSTRAINT ck_lc_tools_summary_nonblank
+            CHECK (btrim(summary) <> '');
+    END IF;
 END;
-
-ALTER TABLE lc_tools
-    ALTER COLUMN summary DROP DEFAULT;
-
-ALTER TABLE lc_tools
-    ADD CONSTRAINT ck_lc_tools_summary_nonblank
-    CHECK (btrim(summary) <> '');
+$$;
 
 COMMENT ON COLUMN lc_tools.summary IS '工具简短摘要，用于第一级工具搜索结果展示；不替代完整工具说明。';
