@@ -360,7 +360,7 @@ V1 包含：
 - PostgreSQL 工具目录及 Repository。
 - 内部工具执行器和受控 Handler Registry。
 - 工具搜索、披露会话、统一 Dispatcher。
-- LangGraph 适配层及两个固定模型工具入口。
+- LangGraph 适配层及三个固定模型工具入口。
 - 现有业务工具向统一调度体系迁移。
 - 通过 SQL 管理工具定义及其生命周期状态。
 
@@ -412,9 +412,19 @@ Tool Repository / Tool Catalog
       Tool Search                 Tool Dispatcher
           |                              ^
           v                              |
-   search_tools                     call_tool
-          |                              ^
-          +------ Agent / LLM ------------+
+   search_tools
+          |
+          v
+   get_tool_detail
+          |
+          v
+   Agent / LLM
+          |
+          v
+      call_tool
+          |
+          v
+   Tool Dispatcher
                                          |
                                          v
                                   Executor Router
@@ -643,7 +653,7 @@ Handler 负责把工具参数转换为领域 Service 调用，不重复实现领
 - `MCPToolExecutor`：未来需要接入 MCP 时实现，负责 MCP 协议调用、连接与会话等协议相关能力。
 - 当前不引入 MCP 依赖、Client、连接管理或协议适配；不为尚未使用的 MCP 预先实现复杂基础设施。
 
-新增 Executor 不应改变 `search_tools`、`call_tool` 和 Dispatcher 的统一入口契约。
+新增 Executor 不应改变 `search_tools`、`get_tool_detail`、`call_tool` 和 Dispatcher 的统一入口契约。
 
 ## 10. LangGraph 接入
 
@@ -651,12 +661,13 @@ Handler 负责把工具参数转换为领域 Service 调用，不重复实现领
 
 继续使用现有手写 LangGraph `StateGraph`、Agent 节点、ToolNode 和 Checkpointer，不迁移到 `create_agent`。
 
-模型绑定的工具由当前多个业务工具收敛为两个固定入口：
+模型绑定的工具由当前多个业务工具收敛为三个固定入口：
 
-- `search_tools`
-- `call_tool`
+- `search_tools`：搜索候选工具并披露摘要。
+- `get_tool_detail`：按已发现的工具 ID 获取完整定义。
+- `call_tool`：执行已完成详情披露的工具。
 
-ToolNode 继续负责执行这两个入口对应的 LangChain Tool；入口内部通过 Adapter 调用 Search 和 Dispatcher。
+ToolNode 继续负责执行这三个入口对应的 LangChain Tool；入口内部通过 Adapter 调用 Tool Search、Tool Catalog 和 Tool Dispatcher。
 
 ### 10.2 LangGraph Adapter
 
@@ -786,7 +797,7 @@ V1 不提供后台管理界面和管理 API。工具定义由开发者通过 SQL
 | 方案阶段 | 数据库工具目录、渐进式披露、Dispatcher、Executor 和 LangGraph 接入设计 |
 | 第一阶段 | `lc_tools` 与定义审计表、内置工具定义和参数 JSON Schema、Tool ORM |
 | 第二阶段 | 只读 ToolRepository 和 ToolCatalog |
-| 第三阶段 | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 两个固定入口及现有工具迁移 |
+| 第三阶段 | JSON Schema 校验、InternalToolExecutor、Handler 自动发现与 Registry、Tool Search、Tool Dispatcher、LangGraph 三个固定入口及现有工具迁移 |
 | V2 | HTTP Executor、参数映射、Secret 引用、HTTP 安全边界和响应映射 |
 | V3 | 后台管理 API / 页面、工具版本发布、灰度、回滚和管理审计 |
 | 后续扩展 | 按实际需求评估 MCP Executor，不作为当前前置依赖 |
