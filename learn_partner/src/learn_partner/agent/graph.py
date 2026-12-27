@@ -1,6 +1,6 @@
 """LangGraph workflow definition; graph construction will follow the first use case."""
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
 from langgraph.graph import StateGraph, START
 from langgraph.prebuilt import ToolNode, tools_condition
 
@@ -88,6 +88,37 @@ SYSTEM_PROMPT = """
     - 当结果本身已经能够直接回答用户问题时，直接给出结果即可。
 """
 
+def _model_history(messages: list[AnyMessage]) -> list[AnyMessage]:
+    """仅修复模型输入，不修改 Checkpoint，也不重放可能已产生副作用的工具。"""
+    history = []
+    index = 0
+    while index < len(messages):
+        message = messages[index]
+        history.append(message)
+        index += 1
+        if not isinstance(message, AIMessage):
+            continue
+
+        # 参数解析失败的调用也可能被序列化为 function_call。
+        calls = [*message.tool_calls, *message.invalid_tool_calls]
+        # 工具结果必须紧跟发起调用的消息，不能跨用户轮次匹配。
+        pending = {call["id"]: call for call in calls if call.get("id")}
+        while index < len(messages) and isinstance(messages[index], ToolMessage):
+            result = messages[index]
+            history.append(result)
+            pending.pop(result.tool_call_id, None)
+            index += 1
+
+        for call_id, call in pending.items():
+            history.append(ToolMessage(
+                tool_call_id=call_id,
+                name=call.get("name"),
+                status="error",
+                content='{"success":false,"error":"上次调用中断，执行结果未知。请勿自动重试写入操作。"}',
+            ))
+    return history
+
+
 def build_tutor_graph(chat_model: BaseChatModel, checkpointer, model_tools):
     """
     构建 AI 学习导师工作流。
@@ -105,7 +136,7 @@ def build_tutor_graph(chat_model: BaseChatModel, checkpointer, model_tools):
         """调用绑定工具的模型。"""
         messages=[
             SystemMessage(content=SYSTEM_PROMPT),
-            *state["messages"]
+            *_model_history(state["messages"])
         ]
         response = await model_with_tools.ainvoke(messages)
         return {"messages":[response]}

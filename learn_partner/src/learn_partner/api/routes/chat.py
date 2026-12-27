@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import Request, APIRouter, HTTPException
+from langchain_core.exceptions import ModelAPIError, ModelConnectionError
 from langchain_core.messages import HumanMessage
 from loguru import logger
 from pydantic import BaseModel, ConfigDict
@@ -78,7 +79,14 @@ async def chat(
     }
     logger.info(f"开始调用模型：conversation_id:{chat_vo.conversation_id}, user_id:{chat_vo.user_id}")
     graph = request.app.state.tutor_graph
-    result = await graph.ainvoke(input=human_message, config=config, context=context)
+    try:
+        result = await graph.ainvoke(input=human_message, config=config, context=context)
+    except (ModelAPIError, ModelConnectionError) as exc:
+        logger.error(
+            "模型服务调用失败，conversation_id: {}, error: {}, upstream_status: {}",
+            conversation.id, type(exc).__name__, getattr(exc, "status_code", None),
+        )
+        raise HTTPException(status_code=502, detail="模型服务暂时不可用，请稍后重试。") from exc
     agent_state = await graph.aget_state(config)
     logger.info(f"当前 pending_learning_plan: {agent_state.values.get("pending_learning_plan")}")
 

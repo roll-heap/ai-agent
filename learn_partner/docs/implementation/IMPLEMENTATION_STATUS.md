@@ -46,6 +46,7 @@
 - **请求级事务**：统一数据库依赖通过 `session.begin()` 管理 HTTP 请求事务，正常完成提交、异常回滚；Service / Repository 不管理事务生命周期。用户已完成数据库迁移及相关手工验证。
 - **模型接入**：通过 LangChain 统一模型工厂接入 Ollama，模型调用已验证。
 - **LangGraph 状态与执行图**：已定义 `TutorState`，使用 `messages` 和 `add_messages`；已实现包含 `agent` 与 `tools` 节点的 Tool Calling 图，通过条件边执行受控工具调用循环。
+- **工具中断后的对话恢复**：仅在发给模型的历史中，为缺少结果的工具调用按调用 ID 补充“执行结果未知”的错误消息，不改写原 Checkpoint、不重放工具。Chat 接口将 LangChain `ModelAPIError`、`ModelConnectionError` 转为 HTTP 502。2026-12-27，`tests/test_chat_recovery.py` 离线回归通过；只读回放故障会话时，模型请求中的 11 次调用均有对应结果。真实网关和计划创建端到端流程待用户验证。
 - **Checkpointer**：使用 `langgraph-checkpoint-postgres` 的 `AsyncPostgresSaver`，通过独立 psycopg AsyncConnectionPool 管理连接；FastAPI lifespan 管理连接池生命周期，并调用 `checkpointer.setup()` 初始化其数据表。
 - **Conversation 会话管理**：会话创建、列表、详情、标题修改和归档 API 已实现；查询按 `conversation_id + user_id` 校验归属，已完成手工验证。
 - **Chat 与 Conversation 关联**：`POST /chat` 接收 `conversation_id` 和 `message`，服务端校验会话归属并读取会话对应的 `thread_id` 后调用 LangGraph；不存在或不属于当前用户返回 HTTP 404，归档会话返回 HTTP 409，拒绝额外请求字段。已完成手工验证。
@@ -54,7 +55,7 @@
 - **学习目标工具链**：已实现并由用户手工验证 `create_learning_goal`、`list_learning_goals` 和 `update_learning_goal`。LangChain ToolRuntime 的 `ToolContext` 由 `tools/tool_adapter.py` 转换为 `HandlerContext`，向 Handler 注入当前请求上下文中的 `user_id` 和请求级 AsyncSession，再经 LearningService / LearningGoalRepository 访问 PostgreSQL。
 - **学习目标业务规则**：列表查询按当前用户过滤并按创建时间倒序；更新按 `goal_id + user_id` 定位，只修改用户明确指定的 `title`、`description`、`target_date`、`status`。状态值为 `active`、`completed`、`paused`；仅在用户明确表达状态变更意图时修改，Agent 不得自行推断。目标不明确时先查询或澄清，不得猜测。创建、查询和更新能力（包括状态修改）已由用户手工验证。
 - **学习计划创建与阶段拆分**：已实现 `LearningPlan` 和 `LearningPlanStage` 数据模型及对应数据库表；一个学习目标允许关联多个学习计划，每个计划包含按 `stage_order` 排序的多个阶段。通过 LearningService / Repository 完成目标归属校验和计划、阶段数据持久化。用户已完成数据库迁移及手工核对，确认计划主记录、阶段记录、关联 ID、阶段顺序及阶段内容均正确。
-- **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。
+- **学习计划两阶段确认**：已实现 `prepare_learning_plan` 和 `confirm_create_learning_plan`。准备阶段校验目标归属并将草案保存到 LangGraph State，不写入业务数据库；只有用户当前消息明确确认时才正式创建，成功后清空草案。用户已验证草案生成、Checkpointer 持久化、应用重启后同一会话恢复草案，以及确认创建后清空草案。新增的“确认创建学习计划”精确匹配已通过离线测试，否定句和疑问句不触发确认。
 - **待确认草案生命周期管理**：已实现并注册 `cancel_pending_learning_plan`。取消时将 State 中的 `pending_learning_plan` 置为 `None`，并通过当前 `tool_call_id` 返回工具消息；没有待确认草案时返回明确提示。该工具不访问业务数据库，不会删除已创建的学习计划。用户已通过实际对话验证取消草案后无法继续确认保存，且学习目标仍保留。
 - **用户长期记忆基础能力**：已实现 `UserMemory`、`UserMemoryVersion` 对应的数据模型及 `UserMemoryService`。Service 支持记忆创建、按用户和记忆 ID 查询、查询当前版本、查询历史版本、更新并追加版本、恢复历史版本、归档、逻辑删除，以及按业务键查询当前有效记忆。归档操作当前只将主表状态更新为 `archived`，不会写入 Outbox 索引清理事件；由于 Qdrant 索引尚未实现，目前不存在已落地的向量清理流程，后续实现索引时必须保证归档记忆不会进入有效检索结果。
 - **用户长期记忆工具**：已实现并注册 8 个工具：`create_user_memory`、`get_user_memory`、`list_user_memories`、`update_user_memory`、`list_user_memory_versions`、`restore_user_memory_version`、`archive_user_memory`、`delete_user_memory`。`list_user_memories` 查询当前用户 `active` 且未过期的长期记忆，并通过 `current_version_id` 和 `current_version` 只返回每条记忆的当前版本；有效期由数据库当前时间判断。用户曾于 2026-12-23 通过实际对话调用该工具，返回 4 条记忆且模型最终回复与工具结果一致；该次调用发生在本次查询逻辑修正之前，不能作为过期过滤和当前版本过滤的验证证据，本次修正仍待用户运行验证。其他生命周期工具及边界、异常场景仍待统一验证。创建工具仅保存用户明确要求记住的信息，记忆来源标记为 `explicit`，并关联当前会话；查询工具按当前用户、记忆类型和业务键查询，只返回 active 且未过期的记忆；更新、历史版本查询与恢复、归档和逻辑删除均通过对应 Handler 调用 UserMemoryService。
@@ -128,7 +129,7 @@
 - `ToolExecutionSession` 将披露状态拆分为 `discovered_tools` 与 `detailed_tools`。重新搜索同一工具会清除其旧详情披露，避免使用过期定义。披露状态仅存在于当前 Graph invocation，不持久化到数据库或 Checkpoint。
 - LangGraph System Prompt 已更新为先搜索、再获取详情、最后执行的调用顺序。Adapter 当前提供三个固定工具入口；数据库业务工具仍通过受控 Handler 动态执行。
 - 已新增 `tests/test_tool_disclosure.py`，覆盖第一级搜索仅返回摘要字段、重新搜索使旧详情失效、未获取详情禁止执行、详情版本过期禁止执行，以及详情有效时允许进入 Executor 的逻辑。
-- **验证状态**：上述代码和测试已提交到 `chapter3`，但尚未运行 pytest、未执行 `011_add_tool_summary.sql`，也未进行数据库初始化及 Agent 端到端验证。因此目前只能记录为代码已提交、运行验证未完成，不能认定三级披露功能已验证通过。
+- **验证状态**：上述代码和测试已提交到 `chapter3`。2026-12-27，`tests/test_tool_disclosure.py` 的 5 项测试通过；只读检查确认本机数据库已有非空列 `lc_tools.summary`，不据此推断具体迁移路径。数据库初始化和三级披露的 Agent 端到端流程仍待验证。
 - **权限与审计边界**：Dispatcher 对非空权限要求仍采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **既有风险仍然存在**：工具检索仍为 Jieba + BM25Plus 稀疏检索，尚无语义检索和离线评测体系；此前记录的操作意图误召回问题尚未处理。Handler 注册键校验、InternalToolExecutor 日志数据最小化和日志脱敏风险也尚未因本轮改造自动解决。
 - 本轮改造不代表工具权限服务、调用审计、检索质量评测或完整端到端验证已经完成。

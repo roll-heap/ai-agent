@@ -14,6 +14,7 @@ def is_explicit_plan_confirmation(user_message: str) -> bool:
     confirmation_phrases = {
         "确认",
         "确认创建",
+        "确认创建学习计划",
         "确认保存",
         "确认执行",
         "同意",
