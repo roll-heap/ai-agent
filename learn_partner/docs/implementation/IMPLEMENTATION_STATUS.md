@@ -109,7 +109,7 @@
 - **SQL 初始化顺序**：`001_create_conversations.sql` 创建公共 `update_updated_at()` 函数；002～008 中多个表的更新时间触发器依赖该函数，因此初始化必须先执行 001，再按依赖执行后续 DDL；`007_seed_builtin_tools.sql` 依赖 008 创建的 `lc_tools`。006、007 虽未在文件头完整声明该函数依赖，仍使用该公共函数创建触发器。
 - **初始化可重复执行边界**：SQL 001～008 包含普通 `CREATE TABLE`、索引或触发器创建语句，不是可安全重复执行的迁移脚本；SQL 002 还显式执行 `DROP CONSTRAINT` 后重建状态约束。部分后续 DDL 对触发器使用存在性检查，并不意味着整个文件可重复执行。当前工程未采用 Alembic，应用启动入口也不会自动执行这些 SQL，数据库结构依赖人工按顺序初始化 / 变更。
 - **种子数据重放语义**：009 使用 `ON CONFLICT (name) DO NOTHING`，重复执行不会覆盖已有工具定义。这符合文件注释所述的“不覆盖”行为，但修改种子文件不会自动更新已经存在的数据库工具描述或 Schema；更新既有定义需要明确的 SQL 变更操作。
-- **自动化测试现状**：当前仅发现两个测试文件、四个测试函数，主要覆盖 Conversation Repository 基础行为和应用 lifespan 启动；未发现学习目标、学习计划、用户记忆、工具搜索 / 调度 / Handler、Outbox 事务、API 身份隔离及异常契约的专项自动化测试。
+- **自动化测试现状**：此前静态审查发现的测试覆盖主要集中在 Conversation Repository 和应用 lifespan；本轮新增工具披露专项测试，覆盖披露状态和 Dispatcher 门禁，但仍未覆盖 Tool Search 检索质量、Adapter / LangGraph 集成、Outbox 事务、API 身份隔离及完整业务异常契约。
 - **测试代码风险**：`tests/test_main.py` 在模块顶层直接调用 `test_lifespan_loads_settings()`，测试模块导入时即启动完整 FastAPI lifespan，随后 pytest 还会正常收集该测试函数；该测试同时依赖数据库、Checkpointer 和模型配置，缺少隔离。Conversation Repository 的非法状态测试和更新时间测试会提交创建的测试会话记录，未清理测试数据；首个 Repository 测试才通过主动抛出异常回滚清理。
 - **部署与自动化交付现状**：当前仓库树中未发现 Dockerfile、Docker Compose、Worker 独立启动入口、环境变量示例文件或 CI Workflow。ADR 中 API / Worker 共用 Docker Image 是已确认的目标部署约束，不代表这些部署产物或 Worker 已落地。
 - **健康检查范围**：当前仅实现 PostgreSQL 连通性测试与数据库健康接口；未发现模型服务、Checkpointer、Qdrant、文件存储或 Worker 的健康检查。由于后几项基础设施尚未落地，不能将数据库健康接口描述为系统整体健康检查。
@@ -119,7 +119,7 @@
 **工具动态管理与渐进式披露**
 
 - Agent 图使用固定模型工具入口，数据库中的内置业务工具通过受控 Handler 提供；业务工具不逐个静态绑定给模型。
-- 工具目录 DDL 位于 `006_create_tools.sql`，14 个内置工具定义位于 `007_seed_builtin_tools.sql`；Tool ORM、只读 ToolRepository 和 ToolCatalog 已有源码并已提交。
+- 工具目录 DDL 位于 `006_create_tools.sql`，14 个内置工具定义位于 `007_seed_builtin_tools.sql`；Tool ORM、只读 ToolRepository 和 ToolCatalog 已有源码并已提交；ToolRepository 的按 ID、按名称和按状态查询均使用 `populate_existing=True`，确保同一请求 Session 再次读取时刷新已加载工具的状态与版本。
 - 本轮已为 `lc_tools` 增加 `summary` 字段：新增迁移为 `011_add_tool_summary.sql`（`010_create_knowledge_upload_intents.sql` 已占用 010 编号）；迁移为当前 14 个内置工具回填人工编写的摘要，种子 SQL 同步提供摘要，Tool ORM 增加对应字段及非空约束映射。迁移 SQL 尚未由用户执行。
 - 渐进式披露已调整为三级：
   1. `search_tools`：只返回 `id`、`name`、`category`、`summary` 和 `keywords`；不再返回完整说明或参数 Schema。
