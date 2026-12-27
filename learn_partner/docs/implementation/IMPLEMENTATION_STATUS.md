@@ -120,7 +120,7 @@
 
 - Agent 图使用固定模型工具入口，数据库中的内置业务工具通过受控 Handler 提供；业务工具不逐个静态绑定给模型。
 - 工具目录 DDL 位于 `006_create_tools.sql`，14 个内置工具定义位于 `007_seed_builtin_tools.sql`；Tool ORM、只读 ToolRepository 和 ToolCatalog 已有源码并已提交；ToolRepository 的按 ID、按名称和按状态查询均使用 `populate_existing=True`，确保同一请求 Session 再次读取时刷新已加载工具的状态与版本。
-- 本轮已为 `lc_tools` 增加 `summary` 字段：新增迁移为 `011_add_tool_summary.sql`（`010_create_knowledge_upload_intents.sql` 已占用 010 编号）；迁移为当前 14 个内置工具回填人工编写的摘要，种子 SQL 同步提供摘要，Tool ORM 增加对应字段及非空约束映射。迁移 SQL 尚未由用户执行。
+- 本轮已为 `lc_tools` 增加 `summary` 字段：`006_create_tools.sql` 已在新库建表时直接创建该字段；新增迁移为 `011_add_tool_summary.sql`（`010_create_knowledge_upload_intents.sql` 已占用 010 编号），兼容已有数据库升级和新库完整初始化，并为尚无摘要的现有工具回填摘要。`007_seed_builtin_tools.sql` 为当前 14 个内置工具提供人工编写的摘要，Tool ORM 增加对应字段及非空约束映射。迁移 SQL 尚未由用户执行。
 - 渐进式披露已调整为三级：
   1. `search_tools`：只返回 `id`、`name`、`category`、`summary` 和 `keywords`；不再返回完整说明或参数 Schema。
   2. `get_tool_detail`：只允许获取本次 invocation 中已搜索发现、仍处于 active 状态且版本未变化的工具详情；返回 `id`、`name`、完整 `description`、`input_schema` 和 `version`。
