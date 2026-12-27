@@ -406,25 +406,25 @@ PostgreSQL Tool Catalog
           v
 Tool Repository / Tool Catalog
           |
-          +------------------------------+
-          |                              |
-          v                              v
-      Tool Search                 Tool Dispatcher
-          |                              ^
-          v                              |
-   search_tools
+          v
+      Tool Search
           |
           v
-   get_tool_detail
+     search_tools
           |
           v
-   Agent / LLM
+      Agent / LLM
           |
-          v
-      call_tool
-          |
-          v
-   Tool Dispatcher
+          +--------------------------+
+          |                          |
+          v                          v
+   get_tool_detail                call_tool
+          |                          |
+          v                          v
+ Tool Catalog recheck         Tool Dispatcher
+                                     |
+                                     v
+                               Executor Router
                                          |
                                          v
                                   Executor Router
@@ -466,7 +466,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 |---|---|---|
 | id | UUID | 工具定义唯一标识 |
 | name | VARCHAR(128) | 工具名称 |
-| summary | TEXT | 面向模型的简短摘要，用于第一级搜索结果；不得替代完整说明 | 
+| summary | TEXT | 面向模型的简短摘要，用于第一级搜索结果；不得替代完整说明 |
 | description | TEXT | 面向模型的完整工具说明，包含职责、适用场景、调用约束、执行行为和返回结果 |
 | category | VARCHAR(64) | 工具分类 |
 | keywords | TEXT[] | 检索关键词 |
@@ -544,7 +544,7 @@ Schema 必须明确处理必填字段、类型、枚举、长度和数值范围�
 
 ### 6.1 Repository
 
-`ToolRepository` 负责工具定义的 PostgreSQL 只读访问，提供按名称或 ID 查询、按状态筛选等能力。
+`ToolRepository` 负责工具定义的 PostgreSQL 只读访问，提供按名称或 ID 查询、按状态筛选等能力。查询使用 SQLAlchemy `populate_existing=True` 刷新当前请求 Session 中已加载的工具实体，避免同一 invocation 内搜索后发生的状态或版本变化被 ORM Identity Map 中的旧对象遮蔽。
 
 V1 工具定义的新增、修改、启用、禁用和逻辑删除统一通过 SQL 完成，当前 Repository 不提供创建、更新或删除接口。Repository 不负责检索排序、披露资格、权限决策或执行器路由。
 
@@ -558,7 +558,7 @@ V1 建议优先直接从 PostgreSQL 读取，不引入复杂缓存。这样管�
 
 ### 7.1 检索输入
 
-模型调用 `search_tools` 时提供自然语言 query。搜索服务结合工具名称、描述、分类和关键词进行匹配。
+模型调用 `search_tools` 时提供自然语言 query。搜索服务结合工具名称、摘要、完整描述、分类和关键词进行匹配。
 
 候选结果应设置数量上限，并避免向模型返回已禁用或已删除工具。检索算法和质量评估要求应结合实际实现与测试结果确定。
 
