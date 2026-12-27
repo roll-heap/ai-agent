@@ -20,7 +20,7 @@ SET summary = CASE name
     WHEN 'archive_user_memory' THEN '归档当前用户指定的长期记忆。'
     WHEN 'delete_user_memory' THEN '逻辑删除当前用户指定的长期记忆，并写入后续清理事件。'
     WHEN 'list_user_memories' THEN '查询当前用户全部有效的长期记忆。'
-    ELSE LEFT(description, 160)
+    ELSE LEFT(btrim(description), 160)
 END;
 
 ALTER TABLE lc_tools
