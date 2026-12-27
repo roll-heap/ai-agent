@@ -118,18 +118,20 @@
 
 **工具动态管理与渐进式披露**
 
-- Agent 图只绑定 `search_tools`、`call_tool` 两个固定入口；14 个内置工具通过数据库定义和受控 Handler 提供，不再逐个静态绑定给模型。
-- 第一阶段：`lc_tools`、`lc_tool_definition_audits` DDL（`006_create_tools.sql`）、14 个内置工具初始化 SQL（`007_seed_builtin_tools.sql`）及 Tool ORM 模型已提交；SQL 已完成源码对照和静态核对，但工具目录 DDL 尚未执行。
-- 第二阶段：只读 `ToolRepository` 和 `ToolCatalog` 已实现并提交。
-- 第三阶段：Draft 2020-12 JSON Schema 校验、`InternalToolExecutor`、`HandlerResult` / `ToolExecutionResult` 契约、Handler 自动发现与 Registry、Tool Search、invocation 级披露状态、Tool Dispatcher、LangGraph 两个固定入口及现有 14 个工具的 Handler 迁移均已有代码并已提交。`HandlerRegistry` 通过基础设施 `Registry` 复用 `ClassScanner` 完成 Handler 自动发现与注册；工具适配模块位于 `tools/tool_adapter.py`，并由应用启动入口装配。
-- **验证状态**：上述阶段的运行验证尚待统一进行。此前学习目标、学习计划和记忆工具的手工验证，不能直接视为本次动态工具体系迁移后的端到端验证；当前 Handler → InternalToolExecutor → Dispatcher → Adapter → LangGraph 固定入口这条新调用链尚未统一运行验证。`list_user_memories` 的验证时间与当前查询逻辑修正之间的边界见 2.1“用户长期记忆工具”，不代表整个工具体系已验证。
-- **权限与审计边界**：已核对 `007_seed_builtin_tools.sql` 中的 14 个工具定义与 Handler 源码，名称一一对应，无缺失或多余 Handler；14 个内置工具的 `required_permissions` 均为空。Dispatcher 对非空权限要求采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
-- **暂缓修正项**：`InternalToolExecutor` 在校验返回值是否为 `HandlerResult` 之前序列化完整结果写日志；后续应先校验类型，再记录必要元数据，避免敏感业务数据进入日志及序列化异常干扰执行。
-- **日志敏感数据暴露风险（待修复）**：当前 `LogConfig._patch_record()` 只递归脱敏 `record.extra`，不会处理普通日志消息 `record.message`；字段级脱敏名单也只覆盖指定凭据、联系方式、`memory_content` 和 `evidence` 等键，不覆盖 `message`、`content`、`summary_result` 等常见业务字段。因此，结构化日志脱敏并不等于日志内容整体脱敏。`chat.py` 将用户原始消息直接拼入普通日志消息；`ConversationSummaryService` 将完整消息 payload 和摘要结果拼入普通日志消息；`InternalToolExecutor` 将完整 Handler 返回结果序列化后写入普通日志消息；`logging_decorator.py` 的 `@log` 则将 Service 入参和返回值放入 `extra.service_args` / `extra.service_result`，其中常见业务字段仍可能未被识别为敏感字段；`search_tools` 同样使用该装饰器，用户检索 query 会进入结构化日志，而 `query` 不在当前敏感字段名单中。上述路径均可能暴露会话、长期记忆和工具业务数据。当前已具备结构化字段的部分递归脱敏，但尚未实现覆盖普通日志消息及完整业务字段的数据最小化策略；该风险未修复，也未完成日志文件访问权限、留存和脱敏效果的专项验证。后续应优先移除原文和完整结果日志，只保留必要标识、状态、耗时和错误分类，并对确需保留的字段实施统一脱敏及访问控制。
-- **Handler 注册校验边界**：当前 `ClassScanner` 会扫描并导入 Handler 包下的具体 `BaseToolHandler` 子类；`ClassScanner.build_registry()` 仅拒绝 `None` 注册键和重复键，未校验 Handler 类声明的 `handler_key` 是否为字符串、是否为空字符串及是否符合命名格式。`InternalToolExecutor` 会在执行时校验数据库 `executor_config.handler_key` 为非空字符串，但这不能替代启动阶段对 Handler 类注册键的校验；与工具设计文档中的注册键格式及业务契约校验目标仍有差距。
-- **Tool Search 实现边界**：当前使用 Jieba 中文分词与 BM25Plus 稀疏检索；每次搜索从数据库读取 active 工具并重建本次检索索引，最多披露 5 个候选工具，并按工具名称、关键词、描述和分类进行加权匹配。该实现没有语义向量检索或离线评测体系。
-- **已知检索问题**：Tool Search 存在操作意图区分不足导致的误召回，例如查询学习目标时可能召回创建、修改工具。该问题暂不处理；后续评估 BM25 + Dense Retrieval 混合检索、RRF、操作意图区分和检索效果评测。
-- 工具渐进式披露第一至第三阶段核心代码已提交，当前暂告一段落，不再作为当前开发任务；代码提交不代表运行验证通过。
+- Agent 图使用固定模型工具入口，数据库中的内置业务工具通过受控 Handler 提供；业务工具不逐个静态绑定给模型。
+- 工具目录 DDL 位于 `006_create_tools.sql`，14 个内置工具定义位于 `007_seed_builtin_tools.sql`；Tool ORM、只读 ToolRepository 和 ToolCatalog 已有源码并已提交。
+- 本轮已为 `lc_tools` 增加 `summary` 字段：新增迁移为 `011_add_tool_summary.sql`（`010_create_knowledge_upload_intents.sql` 已占用 010 编号）；迁移为当前 14 个内置工具回填人工编写的摘要，种子 SQL 同步提供摘要，Tool ORM 增加对应字段及非空约束映射。迁移 SQL 尚未由用户执行。
+- 渐进式披露已调整为三级：
+  1. `search_tools`：只返回 `id`、`name`、`category`、`summary` 和 `keywords`；不再返回完整说明或参数 Schema。
+  2. `get_tool_detail`：只允许获取本次 invocation 中已搜索发现、仍处于 active 状态且版本未变化的工具详情；返回 `id`、`name`、完整 `description`、`input_schema` 和 `version`。
+  3. `call_tool`：Dispatcher 只接受本次 invocation 已完成详情披露且版本匹配的工具；仍执行工具状态、权限、参数和执行器检查。
+- `ToolExecutionSession` 将披露状态拆分为 `discovered_tools` 与 `detailed_tools`。重新搜索同一工具会清除其旧详情披露，避免使用过期定义。披露状态仅存在于当前 Graph invocation，不持久化到数据库或 Checkpoint。
+- LangGraph System Prompt 已更新为先搜索、再获取详情、最后执行的调用顺序。Adapter 当前提供三个固定工具入口；数据库业务工具仍通过受控 Handler 动态执行。
+- 已新增 `tests/test_tool_disclosure.py`，覆盖重新搜索使旧详情失效、未获取详情禁止执行、详情版本过期禁止执行，以及详情有效时允许进入 Executor 的逻辑。
+- **验证状态**：上述代码和测试已提交到 `chapter3`，但尚未运行 pytest、未执行 `011_add_tool_summary.sql`，也未进行数据库初始化及 Agent 端到端验证。因此目前只能记录为代码已提交、运行验证未完成，不能认定三级披露功能已验证通过。
+- **权限与审计边界**：Dispatcher 对非空权限要求仍采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
+- **既有风险仍然存在**：工具检索仍为 Jieba + BM25Plus 稀疏检索，尚无语义检索和离线评测体系；此前记录的操作意图误召回问题尚未处理。Handler 注册键校验、InternalToolExecutor 日志数据最小化和日志脱敏风险也尚未因本轮改造自动解决。
+- 本轮改造不代表工具权限服务、调用审计、检索质量评测或完整端到端验证已经完成。
 
 **上下文、知识与向量基础设施**
 
