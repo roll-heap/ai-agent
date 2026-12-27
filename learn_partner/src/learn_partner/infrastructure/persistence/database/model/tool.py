@@ -17,6 +17,7 @@ class Tool(Base):
         UniqueConstraint("name", name="uq_lc_tools_name"),
         CheckConstraint("btrim(name) <> ''", name="name_nonblank"),
         CheckConstraint("name ~ '^[a-z][a-z0-9_]*$'", name="name_format"),
+        CheckConstraint("btrim(summary) <> ''", name="summary_nonblank"),
         CheckConstraint("btrim(description) <> ''", name="description_nonblank"),
         CheckConstraint("btrim(category) <> ''", name="category_nonblank"),
         CheckConstraint("jsonb_typeof(input_schema) = 'object' AND input_schema->>'type' = 'object'", name="input_schema_object"),
@@ -33,6 +34,7 @@ class Tool(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
     keywords: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False, default=list, server_default=text("ARRAY[]::text[]"))
