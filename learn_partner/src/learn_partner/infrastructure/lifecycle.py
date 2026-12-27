@@ -4,7 +4,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from loguru import logger
 
 from learn_partner.agent.graph import build_tutor_graph
-from learn_partner.infrastructure.config import get_settings, PgSqlSettings, OSSSettings
+from learn_partner.infrastructure.config import get_settings, PgSqlSettings
 from learn_partner.infrastructure.logging_config import LogConfig
 from learn_partner.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
@@ -28,7 +28,6 @@ class ApplicationLifecycle:
         self._init_log(settings, stack)
         self._init_sqlalchemy(settings.pgsql, stack)
         await self._init_checkpointer(settings.pgsql, stack)
-        self._init_oss(settings.oss, stack)
         self.app.state.chat_model = create_chat_model(settings.model)
         model_tools = self._init_tool()
         self.app.state.tutor_graph = build_tutor_graph(self.app.state.chat_model, self.app.state.checkpointer, model_tools)
@@ -89,18 +88,6 @@ class ApplicationLifecycle:
         self.app.state.checkpointer = checkpointer
         return checkpointer
 
-    def _init_oss(self, oss:OSSSettings, stack):
-        """
-            阿里云OSS
-            :param oss:
-            :param stack:
-            :return:
-            """
-        if oss.enabled:
-            oss_client = create_oss_client(oss)
-            # 注册应用关闭时释放 OSS 客户端。
-            stack.push_async_callback(oss_client.close)
-            self.app.state.file_storage = AliyunOSSFileStorage(client=oss_client, settings=oss)
 
     def _init_tool(self) -> tuple:
         """

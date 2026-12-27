@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, BaseModel, SecretStr, model_validator
+from pydantic import Field, BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learn_partner.utils.utils import AgentUtils
@@ -52,8 +52,8 @@ class PgSqlSettings(BaseModel):
     pool_timeout:float=Field(default=30, gt=0)
     pool_alchemy_size:int=Field(default=10, ge=1)
 
-class OSSSettings(BaseModel):
-    """阿里云OSS配置"""
+# class OSSSettings(BaseModel):
+#     """阿里云OSS配置"""
 
 
 
