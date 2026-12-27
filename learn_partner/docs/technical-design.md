@@ -346,8 +346,8 @@ Qdrant 只保存向量及必要检索 Payload。向量结果返回业务标识�
 
 - 工具定义数据库化，支持运行时动态读取。
 - 支持通过 SQL 新增、修改、启用、禁用和删除工具。
-- 模型始终只看到两个固定入口：`search_tools` 和 `call_tool`。
-- Tool Search 根据当前任务检索工具，并按需向模型披露工具描述和参数 Schema。
+- 模型始终只看到三个固定入口：`search_tools`、`get_tool_detail` 和 `call_tool`。
+- Tool Search 根据当前任务检索工具；先披露摘要，再按需披露完整工具说明和参数 Schema。
 - Tool Dispatcher 统一完成工具存在性、披露资格、工具状态、版本、权限、参数和执行边界检查。
 - 通过 Executor 抽象隔离工具定义与具体执行方式。
 - 保留 LangGraph StateGraph，不迁移到 `create_agent`。
@@ -434,12 +434,15 @@ Tool Repository / Tool Catalog
                  Domain Service
 ```
 
-模型始终只绑定 `search_tools` 和 `call_tool` 两个固定工具。业务工具不再逐个绑定给模型，也不再将全部业务工具说明长期放入 System Prompt。
+模型始终只绑定 `search_tools`、`get_tool_detail` 和 `call_tool` 三个固定工具。业务工具不再逐个绑定给模型，也不再将全部业务工具说明长期放入 System Prompt。
 
-### 4.1 两个固定入口
+### 4.1 三个固定入口
 
-- `search_tools(query)`：检索并披露与当前任务相关的工具定义。
-- `call_tool(name, arguments)`：调用已披露的工具，由 Dispatcher 完成全部执行前检查和执行路由。
+- `search_tools(query)`：第一级，检索候选工具，只返回 `id`、`name`、`category`、`summary` 和 `keywords`。
+- `get_tool_detail(tool_id)`：第二级，只允许获取本次 invocation 已通过搜索发现且版本仍有效的工具详情，返回 `id`、`name`、完整 `description`、`input_schema` 和 `version`。
+- `call_tool(name, arguments)`：第三级，只允许调用本次 invocation 已完成详情披露的工具，由 Dispatcher 完成状态、版本、权限、参数和执行路由检查。
+
+第一级搜索结果不包含完整描述、参数 Schema、执行器配置或权限配置。第二级详情披露不代表获得执行授权；最终执行权限始终由服务端校验。
 
 System Prompt 只保留工具使用规则，例如先搜索再调用、严格遵循返回的 Schema、不得伪造工具参数、遵循业务确认约束等，不包含全部业务工具的详细定义。
 
@@ -453,6 +456,7 @@ PostgreSQL 表 `lc_tools` 用于保存工具元数据、参数定义和执行器
 |---|---|---|
 | id | UUID | 工具定义唯一标识 |
 | name | VARCHAR(128) | 工具名称 |
+| summary | TEXT | 面向模型的简短摘要，用于第一级搜索结果；不得替代完整说明 | 
 | description | TEXT | 面向模型的完整工具说明，包含职责、适用场景、调用约束、执行行为和返回结果 |
 | category | VARCHAR(64) | 工具分类 |
 | keywords | TEXT[] | 检索关键词 |
@@ -550,14 +554,17 @@ V1 建议优先直接从 PostgreSQL 读取，不引入复杂缓存。这样管�
 
 ### 7.2 披露内容
 
-搜索结果向模型返回候选工具的：
+搜索结果只向模型返回候选工具的轻量摘要字段：
 
+- 工具 ID。
 - 工具名称。
-- 工具描述和适用场景。
-- 参数 JSON Schema。
-- 必要的调用约束和业务注意事项。
+- 工具分类。
+- 简短摘要。
+- 检索关键词。
 
-披露内容必须来自数据库当前有效定义，不能由模型自行补全或伪造。
+搜索结果不得返回完整 description、input_schema、executor_config 或 required_permissions。所有字段来自数据库当前有效定义，不能由模型自行补全或伪造。
+
+模型选定候选工具后，必须通过 `get_tool_detail(tool_id)` 获取完整定义。详情接口只允许访问当前 invocation 中已被搜索发现的工具，并重新检查工具仍为 active、发现时版本与当前版本一致。详情返回工具 ID、名称、完整说明、参数 JSON Schema 和版本号。详情披露不授予执行权限。
 
 ### 7.3 检索质量评估
 
@@ -567,23 +574,29 @@ V1 建议优先直接从 PostgreSQL 读取，不引入复杂缓存。这样管�
 
 每次 Chat API 触发一次 Graph invocation 时创建独立的 `ToolExecutionSession`。同一次 invocation 内的多轮模型调用和工具调用共享该 Session；不同 API 请求之间不共享。
 
-Session 保存本次已披露的工具标识及披露时版本，例如：
+Session 分别保存本次已发现和已完成详情披露的工具标识及对应版本：
 
 ```text
-disclosed_tools = {
-    tool_id: disclosed_version
+discovered_tools = {
+    tool_id: discovered_version
+}
+
+detailed_tools = {
+    tool_id: detailed_version
 }
 ```
 
-披露状态只存在于运行时，不写入数据库、不写入 Checkpoint、不使用全局可变变量。披露仅代表模型在本次 invocation 中获得了工具定义，不代表获得执行授权。
+每次搜索发现某工具时，更新其 discovered version，并清除该工具此前的 detailed disclosure，避免旧详情在重新搜索后继续有效。获取详情时必须先验证该工具已在本次 invocation 被发现，且发现版本与当前数据库版本一致；验证通过后才写入 detailed version。
+
+披露状态只存在于运行时，不写入数据库、不写入 Checkpoint、不使用全局可变变量。搜索发现和详情披露均不代表获得执行授权。
 
 ## 8. Tool Dispatcher：统一调用控制
 
 模型通过 `call_tool` 提交工具名称和 arguments。Dispatcher 按以下顺序执行：
 
 1. 从 Tool Catalog 查询工具定义，并检查工具存在且 status 为 active。
-2. 检查工具是否在当前 `ToolExecutionSession` 中披露。
-3. 检查披露时版本与当前定义版本是否一致；不一致时拒绝执行并要求重新搜索。
+2. 检查工具是否已在当前 `ToolExecutionSession` 中完成第二级详情披露。
+3. 检查详情披露时版本与当前定义版本是否一致；未披露或版本不一致时拒绝执行，并要求重新搜索、获取详情。
 4. 根据可信服务端上下文重新检查用户权限和工具使用范围。
 5. 使用当前数据库定义的 JSON Schema 校验 arguments。
 6. 根据 `executor_type` 选择受控 Executor。
