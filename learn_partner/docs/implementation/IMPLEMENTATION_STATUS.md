@@ -127,7 +127,7 @@
   3. `call_tool`：Dispatcher 只接受本次 invocation 已完成详情披露且版本匹配的工具；仍执行工具状态、权限、参数和执行器检查。
 - `ToolExecutionSession` 将披露状态拆分为 `discovered_tools` 与 `detailed_tools`。重新搜索同一工具会清除其旧详情披露，避免使用过期定义。披露状态仅存在于当前 Graph invocation，不持久化到数据库或 Checkpoint。
 - LangGraph System Prompt 已更新为先搜索、再获取详情、最后执行的调用顺序。Adapter 当前提供三个固定工具入口；数据库业务工具仍通过受控 Handler 动态执行。
-- 已新增 `tests/test_tool_disclosure.py`，覆盖重新搜索使旧详情失效、未获取详情禁止执行、详情版本过期禁止执行，以及详情有效时允许进入 Executor 的逻辑。
+- 已新增 `tests/test_tool_disclosure.py`，覆盖第一级搜索仅返回摘要字段、重新搜索使旧详情失效、未获取详情禁止执行、详情版本过期禁止执行，以及详情有效时允许进入 Executor 的逻辑。
 - **验证状态**：上述代码和测试已提交到 `chapter3`，但尚未运行 pytest、未执行 `011_add_tool_summary.sql`，也未进行数据库初始化及 Agent 端到端验证。因此目前只能记录为代码已提交、运行验证未完成，不能认定三级披露功能已验证通过。
 - **权限与审计边界**：Dispatcher 对非空权限要求仍采取拒绝执行策略，独立授权服务尚未接入。工具定义审计 DDL 已有，工具调用审计尚未实现完整持久化记录。
 - **既有风险仍然存在**：工具检索仍为 Jieba + BM25Plus 稀疏检索，尚无语义检索和离线评测体系；此前记录的操作意图误召回问题尚未处理。Handler 注册键校验、InternalToolExecutor 日志数据最小化和日志脱敏风险也尚未因本轮改造自动解决。
