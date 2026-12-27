@@ -12,13 +12,23 @@ from learn_partner.tools.catalog import ToolCatalog
 @dataclass
 class ToolExecutionSession:
     """一次graph invocation内的工具披露状态"""
-    disclosed_tools: dict[UUID, int] = field(default_factory=dict)
+    discovered_tools: dict[UUID, int] = field(default_factory=dict)
+    detailed_tools: dict[UUID, int] = field(default_factory=dict)
 
-    def disclose(self, tool_id: UUID, version: int) -> None:
-        self.disclosed_tools[tool_id] = version
+    def discover(self, tool_id: UUID, version: int) -> None:
+        """记录第一级搜索发现，并使此前的详情披露失效。"""
+        self.discovered_tools[tool_id] = version
+        self.detailed_tools.pop(tool_id, None)
 
-    def get_disclosed_version(self, tool_id: UUID) -> int | None:
-        return self.disclosed_tools.get(tool_id)
+    def get_discovered_version(self, tool_id: UUID) -> int | None:
+        return self.discovered_tools.get(tool_id)
+
+    def disclose_detail(self, tool_id: UUID, version: int) -> None:
+        """记录第二级完整定义披露。"""
+        self.detailed_tools[tool_id] = version
+
+    def get_detailed_version(self, tool_id: UUID) -> int | None:
+        return self.detailed_tools.get(tool_id)
 
 
 class ToolSearch:
@@ -87,12 +97,13 @@ class ToolSearch:
 
         results = []
         for _, tool in candidates[:self.MAX_RESULTS]:
-            execution_session.disclose(tool.id, tool.version)
+            execution_session.discover(tool.id, tool.version)
             results.append({
-                "name":tool.name,
-                "description":tool.description,
-                "input_schema":tool.input_schema,
-                "version":tool.version
+                "id": str(tool.id),
+                "name": tool.name,
+                "category": tool.category,
+                "summary": tool.summary,
+                "keywords": tool.keywords,
             })
         return results
 
@@ -120,15 +131,23 @@ class ToolSearch:
         通过重复字段 Token 实现简单的字段权重：
         - 工具名称：3 倍
         - 关键词：2 倍
+        - 摘要：1 倍
         - 描述：1 倍
         - 分类：1 倍
         """
         name_tokens = self._tokenize(tool.name, tokenizer)
         keyword_tokens = self._tokenize(" ".join(tool.keywords), tokenizer)
+        summary_tokens = self._tokenize(tool.summary, tokenizer)
         description_tokens = self._tokenize(tool.description, tokenizer)
         category_tokens = self._tokenize(tool.category, tokenizer)
 
-        return name_tokens * self.NAME_WEIGHT + keyword_tokens * self.KEYWORD_WEIGHT + description_tokens + category_tokens
+        return (
+            name_tokens * self.NAME_WEIGHT
+            + keyword_tokens * self.KEYWORD_WEIGHT
+            + summary_tokens
+            + description_tokens
+            + category_tokens
+        )
 
     def _tokenize(self, text: str, tokenizer: jieba.Tokenizer,) -> list[str]:
         """中文分词，并提取英文单词和数字。"""

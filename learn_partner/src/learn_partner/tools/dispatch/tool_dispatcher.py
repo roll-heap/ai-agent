@@ -24,11 +24,11 @@ class ToolDispatcher:
             raise ToolNotAvailableError("工具不存在")
         if tool.status != "active":
             raise ToolNotAvailableError("工具当前不可用")
-        disclosed_version = execution_session.get_disclosed_version(tool.id)
-        if disclosed_version is None:
-            raise ToolNotDisclosedError("工具尚未披露，请先搜索工具")
-        if disclosed_version != tool.version:
-            raise ToolVersionMismatchError("工具定义已更新，请重新搜索工具")
+        detailed_version = execution_session.get_detailed_version(tool.id)
+        if detailed_version is None:
+            raise ToolNotDisclosedError("工具完整定义尚未披露，请先调用 search_tools 搜索，再调用 get_tool_detail 获取详情")
+        if detailed_version != tool.version:
+            raise ToolVersionMismatchError("工具定义已更新，请重新搜索并获取详情")
         # 当前工程还没有形成独立的工具授权服务。
         if tool.required_permissions:
             raise ToolPermissionDeniedError("当前工具存在未接入的权限要求")

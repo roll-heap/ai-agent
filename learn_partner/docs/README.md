@@ -8,10 +8,12 @@
 |---|---|---|
 | [product/](product/product-requirements.md) | 产品需求 | 产品定位、用户需求、业务场景和领域职责 |
 | [architecture/system-architecture.md](architecture/system-architecture.md) | 系统总体架构 | 系统分层、Agent/Service 边界、领域模型和总体技术职责 |
+| [architecture/架构部署.md](architecture/架构部署.md) | 架构部署设计 | Kubernetes、Ingress、Gateway、Nacos、Java/Python 服务部署、负载均衡、SSE 与健康检查 |
 | [architecture/system-architecture.md#企业级能力总规划](architecture/system-architecture.md#企业级能力总规划) | 企业级能力总规划 | 企业级能力全景、建设阶段、依赖关系和验收目标 |
 | [技术专题设计](technical-design.md) | 专题技术设计 | 上下文管理、知识文档解析与 Chunk 切分、向量索引、工具动态管理与渐进式披露的详细设计 |
 | [架构决策记录](architecture-decisions.md) | 架构决策记录 | 决策背景、方案、理由、后果及确认/替代状态 |
-| [implementation/](implementation/IMPLEMENTATION_STATUS.md) | 实施状态 | 实际实现范围、提交状态、验证证据和当前实施状态 |\n| [知识库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md) | 知识库建设计划 | 知识库实施前提、阶段顺序、各阶段工作项与完成条件 |
+| [implementation/](implementation/IMPLEMENTATION_STATUS.md) | 实施状态 | 实际实现范围、提交状态、验证证据和当前实施状态 |
+| [知识库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md) | 知识库建设计划 | 知识库实施前提、阶段顺序、各阶段工作项与完成条件 |
 | [standards/](standards/documentation-standards.md) | 文档规范 | 文档职责、状态口径、维护流程和链接规范 |
 
 ## 关键文档
@@ -20,6 +22,7 @@
 
 - [产品需求](product/product-requirements.md)
 - [系统架构](architecture/system-architecture.md)
+- [架构部署设计](architecture/架构部署.md)
 - [企业级能力总规划](architecture/system-architecture.md#企业级能力总规划)
 
 ### 技术专题设计
@@ -32,7 +35,8 @@
 ### 架构决策与实施
 
 - [ADR 索引](architecture-decisions.md)
-- [实施状态](implementation/IMPLEMENTATION_STATUS.md)\n- [知识库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md)
+- [实施状态](implementation/IMPLEMENTATION_STATUS.md)
+- [知识库实施计划](implementation/KNOWLEDGE_BASE_IMPLEMENTATION_PLAN.md)
 
 ## 权威关系
 

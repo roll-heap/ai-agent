@@ -14,14 +14,22 @@ class ToolRepository:
 
     async def get_by_id(self, tool_id: UUID) -> Tool | None:
         """根据工具 ID 查询工具定义。"""
-        statement = select(Tool).where(Tool.id == tool_id)
+        statement = (
+            select(Tool)
+            .where(Tool.id == tool_id)
+            .execution_options(populate_existing=True)
+        )
 
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
     async def get_by_name(self, name: str) -> Tool | None:
         """根据工具名称查询工具定义。"""
-        statement = select(Tool).where(Tool.name == name)
+        statement = (
+            select(Tool)
+            .where(Tool.name == name)
+            .execution_options(populate_existing=True)
+        )
 
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
@@ -32,6 +40,7 @@ class ToolRepository:
             select(Tool)
             .where(Tool.status == status)
             .order_by(Tool.category, Tool.name)
+            .execution_options(populate_existing=True)
         )
 
         result = await self.session.execute(statement)
