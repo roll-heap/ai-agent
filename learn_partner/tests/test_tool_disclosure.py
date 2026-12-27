@@ -10,7 +10,7 @@ from learn_partner.tools.execution.exceptions import (
     ToolNotDisclosedError,
     ToolVersionMismatchError,
 )
-from learn_partner.tools.search.tool_search import ToolExecutionSession
+from learn_partner.tools.search.tool_search import ToolExecutionSession, ToolSearch
 
 
 def test_discovery_invalidates_previous_detail_disclosure():
@@ -121,5 +121,43 @@ def test_dispatch_executes_after_detail_disclosure():
             arguments={"value": "ok"},
             context=context,
         )
+
+    asyncio.run(scenario())
+
+
+def test_search_returns_only_first_stage_summary_fields():
+    async def scenario():
+        tool_definition = SimpleNamespace(
+            id=uuid4(),
+            name="create_learning_goal",
+            category="learning_goal",
+            summary="根据用户明确提供的信息创建学习目标。",
+            description="完整工具说明不应出现在第一级搜索结果中。",
+            keywords=["学习目标", "创建"],
+            input_schema={"type": "object", "properties": {}},
+            version=1,
+        )
+        catalog = SimpleNamespace(
+            list_active=AsyncMock(return_value=[tool_definition])
+        )
+        session = ToolExecutionSession()
+
+        results = await ToolSearch().search(
+            query="创建学习目标",
+            catalog=catalog,
+            execution_session=session,
+        )
+
+        assert len(results) == 1
+        assert set(results[0]) == {
+            "id",
+            "name",
+            "category",
+            "summary",
+            "keywords",
+        }
+        assert results[0]["id"] == str(tool_definition.id)
+        assert session.get_discovered_version(tool_definition.id) == 1
+        assert session.get_detailed_version(tool_definition.id) is None
 
     asyncio.run(scenario())
