@@ -117,6 +117,8 @@ class FileStorage(Protocol):
         """
         ...
 
+    # self 在 * 之前，可以按位置传（实例方法本来也是自动传的）。
+    # storage_key 和 expires_in_seconds 在 * 之后，必须写成 storage_key=...、expires_in_seconds=...。
     async def create_download_url(self, *, storage_key: str, expires_in_seconds: int | None = None,) -> str:
         """
         生成临时下载地址。
