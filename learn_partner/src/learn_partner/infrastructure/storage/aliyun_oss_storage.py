@@ -49,7 +49,7 @@ class AliyunOSSFileStorage(FileStorage):
             documents/123/version_1.pdf
 
         OSS 实际存储路径：
-            knowldge/documents/123/version_1.pdf
+            knowledge/documents/123/version_1.pdf
 
         这样业务层不需要感知 OSS 的目录结构。
         """
