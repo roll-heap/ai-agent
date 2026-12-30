@@ -34,11 +34,31 @@ class AliyunOSSFileStorage(FileStorage):
 
     storage_provider = "aliyun_oss"
 
-    def __init__(self, *, client: oss_aio.AsyncClient, bucket: str, max_upload_size_bytes: int, download_url_expiry_seconds: int = 3600) -> None:
+    def __init__(self, *, client: oss_aio.AsyncClient, bucket: str, storage_prefix:str|None, max_upload_size_bytes: int, download_url_expiry_seconds: int = 3600) -> None:
         self._client = client
         self._bucket = bucket
         self._max_upload_size_bytes = max_upload_size_bytes
         self._download_url_expiry_seconds = download_url_expiry_seconds
+        self._storage_prefix=storage_prefix
+
+    def _build_object_key(self, storage_key: str) -> str:
+        """
+        构造 OSS 实际对象 Key。
+
+        业务层只传递业务对象键，例如：
+            documents/123/version_1.pdf
+
+        OSS 实际存储路径：
+            knowldge/documents/123/version_1.pdf
+
+        这样业务层不需要感知 OSS 的目录结构。
+        """
+        normalized_key = storage_key.strip("/")
+        if not normalized_key:
+            raise ValueError("storage_key 不能为空")
+        if not self._storage_prefix:
+            return normalized_key
+        return f"{self._storage_prefix}/{normalized_key}"
 
     async def upload_stream(self, *, storage_key: str, content: AsyncIterable[bytes], content_length: int, content_type: str | None = None, checksum_sha256: str) -> StoredObject:
         """
@@ -54,17 +74,20 @@ class AliyunOSSFileStorage(FileStorage):
         if len(checksum_sha256) != 64:
             raise ValueError("SHA-256 格式不正确")
 
+        # 业务层 Key 转换为 OSS 实际对象 Key
+        object_key = self._build_object_key(storage_key)
+
         # 小文件和大文件采用不同上传策略。
         if content_length <= SIMPLE_UPLOAD_THRESHOLD:
             etag, actual_size, actual_checksum = await self._upload_simple(
-                storage_key=storage_key,
+                storage_key=object_key,
                 content=content,
                 content_length=content_length,
                 content_type=content_type,
             )
         else:
             etag, actual_size, actual_checksum = await self._upload_multipart(
-                storage_key=storage_key,
+                storage_key=object_key,
                 content=content,
                 content_length=content_length,
                 content_type=content_type,
@@ -78,7 +101,7 @@ class AliyunOSSFileStorage(FileStorage):
             raise FileStorageError("上传文件 SHA-256 与预检查结果不一致")
 
         return StoredObject(
-            storage_key=storage_key,
+            storage_key=object_key,
             file_size_bytes=actual_size,
             checksum_sha256=actual_checksum,
             etag=etag,
@@ -98,11 +121,14 @@ class AliyunOSSFileStorage(FileStorage):
                 raise FileStorageError("实际上传内容超过声明大小")
         if len(buffer) != content_length:
             raise FileStorageError("实际上传内容大小不正确")
+            # 业务层 Key 转换为 OSS 实际对象 Key
+
+        object_key = self._build_object_key(storage_key)
         try:
             result = await self._client.put_object(
                 oss.PutObjectRequest(
                     bucket=self._bucket,
-                    key=storage_key,
+                    key=object_key,
                     body=bytes(buffer),
                     content_type=content_type,
                     # 对象键已由业务层生成，不允许覆盖已有对象。
@@ -129,12 +155,14 @@ class AliyunOSSFileStorage(FileStorage):
         part_number = 1
         buffer = bytearray()
 
+        object_key = self._build_object_key(storage_key)
+
         try:
             # 第一步：初始化 Multipart Upload。
             init_result = await self._client.initiate_multipart_upload(
                 oss.InitiateMultipartUploadRequest(
                     bucket=self._bucket,
-                    key=storage_key,
+                    key=object_key,
                     content_type=content_type,
                     forbid_overwrite=True,
                 )
@@ -146,7 +174,7 @@ class AliyunOSSFileStorage(FileStorage):
                 result = await self._client.upload_part(
                     oss.UploadPartRequest(
                         bucket=self._bucket,
-                        key=storage_key,
+                        key=object_key,
                         upload_id=upload_id,
                         part_number=number,
                         body=part_data,
@@ -177,7 +205,7 @@ class AliyunOSSFileStorage(FileStorage):
             complete_result = await self._client.complete_multipart_upload(
                 oss.CompleteMultipartUploadRequest(
                     bucket=self._bucket,
-                    key=storage_key,
+                    key=object_key,
                     upload_id=upload_id,
                     complete_multipart_upload=oss.CompleteMultipartUpload(parts=uploaded_parts)
                 )
@@ -190,7 +218,7 @@ class AliyunOSSFileStorage(FileStorage):
             if upload_id is not None:
                 try:
                     await self._client.abort_multipart_upload(
-                        oss.AbortMultipartUploadRequest(bucket=self._bucket, key=storage_key, upload_id=upload_id)
+                        oss.AbortMultipartUploadRequest(bucket=self._bucket, key=object_key, upload_id=upload_id)
                     )
                 except Exception:
                     # 不覆盖最初的上传异常。
@@ -207,9 +235,10 @@ class AliyunOSSFileStorage(FileStorage):
         后者会将完整对象加载到内存，不适合大文件。
         """
         destination.parent.mkdir(parents=True, exist_ok=True)
+        object_key = self._build_object_key(storage_key)
         try:
             result = await self._client.get_object_as_stream(
-                oss.GetObjectRequest(bucket=self._bucket, key=storage_key)
+                oss.GetObjectRequest(bucket=self._bucket, key=object_key)
             )
             # SDK 返回的 Body 持有 HTTP 连接，必须关闭。
             async with result.body as body:
@@ -228,9 +257,10 @@ class AliyunOSSFileStorage(FileStorage):
         删除 OSS 对象。
         删除不存在的对象也视为成功，使补偿任务可以安全重试。
         """
+        object_key = self._build_object_key(storage_key)
         try:
             await self._client.delete_object(
-                oss.DeleteObjectRequest(bucket=self._bucket, key=storage_key)
+                oss.DeleteObjectRequest(bucket=self._bucket, key=object_key)
             )
         except Exception as exc:
             # 这里需要由 SDK 错误码进一步判断对象是否不存在。
@@ -244,9 +274,10 @@ class AliyunOSSFileStorage(FileStorage):
         expiry = expires_in_seconds if expires_in_seconds is not None else self._download_url_expiry_seconds
         if expiry <= 0:
             raise ValueError("下载 URL 有效期必须大于 0")
+        object_key = self._build_object_key(storage_key)
         try:
             result = await self._client.presign(
-                oss.GetObjectRequest(bucket=self._bucket, key=storage_key),
+                oss.GetObjectRequest(bucket=self._bucket, key=object_key),
                 expires=timedelta(seconds=expiry),
             )
             return result.url

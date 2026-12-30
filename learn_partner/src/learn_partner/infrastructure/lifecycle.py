@@ -8,6 +8,7 @@ from learn_partner.infrastructure.config import get_settings, PgSqlSettings
 from learn_partner.infrastructure.logging_config import LogConfig
 from learn_partner.infrastructure.persistence.datasource import create_database_engine, create_session_factory, \
     create_checkpointer_pool, create_checkpointer
+from learn_partner.infrastructure.storage.aliyun_oss_storage import create_oss_client, AliyunOSSFileStorage
 from learn_partner.infrastructure.tracing import Tracing
 from learn_partner.llm.model_factory import create_chat_model
 from learn_partner.tools.dispatch.tool_dispatcher import ToolDispatcher
@@ -28,6 +29,8 @@ class ApplicationLifecycle:
         self._init_log(settings, stack)
         self._init_sqlalchemy(settings.pgsql, stack)
         await self._init_checkpointer(settings.pgsql, stack)
+        # 初始化 OSS 文件存储。
+        await self._init_oss(settings.oss, stack)
         self.app.state.chat_model = create_chat_model(settings.model)
         model_tools = self._init_tool()
         self.app.state.tutor_graph = build_tutor_graph(self.app.state.chat_model, self.app.state.checkpointer, model_tools)
@@ -87,6 +90,42 @@ class ApplicationLifecycle:
         self.app.state.checkpointer_pool = checkpointer_pool
         self.app.state.checkpointer = checkpointer
         return checkpointer
+
+    async def _init_oss(self, oss_settings, stack):
+        """
+        初始化 OSS 文件存储。
+
+        OSS Client 是应用级资源：
+        - 整个 FastAPI 应用共享一个 Client。
+        - 不在每个 HTTP 请求中重复创建 Client。
+        - 应用关闭时统一释放 Client。
+        """
+        # 未启用 OSS 时，不创建客户端。
+        if not oss_settings.enabled:
+            self.app.state.file_storage = None
+            return
+        # 创建阿里云 OSS 异步客户端。
+        client = create_oss_client(
+            region=oss_settings.region,
+            endpoint=oss_settings.endpoint,
+            connect_timeout=oss_settings.connect_timeout,
+            readwrite_timeout=oss_settings.readwrite_timeout,
+            retry_max_attempts=oss_settings.retry_max_attempts,
+        )
+        # 立即注册释放操作。
+        # 即使后续应用初始化失败，AsyncExitStack 也会关闭 Client。
+        stack.push_async_callback(client.close)
+        # 创建统一文件存储实现。
+        file_storage = AliyunOSSFileStorage(
+            client=client,
+            bucket=oss_settings.bucket,
+            storage_prefix=oss_settings.storage_prefix,
+            max_upload_size_bytes=oss_settings.max_upload_size_bytes,
+            download_url_expiry_seconds=oss_settings.download_url_expiry_seconds,
+        )
+        # 保存到应用状态，供后续依赖注入使用。
+        self.app.state.oss_client = client
+        self.app.state.file_storage = file_storage
 
 
     def _init_tool(self) -> tuple:

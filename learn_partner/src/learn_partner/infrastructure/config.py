@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, BaseModel, SecretStr
+from pydantic import Field, BaseModel, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from learn_partner.utils.utils import AgentUtils
@@ -52,8 +52,38 @@ class PgSqlSettings(BaseModel):
     pool_timeout:float=Field(default=30, gt=0)
     pool_alchemy_size:int=Field(default=10, ge=1)
 
-# class OSSSettings(BaseModel):
-#     """阿里云OSS配置"""
+class OSSSettings(BaseModel):
+    """阿里云 OSS 配置。"""
+    # 是否启用 OSS。
+    enabled: bool = Field(default=False)
+    # Bucket 所在地域，例如 cn-hangzhou。
+    region: str | None = Field(default=None)
+    # Bucket 名称。
+    bucket: str | None = Field(default=None)
+    # 自定义 Endpoint。为空时使用 SDK 默认 Endpoint 解析。
+    endpoint: str | None = Field(default=None)
+    # OSS 对象存储目录前缀
+    storage_prefix: str = "knowledge"
+    # 单个文件最大上传大小，默认 50 MiB。
+    max_upload_size_bytes: int = Field(default=50 * 1024 * 1024, gt=0,)
+    # 预签名下载 URL 默认有效期，单位秒。
+    download_url_expiry_seconds: int = Field(default=3600, gt=0,)
+    # OSS HTTP 连接超时。
+    connect_timeout: float = Field(default=10, gt=0)
+    # OSS HTTP 读写超时。
+    readwrite_timeout: float = Field(default=60, gt=0)
+    # SDK 请求级最大重试次数。
+    retry_max_attempts: int = Field(default=3, ge=0)
+
+    @model_validator(mode="after")
+    def validate_oss_config(self):
+        """启用 OSS 时必须提供 Region 和 Bucket。"""
+        if self.enabled:
+            if not self.region:
+                raise ValueError("启用 OSS 时必须配置 OSS region")
+            if not self.bucket:
+                raise ValueError("启用 OSS 时必须配置 OSS bucket")
+        return self
 
 
 
@@ -80,6 +110,7 @@ class Settings(BaseSettings):
     tracing: TraceSettings = Field(default_factory=TraceSettings)
     model: ModelSettings = Field(default_factory=ModelSettings)
     pgsql:PgSqlSettings = Field(default_factory=PgSqlSettings)
+    oss: OSSSettings = Field(default_factory=OSSSettings)
 
 @lru_cache
 def get_settings() -> Settings:
