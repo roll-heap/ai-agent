@@ -203,9 +203,7 @@ class KnowledgeService:
         normalized_pipeline_version = self._normalize_required(pipeline_version, "Pipeline 版本", 64)
         if file_size_bytes < 0:
             raise ValueError("文件大小不能小于零")
-        if len(checksum_sha256) != 64 or any(
-            char not in "0123456789abcdefABCDEF" for char in checksum_sha256
-        ):
+        if len(checksum_sha256) != 64 or any(char not in "0123456789abcdefABCDEF" for char in checksum_sha256):
             raise ValueError("SHA-256 校验值必须是 64 位十六进制字符串")
         if content_origin not in self.VALID_CONTENT_ORIGINS:
             raise ValueError("不支持的内容来源类型")
