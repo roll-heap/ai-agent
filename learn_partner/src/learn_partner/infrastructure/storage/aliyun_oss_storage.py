@@ -101,7 +101,7 @@ class AliyunOSSFileStorage(FileStorage):
             raise FileStorageError("上传文件 SHA-256 与预检查结果不一致")
 
         return StoredObject(
-            storage_key=object_key,
+            storage_key=storage_key,
             file_size_bytes=actual_size,
             checksum_sha256=actual_checksum,
             etag=etag,
@@ -123,12 +123,11 @@ class AliyunOSSFileStorage(FileStorage):
             raise FileStorageError("实际上传内容大小不正确")
             # 业务层 Key 转换为 OSS 实际对象 Key
 
-        object_key = self._build_object_key(storage_key)
         try:
             result = await self._client.put_object(
                 oss.PutObjectRequest(
                     bucket=self._bucket,
-                    key=object_key,
+                    key=storage_key,
                     body=bytes(buffer),
                     content_type=content_type,
                     # 对象键已由业务层生成，不允许覆盖已有对象。
@@ -155,14 +154,12 @@ class AliyunOSSFileStorage(FileStorage):
         part_number = 1
         buffer = bytearray()
 
-        object_key = self._build_object_key(storage_key)
-
         try:
             # 第一步：初始化 Multipart Upload。
             init_result = await self._client.initiate_multipart_upload(
                 oss.InitiateMultipartUploadRequest(
                     bucket=self._bucket,
-                    key=object_key,
+                    key=storage_key,
                     content_type=content_type,
                     forbid_overwrite=True,
                 )
@@ -174,7 +171,7 @@ class AliyunOSSFileStorage(FileStorage):
                 result = await self._client.upload_part(
                     oss.UploadPartRequest(
                         bucket=self._bucket,
-                        key=object_key,
+                        key=storage_key,
                         upload_id=upload_id,
                         part_number=number,
                         body=part_data,
@@ -205,7 +202,7 @@ class AliyunOSSFileStorage(FileStorage):
             complete_result = await self._client.complete_multipart_upload(
                 oss.CompleteMultipartUploadRequest(
                     bucket=self._bucket,
-                    key=object_key,
+                    key=storage_key,
                     upload_id=upload_id,
                     complete_multipart_upload=oss.CompleteMultipartUpload(parts=uploaded_parts)
                 )
