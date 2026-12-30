@@ -39,7 +39,7 @@ class AliyunOSSFileStorage(FileStorage):
         self._bucket = bucket
         self._max_upload_size_bytes = max_upload_size_bytes
         self._download_url_expiry_seconds = download_url_expiry_seconds
-        self._storage_prefix=storage_prefix
+        self._storage_prefix=(storage_prefix or "").strip("/")
 
     def _build_object_key(self, storage_key: str) -> str:
         """
@@ -215,7 +215,7 @@ class AliyunOSSFileStorage(FileStorage):
             if upload_id is not None:
                 try:
                     await self._client.abort_multipart_upload(
-                        oss.AbortMultipartUploadRequest(bucket=self._bucket, key=object_key, upload_id=upload_id)
+                        oss.AbortMultipartUploadRequest(bucket=self._bucket, key=storage_key, upload_id=upload_id)
                     )
                 except Exception:
                     # 不覆盖最初的上传异常。
