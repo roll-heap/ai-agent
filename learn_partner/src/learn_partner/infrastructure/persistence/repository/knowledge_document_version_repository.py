@@ -32,6 +32,27 @@ class KnowledgeDocumentVersionRepository:
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
+
+    async def get_by_document_and_storage_key(
+        self,
+        document_id: UUID,
+        storage_key: str,
+    ) -> KnowledgeDocumentVersion | None:
+        """
+        根据文档 ID 和存储对象 Key 查询版本。
+
+        用于上传请求幂等处理：
+        当 UploadIntent 已经 committed，但 HTTP 响应丢失时，
+        可以通过 storage_key 找回原来创建的 DocumentVersion。
+        """
+        statement = select(KnowledgeDocumentVersion).where(
+            KnowledgeDocumentVersion.document_id == document_id,
+            KnowledgeDocumentVersion.storage_key == storage_key,
+        )
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none()
+
+
     async def get_by_id_and_document_id(self, version_id: UUID, document_id: UUID) -> KnowledgeDocumentVersion | None:
         statement = select(KnowledgeDocumentVersion).where(
             KnowledgeDocumentVersion.id == version_id,
